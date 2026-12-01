@@ -40,6 +40,11 @@ export interface Sale extends BranchOwnedEntity {
    * when the customer has "show outstanding balance on invoice" switched on; absent otherwise.
    */
   customerOutstandingBalance?: number;
+  /**
+   * The customer's advance balance now (never below 0). Only on the detail response, and only when this invoice was paid
+   * from the customer's advance (`advanceApplied` > 0); absent otherwise.
+   */
+  customerAdvanceBalance?: number;
   /** Empty while the sale is a PENDING order: the number is issued on confirmation. */
   invoiceNumber: string;
   /** Absent on sales that predate order processing, which are CONFIRMED. */

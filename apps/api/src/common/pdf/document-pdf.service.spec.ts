@@ -57,6 +57,20 @@ describe('invoice PDF: customer outstanding balance', () => {
   });
 });
 
+describe('invoice PDF: customer advance', () => {
+  it('prints what is left of the advance, in bold, when one is given', () => {
+    const line = written(spec({ partyAdvanceBalance: 470, advanceApplied: 30, amountPaid: 30, paymentStatus: 'PAID' })).find((w) =>
+      w.text.startsWith('Current advance balance'),
+    );
+    expect(line).toEqual({ text: 'Current advance balance: 470.00', font: 'Helvetica-Bold' });
+  });
+
+  it('prints 0.00 when the advance was used up, and nothing when it is not given', () => {
+    expect(textOf(spec({ partyAdvanceBalance: 0 }))).toContain('Current advance balance: 0.00');
+    expect(textOf(spec()).some((t) => t.includes('advance balance'))).toBe(false);
+  });
+});
+
 describe('invoice PDF: balance due', () => {
   it('prints Balance due in bold', () => {
     const line = written(spec({ amountPaid: 10 })).find((w) => w.text.startsWith('Balance due:'));

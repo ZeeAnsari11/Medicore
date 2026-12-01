@@ -1552,6 +1552,12 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     return Math.max(await this.partyBalance.getCustomerBalance(tenantId, customerId), 0);
   }
 
+  /** What is left of the customer's advance, for an invoice that was paid from it; undefined for any other invoice. */
+  private async invoiceAdvance(tenantId: string, customerId: string | undefined, advanceApplied: number | undefined) {
+    if (!customerId || !((advanceApplied ?? 0) > 0)) return undefined;
+    return Math.max(await this.partyBalance.getCustomerAdvanceBalance(tenantId, customerId), 0);
+  }
+
   async buildInvoicePdf(tenantId: string, branchId: string | null, id: string, preparedBy?: string) {
     const sale = await this.findOne(tenantId, branchId, id);
     const response = this.toSaleResponse(sale);
@@ -1563,10 +1569,12 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       this.customerForPdf(tenantId, response.customerId),
     ]);
     const partyOutstanding = await this.invoiceOutstanding(tenantId, response.customerId, customer?.showOutstandingOnInvoice);
+    const partyAdvanceBalance = await this.invoiceAdvance(tenantId, response.customerId, response.advanceApplied);
 
     return this.documentPdfService.build({
       preparedBy,
       partyOutstanding,
+      partyAdvanceBalance,
       documentTypeLabel: 'SALE INVOICE',
       documentNumber: response.invoiceNumber,
       date: new Date(response.saleDate),
@@ -1670,9 +1678,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       response.customerId,
       customer?.showOutstandingOnInvoice,
     );
+    const customerAdvanceBalance = await this.invoiceAdvance(sale.tenantId.toString(), response.customerId, response.advanceApplied);
     return {
       ...response,
       ...(customerOutstandingBalance !== undefined ? { customerOutstandingBalance } : {}),
+      ...(customerAdvanceBalance !== undefined ? { customerAdvanceBalance } : {}),
       isEditable: state.isEditable,
       lockReason: state.lockReason,
     };

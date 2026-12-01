@@ -60,6 +60,8 @@ export interface PdfDocumentSpec {
   }>;
   /** The party's total outstanding balance, printed under the payment line when given (sales invoices, if the customer asks for it). */
   partyOutstanding?: number;
+  /** What is left of the party's advance, printed for an invoice that was paid from it. */
+  partyAdvanceBalance?: number;
   footerNote?: string;
   /** Username of whoever printed the document, shown as "Prepared By" in the footer. */
   preparedBy?: string;
@@ -263,6 +265,12 @@ export class DocumentPdfService {
     if (spec.partyOutstanding !== undefined) {
       ensure(16);
       doc.font('Helvetica-Bold').text(`Total outstanding balance: ${CURRENCY(spec.partyOutstanding)}`, 50, y, { width: 495 });
+      doc.font('Helvetica');
+      y += 16;
+    }
+    if (spec.partyAdvanceBalance !== undefined) {
+      ensure(16);
+      doc.font('Helvetica-Bold').text(`Current advance balance: ${CURRENCY(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
       doc.font('Helvetica');
       y += 16;
     }
