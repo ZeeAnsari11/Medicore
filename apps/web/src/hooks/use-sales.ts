@@ -45,7 +45,7 @@ export interface SaleListParams {
   orderBookerId?: string;
   paymentStatus?: string;
   returnStatus?: string;
-  /** 'true': only invoices that have remarks. */
+  /** 'true': only invoices that have remarks; 'false': only those without. */
   hasRemarks?: string;
   startDate?: string;
   endDate?: string;

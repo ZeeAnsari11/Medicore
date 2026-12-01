@@ -315,12 +315,13 @@ export default function SalesPage() {
             </SelectContent>
           </Select>
           <Select value={remarksFilter} onValueChange={setRemarksFilter}>
-            <SelectTrigger className={`w-44 ${active(remarksFilter !== ALL)}`} aria-label="Remarks">
+            <SelectTrigger className={`w-52 ${active(remarksFilter !== ALL)}`} aria-label="Have Remarks">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All invoices</SelectItem>
-              <SelectItem value="true">With remarks</SelectItem>
+              <SelectItem value={ALL}>Have Remarks: All</SelectItem>
+              <SelectItem value="true">Have Remarks: True</SelectItem>
+              <SelectItem value="false">Have Remarks: False</SelectItem>
             </SelectContent>
           </Select>
           <label className="flex items-center gap-2 text-sm text-muted-foreground">

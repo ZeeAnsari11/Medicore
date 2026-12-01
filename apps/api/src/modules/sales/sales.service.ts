@@ -272,7 +272,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       filters.push(`Order Booker: ${rows[0]?.orderBookerName ?? 'Selected Order Booker'}`);
     if (query.paymentStatus) filters.push(`Payment: ${query.paymentStatus}`);
     if (query.returnStatus) filters.push(`Returns: ${query.returnStatus}`);
-    if (query.hasRemarks) filters.push('Remarks: with remarks');
+    if (query.hasRemarks) filters.push(`Have remarks: ${query.hasRemarks === 'true' ? 'True' : 'False'}`);
     if (query.search?.trim()) filters.push(`Invoice search: ${query.search.trim()}`);
     filters.push(
       query.startDate || query.endDate
@@ -308,8 +308,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       f.returnStatus =
         query.returnStatus === 'ANY' ? { $in: [ReturnStatus.PARTIAL, ReturnStatus.FULL] } : query.returnStatus;
     }
-    // Remarks are the sale's notes; saved trimmed, so "has remarks" is a non-empty value.
-    if (query.hasRemarks) f.notes = { $exists: true, $nin: [null, ''] };
+    // Remarks are the sale's notes; saved trimmed, so "has remarks" is a non-empty value. `$in` null also matches a missing field.
+    if (query.hasRemarks === 'true') f.notes = { $exists: true, $nin: [null, ''] };
+    else if (query.hasRemarks === 'false') f.notes = { $in: [null, ''] };
     if (query.startDate || query.endDate) {
       const range: { $gte?: Date; $lte?: Date } = {};
       if (query.startDate) range.$gte = new Date(query.startDate);
