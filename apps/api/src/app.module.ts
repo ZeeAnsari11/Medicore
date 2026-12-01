@@ -49,8 +49,9 @@ import { AccountingModule } from './modules/accounting/accounting.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         uri: config.get<string>('mongoUri'),
-        // One small pool per function instance keeps many warm instances under Atlas M0's connection cap.
-        ...(process.env.VERCEL ? { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000 } : {}),
+        // One small pool per function instance keeps many warm instances under Atlas M0's connection cap; indexes
+        // already exist in the database, so cold starts skip the per-collection index check.
+        ...(process.env.VERCEL ? { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000, autoIndex: false } : {}),
         connectionFactory: (connection: any) => {
           connection.plugin(tenantScopePlugin);
           connection.plugin(branchScopePlugin); // after the tenant plugin: its $match goes second
