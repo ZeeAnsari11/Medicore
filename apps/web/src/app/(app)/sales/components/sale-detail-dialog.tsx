@@ -161,7 +161,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent expandable className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent expandable className="flex max-h-[95vh] min-h-[85vh] max-w-3xl flex-col overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{sale.invoiceNumber}</DialogTitle>
         </DialogHeader>
@@ -477,7 +477,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
         <>
         {lockNote && <p className="text-xs text-muted-foreground">Not editable: {lockNote}</p>}
         {/* One row when it fits: the invoice's actions on the left, Close / pay on the right. When the dialog is too narrow the right group drops to its own row, still right-aligned. */}
-        <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:space-x-0">
+        <DialogFooter className="mt-auto flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:space-x-0 sm:pt-6">
           <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
               <Button
