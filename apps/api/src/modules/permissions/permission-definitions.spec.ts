@@ -150,8 +150,16 @@ describe('role editor menu layout', () => {
   });
 });
 
-describe('Permission catalog', () => {
-  it('is not offered in the role editor, but its keys stay valid and survive a save', () => {
+describe('menus hidden from the role editor', () => {
+  it('Reports is not offered, but its keys stay valid, in the accountant template, and survive a save', () => {
+    expect(ROLE_EDITOR_MODULES.some((m) => m.key === 'reports')).toBe(false);
+    expect(ROLE_EDITOR_MODULES.some((m) => m.group === 'Reports & Insights' && m.key === 'ssr')).toBe(true);
+    expect(isKnownKey('reports:read')).toBe(true);
+    expect(ROLE_TEMPLATES.find((t) => t.key === 'accountant')?.permissions).toEqual(expect.arrayContaining(['reports:read', 'reports:export']));
+    expect(normalizePermissions(['reports:read', 'reports:export'])).toEqual(expect.arrayContaining(['reports:read', 'reports:export']));
+  });
+
+  it('Permission catalog is not offered either, but its keys stay valid and survive a save', () => {
     expect(ROLE_EDITOR_MODULES.some((m) => m.key === 'permissions')).toBe(false);
     expect(ROLE_EDITOR_MODULES.some((m) => m.group === 'Administration')).toBe(true);
     expect(isKnownKey('permissions:read')).toBe(true);

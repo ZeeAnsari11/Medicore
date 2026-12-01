@@ -95,7 +95,8 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
   { key: 'vendors', label: 'Vendors', group: CATALOG, actions: [VIEW, CREATE, EDIT] },
   { key: 'customers', label: 'Customers', group: CATALOG, actions: [VIEW, CREATE, EDIT, DELETE] },
   { key: 'locations', label: 'Cities & Territories', group: CATALOG, actions: [VIEW, CREATE, EDIT] },
-  { key: 'reports', label: 'Reports', group: INSIGHTS, actions: [VIEW, EXPORT] },
+  // Gates the sales / inventory report sections on the Overview dashboard; the sidebar has no Reports page, so it is not offered as a menu.
+  { key: 'reports', label: 'Reports', group: INSIGHTS, hidden: true, actions: [VIEW, EXPORT] },
   {
     key: 'ssr',
     label: 'SSR',
