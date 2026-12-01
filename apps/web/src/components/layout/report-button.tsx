@@ -25,7 +25,8 @@ interface ReportButtonProps {
   /** Report-specific lines shown top left, like "Status: Active" (the filters that were applied). */
   info?: string[];
   /** Extra label/value pairs printed above the table, e.g. the overview totals. */
-  summary?: Array<[string, Cell]>;
+  /** Or a function of the rows being printed, for boxes that must agree with the table (e.g. totals of its columns). */
+  summary?: Array<[string, Cell]> | ((rows: Array<Record<string, Cell>>) => Array<[string, Cell]> | undefined);
   disabled?: boolean;
   /** Columns to add up: a Total row is added under the table (in the file and the printout). */
   totalColumns?: string[];
@@ -59,7 +60,7 @@ function totalsRow(rows: Array<Record<string, Cell>>, columns: string[] | undefi
 function printReport(
   title: string,
   header: { business: string; period: string; branch: string; info: string[]; preparedBy: string },
-  summary: ReportButtonProps['summary'],
+  summary: Array<[string, Cell]> | undefined,
   rows: Array<Record<string, Cell>>,
   total: Record<string, Cell> | null,
 ) {
@@ -124,7 +125,7 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
       info: info ?? [],
       preparedBy: user?.username ?? '',
     };
-    printReport(title, header, summary, data, totalsRow(data, totalColumns));
+    printReport(title, header, typeof summary === 'function' ? summary(data) : summary, data, totalsRow(data, totalColumns));
   };
   return (
     <DropdownMenu>

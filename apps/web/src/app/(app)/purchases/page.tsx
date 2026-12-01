@@ -174,17 +174,20 @@ export default function PurchasesPage() {
       <PageHeader
         report={<ReportButton
           title="Purchases"
-          summary={
-            summary
-              ? [
-                  ['Purchases', total],
-                  ['Total purchased', summary.billed.toFixed(2)],
-                  ['Total paid', summary.paid.toFixed(2)],
-                  ['Purchase returns', (summary.returned ?? 0).toFixed(2)],
-                  ['Outstanding', summary.outstanding.toFixed(2)],
-                ]
-              : undefined
-          }
+          // Worked out from the printed rows, so the boxes always agree with the table (Outstanding = Total - Returns - Paid).
+          summary={(printed) => {
+            const sum = (column: string) => printed.reduce((n, r) => n + (Number(r[column]) || 0), 0);
+            const billed = sum('Total');
+            const returned = sum('Purchase Return');
+            const paid = sum('Paid');
+            return [
+              ['Purchases', printed.length],
+              ['Total purchased', billed.toFixed(2)],
+              ['Total paid', paid.toFixed(2)],
+              ['Purchase returns', returned.toFixed(2)],
+              ['Outstanding', (billed - returned - paid).toFixed(2)],
+            ];
+          }}
           subtitle={dateFrom || dateTo ? `${dateFrom || 'start'} to ${dateTo || 'today'}` : 'All dates'}
           info={[
             `Vendor: ${vendorId === ALL ? 'All' : (vendors.find((v) => v.id === vendorId)?.company ?? '')}`,
@@ -214,7 +217,8 @@ export default function PurchasesPage() {
               Total: p.grandTotal.toFixed(2),
               'Purchase Return': (p.returnedTotal ?? 0).toFixed(2),
               Paid: p.amountPaid.toFixed(2),
-              Balance: (p.grandTotal - p.amountPaid).toFixed(2),
+              // What is still owed on this purchase after its returns.
+              Balance: (p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid).toFixed(2),
               'Payment Status': p.paymentStatus,
               'Return Status': p.returnStatus === ReturnStatus.PARTIAL ? 'Partial' : p.returnStatus === ReturnStatus.FULL ? 'Full' : 'None',
               Status: p.status,
