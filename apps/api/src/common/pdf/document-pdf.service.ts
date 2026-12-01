@@ -372,18 +372,26 @@ export class DocumentPdfService {
       doc.font('Helvetica-Bold').text('Returns', 50, y);
       y += 12;
       doc.font('Helvetica');
-      // One line per return; the items are in the Returned column of the table above.
+      // A small table, one row per returned product (so 50 products stay readable): Date, Product, Qty, Amount.
+      // The date shows on a return's first row only. No return number.
+      doc.font('Helvetica-Bold').fontSize(8);
+      doc.text('Date', 50, y, { width: 70, lineBreak: false });
+      doc.text('Product', 125, y, { width: 250, lineBreak: false });
+      doc.text('Qty', 380, y, { width: 40, align: 'right', lineBreak: false });
+      doc.text('Amount', 440, y, { width: 105, align: 'right', lineBreak: false });
+      y += 11;
+      doc.font('Helvetica').fontSize(9);
       for (const r of spec.returns) {
-        ensure(12);
-        // Date, then each returned product with its quantity ("Oral Rehydration Salts · qty 1"); no return number.
-        const items = r.lines.map((l) => `${l.name} · qty ${l.quantity}`).join(', ');
-        doc.text(`${r.date.toLocaleDateString()} · ${items || `qty ${r.quantity}`}`, 50, y, {
-          width: 380,
-          lineBreak: false,
-          ellipsis: true,
+        const rows = r.lines.length > 0 ? r.lines : [{ name: '', quantity: r.quantity, amount: r.amount }];
+        rows.forEach((l, i) => {
+          const rowHeight = Math.max(11, Math.ceil(doc.heightOfString(l.name, { width: 250 })) + 2);
+          ensure(rowHeight);
+          if (i === 0) doc.text(r.date.toLocaleDateString(), 50, y, { width: 70, lineBreak: false });
+          doc.text(l.name, 125, y, { width: 250 });
+          doc.text(String(l.quantity), 380, y, { width: 40, align: 'right', lineBreak: false });
+          doc.text(`-${CURRENCY(l.amount)}`, 440, y, { width: 105, align: 'right', lineBreak: false });
+          y += rowHeight;
         });
-        doc.text(`-${CURRENCY(r.amount)}`, 440, y, { width: 105, align: 'right' });
-        y += 11;
       }
     }
 
