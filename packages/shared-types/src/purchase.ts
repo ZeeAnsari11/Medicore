@@ -141,7 +141,8 @@ export interface PaginatedPurchases {
   page: number;
   limit: number;
   /** Totals over all purchases matching the filters (absent from older servers). */
-  summary?: { billed: number; paid: number; outstanding: number };
+  /** `returned`: total value returned to vendors over the same purchases (absent from older servers). */
+  summary?: { billed: number; paid: number; outstanding: number; returned?: number };
 }
 
 /** Editable fields of an unpaid purchase; the purchase number never changes. */

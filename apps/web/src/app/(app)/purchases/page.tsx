@@ -180,6 +180,7 @@ export default function PurchasesPage() {
                   ['Purchases', total],
                   ['Total purchased', summary.billed.toFixed(2)],
                   ['Total paid', summary.paid.toFixed(2)],
+                  ['Purchase returns', (summary.returned ?? 0).toFixed(2)],
                   ['Outstanding', summary.outstanding.toFixed(2)],
                 ]
               : undefined
@@ -191,7 +192,7 @@ export default function PurchasesPage() {
             `Status: ${status === ALL ? 'All' : status}`,
             ...(search ? [`Search: ${search}`] : []),
           ]}
-          totalColumns={['Total', 'Paid', 'Balance']}
+          totalColumns={['Total', 'Purchase Return', 'Paid', 'Balance']}
           rows={[]}
           getRows={async () => {
             const q = new URLSearchParams();
@@ -211,9 +212,11 @@ export default function PurchasesPage() {
               Date: new Date(p.purchaseDate).toLocaleDateString('en-CA'),
               Items: p.items.length,
               Total: p.grandTotal.toFixed(2),
+              'Purchase Return': (p.returnedTotal ?? 0).toFixed(2),
               Paid: p.amountPaid.toFixed(2),
               Balance: (p.grandTotal - p.amountPaid).toFixed(2),
-              Payment: p.paymentStatus,
+              'Payment Status': p.paymentStatus,
+              'Return Status': p.returnStatus === ReturnStatus.PARTIAL ? 'Partial' : p.returnStatus === ReturnStatus.FULL ? 'Full' : 'None',
               Status: p.status,
             }));
           }}
@@ -326,6 +329,7 @@ export default function PurchasesPage() {
             { title: 'Purchases', value: total, count: true },
             { title: 'Total purchased', value: summary.billed },
             { title: 'Total paid', value: summary.paid },
+            { title: 'Purchase returns', value: summary.returned ?? 0, hint: 'Returned to vendors' },
             { title: 'Outstanding', value: summary.outstanding, hint: 'Owed to vendors' },
           ]}
           note={hasFilters ? 'Totals follow the filters above.' : undefined}

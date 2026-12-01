@@ -131,16 +131,17 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         .skip((page - 1) * limit)
         .limit(limit),
       this.purchaseModel.countDocuments(filter),
-      this.purchaseModel.aggregate<{ billed: number; paid: number }>([
+      this.purchaseModel.aggregate<{ billed: number; paid: number; returned: number }>([
         { $match: filter },
-        { $group: { _id: null, billed: { $sum: '$grandTotal' }, paid: { $sum: '$amountPaid' } } },
+        { $group: { _id: null, billed: { $sum: '$grandTotal' }, paid: { $sum: '$amountPaid' }, returned: { $sum: '$returnedTotal' } } },
       ]),
     ]);
     const billed = totals[0]?.billed ?? 0;
     const paid = totals[0]?.paid ?? 0;
+    const returned = totals[0]?.returned ?? 0;
     const r2 = (n: number) => Math.round(n * 100) / 100;
     // Over every purchase matching the filters, not just this page.
-    return { items, total, page, limit, summary: { billed: r2(billed), paid: r2(paid), outstanding: r2(billed - paid) } };
+    return { items, total, page, limit, summary: { billed: r2(billed), paid: r2(paid), outstanding: r2(billed - paid), returned: r2(returned) } };
   }
 
   private buildListFilter(tenantId: string, branchId: string | null, query: ListPurchasesQueryDto) {
