@@ -20,6 +20,8 @@ export interface PdfLineItem {
   packing?: string;
   expiry?: string;
   grossTotal?: number;
+  /** Purchase invoices: the sale price (TP) next to the purchase price (CP, `unitPrice`); sale invoices leave it out and show one Rate. */
+  sellingPrice?: number;
   /** Value (revenue + tax) of the units already returned; Net Amount is `lineTotal` minus this. */
   returnedAmount?: number;
 }
@@ -177,7 +179,12 @@ export class DocumentPdfService {
         { key: 'qty', title: 'Qty', width: 22, align: 'right' },
         ...(any((i) => i.bonus) ? [{ key: 'bonus', title: 'Bonus', width: 28, align: 'right' as const }] : []),
         ...(any((i) => i.returnedQuantity) ? [{ key: 'returned', title: 'Return', width: 30, align: 'right' as const }] : []),
-        { key: 'rate', title: 'Rate', width: 36, align: 'right' },
+        ...(any((i) => i.sellingPrice !== undefined)
+          ? [
+              { key: 'rate', title: 'Price', title2: '(CP)', width: 38, align: 'right' as const },
+              { key: 'sale', title: 'Sale', title2: '(TP)', width: 38, align: 'right' as const },
+            ]
+          : [{ key: 'rate', title: 'Rate', width: 36, align: 'right' as const }]),
         ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 26, align: 'right' as const }] : []),
         { key: 'gross', title: 'Gross', title2: 'Amount', width: 46, align: 'right' },
         { key: 'net', title: 'Net', title2: 'Amount', width: 46, align: 'right' },
@@ -282,6 +289,7 @@ export class DocumentPdfService {
       cell('pct', `${item.discountPercent ?? 0}/${item.taxPercent ?? 0}`);
       cell('disc', item.discountPercent ? String(item.discountPercent) : dash);
       cell('rate', CURRENCY(item.unitPrice));
+      cell('sale', CURRENCY(item.sellingPrice ?? 0));
       cell('gross', CURRENCY(item.grossTotal ?? item.quantity * item.unitPrice));
       cell('net', CURRENCY(item.lineTotal - (item.returnedAmount ?? 0)));
       cell('price', CURRENCY(item.unitPrice));
