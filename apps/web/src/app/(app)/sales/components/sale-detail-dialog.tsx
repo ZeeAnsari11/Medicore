@@ -306,7 +306,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             {/* Only present when this customer is set to show it (Customers > Show outstanding balance on invoice). */}
             {sale.customerOutstandingBalance !== undefined && (
               <div className="flex justify-between border-t pt-1 font-bold">
-                <span>Total outstanding balance</span>
+                <span>Accumulative outstanding balance</span>
                 <span>{sale.customerOutstandingBalance.toFixed(2)}</span>
               </div>
             )}

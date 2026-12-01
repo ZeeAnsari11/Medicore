@@ -45,11 +45,11 @@ const textOf = (s: PdfDocumentSpec) => written(s).map((w) => w.text);
 
 describe('invoice PDF: customer outstanding balance', () => {
   it('prints the total outstanding balance when one is given', () => {
-    expect(textOf(spec({ partyOutstanding: 1250.5 }))).toContain('Total outstanding balance: 1250.50');
+    expect(textOf(spec({ partyOutstanding: 1250.5 }))).toContain('Accumulative outstanding balance: 1250.50');
   });
 
   it('prints 0.00 for a customer with nothing outstanding, which is still "switched on"', () => {
-    expect(textOf(spec({ partyOutstanding: 0 }))).toContain('Total outstanding balance: 0.00');
+    expect(textOf(spec({ partyOutstanding: 0 }))).toContain('Accumulative outstanding balance: 0.00');
   });
 
   it('prints no balance line when it is not given (the default)', () => {

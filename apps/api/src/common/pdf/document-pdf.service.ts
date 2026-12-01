@@ -269,7 +269,7 @@ export class DocumentPdfService {
     y += 16;
     if (spec.partyOutstanding !== undefined) {
       ensure(16);
-      doc.font('Helvetica-Bold').text(`Total outstanding balance: ${CURRENCY(spec.partyOutstanding)}`, 50, y, { width: 495 });
+      doc.font('Helvetica-Bold').text(`Accumulative outstanding balance: ${CURRENCY(spec.partyOutstanding)}`, 50, y, { width: 495 });
       doc.font('Helvetica');
       y += 16;
     }
