@@ -440,6 +440,7 @@ function OrderDetailDialog({
                   <TableHead>Product</TableHead>
                   <TableHead>Batch</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
+                  <TableHead className="text-right">Bonus</TableHead>
                   <TableHead className="text-right">Price</TableHead>
                   <TableHead className="text-right">Disc %</TableHead>
                   <TableHead className="text-right">Total</TableHead>
@@ -453,6 +454,7 @@ function OrderDetailDialog({
                       {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
                     </TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>
+                    <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>
                     <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
                     <TableCell className="text-right">{item.discountPercent ?? 0}</TableCell>
                     <TableCell className="text-right">{money(item.lineTotal)}</TableCell>
