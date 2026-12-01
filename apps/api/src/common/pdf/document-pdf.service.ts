@@ -294,22 +294,30 @@ export class DocumentPdfService {
       .stroke();
     y += 14;
 
-    const totalsX = 380;
-    const totalRow = (label: string, value: string, bold = false) => {
-      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(bold ? 11 : 9);
-      doc.text(label, totalsX, y, { width: 80, align: 'right' });
-      // The right-hand 80 pt box (where the legacy Total column sits), whichever table layout is in use.
-      doc.text(value, 465, y, { width: 80, align: 'right' });
-      y += bold ? 16 : 13;
+    // A neat box on the right: labels left, amounts right-aligned in the right-hand 80 pt (where the legacy Total column
+    // sits, whichever table layout is in use). A thin rule sets off Grand total and Net total, which are bold.
+    const totalsX = 365;
+    const totalRow = (label: string, value: string, bold = false, ruled = false) => {
+      if (ruled) {
+        doc.moveTo(totalsX, y).lineTo(545, y).strokeColor('#999999').lineWidth(0.5).stroke();
+        doc.strokeColor('#000000').lineWidth(1);
+        y += 4;
+      }
+      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(bold ? 10.5 : 9).fillColor('#000000');
+      doc.text(label, totalsX, y, { width: 100, align: 'left', lineBreak: false });
+      doc.text(value, 465, y, { width: 80, align: 'right', lineBreak: false });
+      y += bold ? 15 : 12;
     };
+    // No sign on a zero: "0.00", not "-0.00" / "+0.00".
+    const signed = (sign: '-' | '+', n: number) => (n > 0.004 ? `${sign}${CURRENCY(n)}` : CURRENCY(0));
     totalRow('Subtotal', CURRENCY(spec.subtotal));
-    totalRow('Discount', `-${CURRENCY(spec.discountTotal)}`);
-    totalRow('Tax', `+${CURRENCY(spec.taxTotal)}`);
-    totalRow('Grand total', CURRENCY(spec.grandTotal), true);
+    totalRow('Discount', signed('-', spec.discountTotal));
+    totalRow('Tax', signed('+', spec.taxTotal));
+    totalRow('Grand total', CURRENCY(spec.grandTotal), true, true);
     const returned = spec.returnedTotal ?? 0;
     if (returned > 0) {
-      totalRow('Returned', `-${CURRENCY(returned)}`);
-      totalRow('Net total', CURRENCY(spec.grandTotal - returned), true);
+      totalRow('Returned', signed('-', returned));
+      totalRow('Net total', CURRENCY(spec.grandTotal - returned), true, true);
     }
     // After returns the amount due is the net total; refunds already paid out don't count as paid.
     const netPaid = spec.amountPaid - (spec.refundedTotal ?? 0);
