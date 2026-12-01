@@ -171,7 +171,7 @@ export class DocumentPdfService {
         ...(any((i) => i.description) ? [{ key: 'desc', title: 'Description', width: 52, align: 'left' as const }] : []),
         ...(any((i) => i.packing) ? [{ key: 'pack', title: 'Packing', width: 44, align: 'left' as const }] : []),
         { key: 'batch', title: 'Batch #', width: 40, align: 'left' },
-        { key: 'expiry', title: 'Expiry', width: 42, align: 'left' },
+        { key: 'expiry', title: 'Expiry', width: 48, align: 'left' },
         { key: 'qty', title: 'Qty', width: 22, align: 'right' },
         ...(any((i) => i.bonus) ? [{ key: 'bonus', title: 'Bonus', width: 28, align: 'right' as const }] : []),
         ...(any((i) => i.returnedQuantity) ? [{ key: 'returned', title: 'Return', width: 30, align: 'right' as const }] : []),
