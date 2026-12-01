@@ -476,14 +476,9 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
         ) : (
         <>
         {lockNote && <p className="text-xs text-muted-foreground">Not editable: {lockNote}</p>}
-        <DialogFooter className="items-center justify-between gap-2 sm:space-x-0">
-          {canReturn && ret.canFullReturn ? (
-            <Button variant="destructive" onClick={() => setConfirmFullReturn(true)}>
-              Full Return
-            </Button>
-          ) : <span />}
-          {/* flex-1 + min-w-0: the actions take the rest of the row and wrap among themselves, so Full Return never drops to its own line. */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+        {/* Two fixed rows, so the order never depends on the dialog's width: what you can do with the invoice, then Close / pay. */}
+        <DialogFooter className="flex-col gap-3 sm:flex-col sm:justify-start sm:space-x-0">
+          <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
               <Button
                 variant="outline"
@@ -504,6 +499,13 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             <Button variant="outline" onClick={handleViewPdf} disabled={isOpening}>
               {isOpening ? 'Preparing...' : 'Sale Invoice'}
             </Button>
+            {canReturn && ret.canFullReturn && (
+              <Button variant="destructive" className="ml-auto" onClick={() => setConfirmFullReturn(true)}>
+                Full Return
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
             {!readOnly && has('sales:record_payment') && outstanding > 0.01 && (
               <Button onClick={handleSavePayment} disabled={isUpdatingPayment || invalidAmount || !paymentDay}>
