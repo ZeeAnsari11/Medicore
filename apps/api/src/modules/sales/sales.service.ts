@@ -407,7 +407,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         const netUnitPrice = unitPrice * (1 - (item.discountPercent ?? 0) / 100);
         if (round2(netUnitPrice) < round2(product.cp)) {
           throw new BadRequestException(
-            `Price for ${product.name} is below the minimum allowed price ${round2(product.cp)} (after discount, got ${round2(netUnitPrice)})`,
+            // The minimum is CP: it is not named here, so a user without sales:view_prices cannot read it from the error.
+            `Price for ${product.name} is below the minimum allowed price (after discount, got ${round2(netUnitPrice)})`,
           );
         }
 

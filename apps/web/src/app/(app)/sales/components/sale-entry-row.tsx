@@ -144,7 +144,10 @@ export function SaleEntryRow({
   const minPrice = product?.cp ?? 0;
   const netPrice = (Number(unitPrice) || 0) * (1 - (Number(draft.discountPercent) || 0) / 100);
   const belowFloor = !!product && unitPrice !== '' && Math.round(netPrice * 100) < Math.round(minPrice * 100);
-  const floorMessage = `Price after discount (${netPrice.toFixed(2)}) is below the cost price ${minPrice.toFixed(2)}`;
+  // Only users who may see CP are told what it is.
+  const floorMessage = canViewPrices
+    ? `Price after discount (${netPrice.toFixed(2)}) is below the cost price ${minPrice.toFixed(2)}`
+    : `Price after discount (${netPrice.toFixed(2)}) is below the minimum allowed price`;
 
 
   const errors = useMemo<EntryErrors>(() => {
