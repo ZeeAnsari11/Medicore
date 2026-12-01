@@ -38,6 +38,13 @@ export class Customer {
   @Prop({ trim: true })
   ntn?: string;
 
+  /** Drug licence number and expiry (both optional). */
+  @Prop({ trim: true })
+  licenseNumber?: string;
+
+  @Prop({ type: Date })
+  licenseExpiry?: Date;
+
   /** Running customer number per business: 1, 2, 3, ... (shown as the customer ID). */
   @Prop()
   customerSeq?: number;

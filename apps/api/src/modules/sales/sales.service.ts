@@ -170,7 +170,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const filter = this.buildListFilter(tenantId, branchId, query);
     return this.saleModel
       .find(filter)
-      .populate('customerId', 'name address city territory')
+      .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
       .sort({ saleDate: -1, createdAt: -1 });
   }
 
@@ -183,7 +183,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const [items, total, summary] = await Promise.all([
       this.saleModel
         .find(filter)
-        .populate('customerId', 'name address city territory')
+        .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
         .sort({ saleDate: -1, createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
@@ -255,7 +255,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const [docs, total, summary, tenant, branch, customer] = await Promise.all([
       this.saleModel
         .find(filter)
-        .populate('customerId', 'name address city territory')
+        .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
         .sort({ saleDate: -1, createdAt: -1 })
         .limit(SALES_REPORT_LIMIT),
       this.saleModel.countDocuments(filter),
@@ -345,7 +345,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       ...(includePending ? {} : NOT_PENDING),
       ...(ownerId ? { orderBookerId: new Types.ObjectId(ownerId) } : {}),
     });
-    const sale = await this.saleModel.findOne(filter).populate('customerId', 'name address city territory');
+    const sale = await this.saleModel.findOne(filter).populate('customerId', 'name address city territory phone licenseNumber licenseExpiry');
     if (!sale) {
       throw new NotFoundException('Sale not found');
     }
@@ -664,7 +664,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         result = created;
       });
 
-      const populated = await this.saleModel.findById(result!._id).populate('customerId', 'name address city territory');
+      const populated = await this.saleModel.findById(result!._id).populate('customerId', 'name address city territory phone licenseNumber licenseExpiry');
       return this.toSaleResponse(populated!);
     } catch (err) {
       // Two concurrent copies of the same request: the one that lost the unique index returns the winner's sale.
@@ -684,7 +684,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     if (!clientOpId) return null;
     const existing = await this.saleModel
       .findOne({ tenantId: new Types.ObjectId(tenantId), clientOpId })
-      .populate('customerId', 'name address city territory');
+      .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry');
     return existing ? this.toSaleResponse(existing) : null;
   }
 
@@ -851,7 +851,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         resultId = sale.id;
       });
 
-      const populated = await this.saleModel.findById(resultId).populate('customerId', 'name address city territory');
+      const populated = await this.saleModel.findById(resultId).populate('customerId', 'name address city territory phone licenseNumber licenseExpiry');
       return this.toSaleResponse(populated!);
     } finally {
       await session.endSession();
@@ -977,7 +977,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   ): Promise<PendingOrderRow[]> {
     const orders = await this.saleModel
       .find(this.pendingFilter(tenantId, branchId, date, orderBookerId))
-      .populate('customerId', 'name address city territory')
+      .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
       .sort({ createdAt: 1 });
 
     // What confirming would take from each customer's advance, oldest order first (as confirmOrders does), so the
@@ -1018,7 +1018,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   ): Promise<SaleType[]> {
     const orders = await this.saleModel
       .find(this.pendingFilter(tenantId, branchId, date, orderBookerId))
-      .populate('customerId', 'name address city territory')
+      .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
       .sort({ createdAt: 1 });
     return orders.map((o) => this.toSaleResponse(o));
   }
@@ -1495,7 +1495,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   /** Code, address and city for the PDF header; null for walk-in sales. */
   private customerForPdf(tenantId: string, customerId?: string) {
     return customerId
-      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city phone ntn showOutstandingOnInvoice')
+      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city phone ntn licenseNumber licenseExpiry showOutstandingOnInvoice')
       : null;
   }
 
@@ -1597,6 +1597,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       partyNumber: customer?.customerSeq,
       partyPhone: customer?.phone,
       partyNtn: customer?.ntn,
+      partyLicense: customer?.licenseNumber || undefined,
+      partyLicenseExpiry: customer?.licenseExpiry ? new Date(customer.licenseExpiry).toLocaleDateString('en-GB') : undefined,
       partyAddress: customer?.address,
       partyCity: customer?.city,
       orderBooker: response.orderBookerName || undefined,
@@ -1749,6 +1751,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     let customerAddress: string | undefined;
     let customerCity: string | undefined;
     let customerTerritory: string | undefined;
+    let customerPhone: string | undefined;
+    let customerLicenseNumber: string | undefined;
+    let customerLicenseExpiry: string | undefined;
     if (obj.customerId) {
       if (typeof obj.customerId === 'object') {
         customerId = obj.customerId._id.toString();
@@ -1756,6 +1761,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         customerAddress = obj.customerId.address;
         customerCity = obj.customerId.city;
         customerTerritory = obj.customerId.territory;
+        customerPhone = obj.customerId.phone || undefined;
+        customerLicenseNumber = obj.customerId.licenseNumber || undefined;
+        customerLicenseExpiry = obj.customerId.licenseExpiry ? new Date(obj.customerId.licenseExpiry).toISOString().slice(0, 10) : undefined;
       } else {
         customerId = obj.customerId.toString();
       }
@@ -1770,6 +1778,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       customerAddress,
       customerCity,
       customerTerritory,
+      customerPhone,
+      customerLicenseNumber,
+      customerLicenseExpiry,
       invoiceNumber: obj.invoiceNumber ?? '',
       status: obj.status ?? SaleStatus.CONFIRMED,
       orderNumber: obj.orderNumber,

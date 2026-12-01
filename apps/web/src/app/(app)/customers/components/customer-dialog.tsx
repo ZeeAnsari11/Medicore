@@ -40,6 +40,9 @@ interface CustomerFormValues {
   address: string;
   code?: string;
   ntn?: string;
+  licenseNumber?: string;
+  /** yyyy-mm-dd, from the date input */
+  licenseExpiry?: string;
   territory: string;
   city: string;
   isDealer: boolean;
@@ -70,6 +73,8 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
       address: customer?.address ?? '',
       code: customer?.code ?? '',
       ntn: customer?.ntn ?? '',
+      licenseNumber: customer?.licenseNumber ?? '',
+      licenseExpiry: customer?.licenseExpiry ?? '',
       territory: customer?.territory ?? '',
       city: customer?.city ?? '',
       isDealer: customer?.isDealer ?? false,
@@ -89,6 +94,8 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
         address: customer?.address ?? '',
         code: customer?.code ?? '',
       ntn: customer?.ntn ?? '',
+        licenseNumber: customer?.licenseNumber ?? '',
+        licenseExpiry: customer?.licenseExpiry ?? '',
         territory: customer?.territory ?? '',
         city: customer?.city ?? '',
         isDealer: customer?.isDealer ?? false,
@@ -119,10 +126,16 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
         setError('branchId', { message: 'Branch is required' });
         return;
       }
-      const created = await create({ ...rest, branchId });
+      const created = await create({
+        ...rest,
+        branchId,
+        licenseNumber: rest.licenseNumber?.trim() || undefined,
+        licenseExpiry: rest.licenseExpiry || undefined,
+      });
       onCreated?.(created);
     } else if (mode === 'edit' && customer) {
-      const dto: UpdateCustomerRequest = rest; // a customer never changes branch
+      // A customer never changes branch; emptied licence fields are sent as "clear".
+      const dto: UpdateCustomerRequest = { ...rest, licenseNumber: rest.licenseNumber?.trim() ?? '', licenseExpiry: rest.licenseExpiry || null };
       await update(customer.id, dto);
     }
     onOpenChange(false);
@@ -197,6 +210,14 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
             <div className="space-y-1.5">
               <Label htmlFor="ntn">NTN</Label>
               <Input id="ntn" placeholder="Optional" {...register('ntn')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="licenseNumber">License #</Label>
+              <Input id="licenseNumber" placeholder="Optional" maxLength={60} {...register('licenseNumber')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="licenseExpiry">License Exp</Label>
+              <Input id="licenseExpiry" type="date" {...register('licenseExpiry')} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="city">City</Label>

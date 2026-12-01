@@ -15,6 +15,9 @@ export interface Customer extends TenantOwnedEntity {
   customerNumber?: number;
   /** National Tax Number (optional). */
   ntn?: string;
+  /** Drug licence number and its expiry date (both optional); printed on the customer's invoices when set. */
+  licenseNumber?: string;
+  licenseExpiry?: string;
   territory?: string;
   city?: string;
   isDealer: boolean;
@@ -47,6 +50,9 @@ export interface CreateCustomerRequest {
   address: string;
   code?: string;
   ntn?: string;
+  licenseNumber?: string;
+  /** yyyy-mm-dd */
+  licenseExpiry?: string;
   territory: string;
   city: string;
   isDealer?: boolean;
@@ -59,6 +65,10 @@ export interface UpdateCustomerRequest {
   address?: string;
   code?: string;
   ntn?: string;
+  /** An empty string clears it. */
+  licenseNumber?: string;
+  /** yyyy-mm-dd; null clears it. */
+  licenseExpiry?: string | null;
   territory?: string;
   city?: string;
   isDealer?: boolean;

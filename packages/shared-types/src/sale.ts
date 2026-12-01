@@ -38,6 +38,10 @@ export interface Sale extends BranchOwnedEntity {
   customerAddress?: string;
   customerCity?: string;
   customerTerritory?: string;
+  /** The customer's phone and drug licence (number, expiry), shown on the invoice when set. */
+  customerPhone?: string;
+  customerLicenseNumber?: string;
+  customerLicenseExpiry?: string;
   /**
    * The customer's total outstanding balance now (ledger-derived, never below 0). Only on the detail response, and only
    * when the customer has "show outstanding balance on invoice" switched on; absent otherwise.

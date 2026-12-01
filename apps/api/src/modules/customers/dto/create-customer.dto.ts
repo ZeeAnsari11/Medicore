@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsMongoId, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsMongoId, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -35,6 +35,16 @@ export class CreateCustomerDto {
   @IsOptional()
   @MaxLength(40)
   ntn?: string;
+
+  /** Drug licence number, printed on the customer's invoices when set. */
+  @IsString()
+  @IsOptional()
+  @MaxLength(60)
+  licenseNumber?: string;
+
+  @IsDateString()
+  @IsOptional()
+  licenseExpiry?: string;
 
   @Transform(trim)
   @IsString()

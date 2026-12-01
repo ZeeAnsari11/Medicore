@@ -139,6 +139,8 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
       address: obj.address,
       code: obj.code,
       ntn: obj.ntn,
+      licenseNumber: obj.licenseNumber || undefined,
+      licenseExpiry: obj.licenseExpiry ? new Date(obj.licenseExpiry).toISOString().slice(0, 10) : undefined,
       customerNumber: obj.customerSeq,
       territory: obj.territory,
       city: obj.city,

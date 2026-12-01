@@ -43,6 +43,9 @@ export interface PdfDocumentSpec {
   partyAddress?: string;
   /** National Tax Number of the party, printed under the city when known. */
   partyNtn?: string;
+  /** The party's drug licence number and its expiry date (dd/mm/yyyy), printed under the NTN when set. */
+  partyLicense?: string;
+  partyLicenseExpiry?: string;
   partyCity?: string;
   partyPhone?: string;
   /** Name of the Order Booker who placed the document (sales invoices). */
@@ -125,6 +128,8 @@ export class DocumentPdfService {
         spec.partyCity ? `City: ${titleCase(spec.partyCity)}` : undefined,
         spec.partyPhone ? `Phone: ${spec.partyPhone}` : undefined,
         spec.partyNtn ? `NTN: ${spec.partyNtn}` : undefined,
+        spec.partyLicense ? `License #: ${spec.partyLicense}` : undefined,
+        spec.partyLicenseExpiry ? `License Exp: ${spec.partyLicenseExpiry}` : undefined,
       ].filter((l): l is string => !!l)) {
         doc.text(line, 50, ly, { width: half, lineBreak: false, ellipsis: true });
         ly += 12;

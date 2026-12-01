@@ -216,6 +216,16 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             </p>
           )}
 
+          {(sale.customerPhone || sale.customerLicenseNumber || sale.customerLicenseExpiry) && (
+            <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground" data-testid="customer-license">
+              {sale.customerPhone && <span>Phone: <span className="text-foreground">{sale.customerPhone}</span></span>}
+              {sale.customerLicenseNumber && <span>License #: <span className="text-foreground">{sale.customerLicenseNumber}</span></span>}
+              {sale.customerLicenseExpiry && (
+                <span>License Exp: <span className="text-foreground">{new Date(sale.customerLicenseExpiry).toLocaleDateString('en-GB')}</span></span>
+              )}
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span>
               <span className="text-muted-foreground">Order Booker:</span>{' '}
