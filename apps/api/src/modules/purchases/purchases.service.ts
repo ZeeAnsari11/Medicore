@@ -1292,6 +1292,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     return this.documentPdfService.build({
       preparedBy,
       detailedItems: true,
+      totalsStrip: true,
       documentTypeLabel: 'PURCHASE INVOICE',
       documentNumber: response.purchaseNumber,
       date: new Date(response.purchaseDate),

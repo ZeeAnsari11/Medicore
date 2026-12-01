@@ -81,6 +81,11 @@ export interface PdfDocumentSpec {
 }
 
 const CURRENCY = (value: number) => value.toFixed(2);
+/** Whole rupees, rounded normally (.5 and up goes up, -23.75 becomes -24); used for the amounts on invoices. */
+const WHOLE = (value: number) => {
+  const rounded = Math.sign(value) * Math.round(Math.abs(value));
+  return String(rounded === 0 ? 0 : rounded);
+};
 
 // A4 is 841.89 pt high. The footer sits at the very bottom, ~20 pt from the edge (inside what printers can reach); the
 // body and the footer note stop above it.
@@ -164,6 +169,8 @@ export class DocumentPdfService {
 
     const tableTop = doc.y;
     const detailed = !!spec.detailedItems;
+    // Invoices (the detailed documents) show whole-rupee amounts; unit prices (Rate, Price, Sale) keep two decimals.
+    const money = detailed ? WHOLE : CURRENCY;
     const any = (f: (item: PdfLineItem) => unknown) => spec.items.some((item) => !!f(item));
     type Col = { key: string; title: string; title2?: string; width: number; align: 'left' | 'right' };
     let spec_: Col[];
@@ -290,10 +297,10 @@ export class DocumentPdfService {
       cell('disc', item.discountPercent ? String(item.discountPercent) : dash);
       cell('rate', CURRENCY(item.unitPrice));
       cell('sale', CURRENCY(item.sellingPrice ?? 0));
-      cell('gross', CURRENCY(item.grossTotal ?? item.quantity * item.unitPrice));
-      cell('net', CURRENCY(item.lineTotal - (item.returnedAmount ?? 0)));
+      cell('gross', money(item.grossTotal ?? item.quantity * item.unitPrice));
+      cell('net', money(item.lineTotal - (item.returnedAmount ?? 0)));
       cell('price', CURRENCY(item.unitPrice));
-      cell('total', CURRENCY(item.lineTotal));
+      cell('total', money(item.lineTotal));
       y += rowHeight;
     }
 
@@ -305,18 +312,21 @@ export class DocumentPdfService {
     y += 14;
 
     // No sign on a zero: "0.00", not "-0.00" / "+0.00".
-    const signed = (sign: '-' | '+', n: number) => (n > 0.004 ? `${sign}${CURRENCY(n)}` : CURRENCY(0));
+    const signed = (sign: '-' | '+', n: number) => {
+      const shown = money(n);
+      return shown === money(0) ? shown : `${sign}${shown}`;
+    };
     const returned = spec.returnedTotal ?? 0;
     if (spec.totalsStrip) {
       // The totals as one strip across the page between two thin rules: a small grey label over a bold amount in each cell.
       // Returned and Net Total only appear when something was returned. No sign on a zero: "0.00", not "-0.00" / "+0.00".
       const cells: Array<[string, string]> = [
-        ['Subtotal', CURRENCY(spec.subtotal)],
+        ['Subtotal', money(spec.subtotal)],
         ['Discount', signed('-', spec.discountTotal)],
         ['Tax', signed('+', spec.taxTotal)],
-        ['Grand Total', CURRENCY(spec.grandTotal)],
+        ['Grand Total', money(spec.grandTotal)],
         ...(returned > 0
-          ? ([['Returned', signed('-', returned)], ['Net Total', CURRENCY(spec.grandTotal - returned)]] as Array<[string, string]>)
+          ? ([['Returned', signed('-', returned)], ['Net Total', money(spec.grandTotal - returned)]] as Array<[string, string]>)
           : []),
       ];
       const stripHeight = 34;
@@ -350,13 +360,13 @@ export class DocumentPdfService {
         doc.text(value, 465, y, { width: 80, align: 'right', lineBreak: false });
         y += bold ? 15 : 12;
       };
-      totalRow('Subtotal', CURRENCY(spec.subtotal));
+      totalRow('Subtotal', money(spec.subtotal));
       totalRow('Discount', signed('-', spec.discountTotal));
       totalRow('Tax', signed('+', spec.taxTotal));
-      totalRow('Grand total', CURRENCY(spec.grandTotal), true, true);
+      totalRow('Grand total', money(spec.grandTotal), true, true);
       if (returned > 0) {
         totalRow('Returned', signed('-', returned));
-        totalRow('Net total', CURRENCY(spec.grandTotal - returned), true, true);
+        totalRow('Net total', money(spec.grandTotal - returned), true, true);
       }
     }
     // After returns the amount due is the net total; refunds already paid out don't count as paid.
@@ -374,14 +384,14 @@ export class DocumentPdfService {
     doc.font('Helvetica').fontSize(9);
     const status = [
       `Payment status: ${spec.paymentStatus}`,
-      `Amount paid: ${CURRENCY(netPaid)}`,
-      ...((spec.advanceApplied ?? 0) > 0 ? [`Paid from advance: ${CURRENCY(spec.advanceApplied!)}`] : []),
+      `Amount paid: ${money(netPaid)}`,
+      ...((spec.advanceApplied ?? 0) > 0 ? [`Paid from advance: ${money(spec.advanceApplied!)}`] : []),
     ].join('     ');
     ensure(14);
     if (due > 0.005) {
       // "Balance due" is bold, on the same line as the rest of the status.
       doc.text(`${status}     `, 50, y, { width: 495, continued: true });
-      doc.font('Helvetica-Bold').text(`Balance due: ${CURRENCY(due)}`);
+      doc.font('Helvetica-Bold').text(`Balance due: ${money(due)}`);
       doc.font('Helvetica');
     } else {
       doc.text(status, 50, y, { width: 495 });
@@ -389,13 +399,13 @@ export class DocumentPdfService {
     y += 16;
     if (spec.partyOutstanding !== undefined) {
       ensure(16);
-      doc.font('Helvetica-Bold').text(`Accumulative outstanding balance: ${CURRENCY(spec.partyOutstanding)}`, 50, y, { width: 495 });
+      doc.font('Helvetica-Bold').text(`Accumulative outstanding balance: ${money(spec.partyOutstanding)}`, 50, y, { width: 495 });
       doc.font('Helvetica');
       y += 16;
     }
     if (spec.partyAdvanceBalance !== undefined) {
       ensure(16);
-      doc.font('Helvetica-Bold').text(`Remaining advance: ${CURRENCY(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
+      doc.font('Helvetica-Bold').text(`Remaining advance: ${money(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
       doc.font('Helvetica');
       y += 16;
     }
@@ -409,7 +419,7 @@ export class DocumentPdfService {
         ensure(12);
         const label = [payment.date.toLocaleDateString(), payment.method, payment.reference].filter(Boolean).join(' · ');
         doc.text(label, 50, y, { width: 380 });
-        doc.text(CURRENCY(payment.amount), 440, y, { width: 105, align: 'right' });
+        doc.text(money(payment.amount), 440, y, { width: 105, align: 'right' });
         y += 11;
       }
       y += 5;
@@ -437,7 +447,7 @@ export class DocumentPdfService {
           if (i === 0) doc.text(r.date.toLocaleDateString(), 50, y, { width: 70, lineBreak: false });
           doc.text(l.name, 125, y, { width: 250 });
           doc.text(String(l.quantity), 380, y, { width: 40, align: 'right', lineBreak: false });
-          doc.text(`-${CURRENCY(l.amount)}`, 440, y, { width: 105, align: 'right', lineBreak: false });
+          doc.text(`-${money(l.amount)}`, 440, y, { width: 105, align: 'right', lineBreak: false });
           y += rowHeight;
         });
       }

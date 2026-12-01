@@ -37,6 +37,7 @@ import { ReturnSummary } from '@/components/returns/return-summary';
 import { useReturnMode } from '@/components/returns/use-return-mode';
 import { FullReturnConfirm } from '@/components/returns/full-return-confirm';
 import { CollapsibleCard } from '@/components/collapsible-card';
+import { wholeAmount, signedWhole } from '@/lib/whole-amount';
 import { ReturnsSection } from '@/components/returns/returns-section';
 import { useDocumentReturns } from '@/hooks/use-returns';
 
@@ -316,8 +317,8 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                     {showReturn && <TableCell className="text-right">{returnedText(item) || '—'}</TableCell>}
                     <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
                     {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
-                    <TableCell className="text-right">{(item.quantity * item.unitPrice).toFixed(2)}</TableCell>
-                    <TableCell className="text-right font-medium">{round2(item.lineTotal - returnedAmount(item)).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">{wholeAmount(item.quantity * item.unitPrice)}</TableCell>
+                    <TableCell className="text-right font-medium">{wholeAmount(item.lineTotal - returnedAmount(item))}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -327,28 +328,28 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
           {ret.active && <ReturnSummary ret={ret} />}
 
           <div className="ml-auto max-w-xs space-y-1 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{sale.subtotal.toFixed(2)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{sale.discountTotal.toFixed(2)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>+{sale.taxTotal.toFixed(2)}</span></div>
-            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{sale.grandTotal.toFixed(2)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{wholeAmount(sale.subtotal)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>{signedWhole('-', sale.discountTotal)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{signedWhole('+', sale.taxTotal)}</span></div>
+            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{wholeAmount(sale.grandTotal)}</span></div>
             {(sale.returnedTotal ?? 0) > 0 && (
               <>
-                <div className="flex justify-between"><span className="text-muted-foreground">Returned</span><span>-{(sale.returnedTotal ?? 0).toFixed(2)}</span></div>
-                <div className="flex justify-between font-semibold"><span>Net total</span><span>{netTotal.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Returned</span><span>{signedWhole('-', sale.returnedTotal ?? 0)}</span></div>
+                <div className="flex justify-between font-semibold"><span>Net total</span><span>{wholeAmount(netTotal)}</span></div>
               </>
             )}
             {/* Only present when this customer is set to show it (Customers > Show outstanding balance on invoice). */}
             {sale.customerOutstandingBalance !== undefined && (
               <div className="flex justify-between border-t pt-1 font-bold">
                 <span>Accumulative outstanding balance</span>
-                <span>{sale.customerOutstandingBalance.toFixed(2)}</span>
+                <span>{wholeAmount(sale.customerOutstandingBalance)}</span>
               </div>
             )}
             {/* Only on an invoice that was paid from the customer's advance: what is left of it. */}
             {sale.customerAdvanceBalance !== undefined && (
               <div className="flex justify-between border-t pt-1 font-bold">
                 <span>Remaining advance</span>
-                <span>{sale.customerAdvanceBalance.toFixed(2)}</span>
+                <span>{wholeAmount(sale.customerAdvanceBalance)}</span>
               </div>
             )}
           </div>
@@ -395,7 +396,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                           )}
                         </TableCell>
                         <TableCell className="text-sm">{new Date(payment.paymentDate).toLocaleDateString()}</TableCell>
-                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{payment.amount.toFixed(2)}</TableCell>
+                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{wholeAmount(payment.amount)}</TableCell>
                         <TableCell className="text-sm">
                           {payment.isRefund
                             ? `Refund${payment.method ? ` · ${METHOD_LABELS[payment.method]}` : ''}`
@@ -437,23 +438,23 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             <div className="space-y-1.5 rounded-lg border p-3 bg-muted/30">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{differenceTotal > 0 ? 'Received' : 'Total paid'}</span>
-                <span>{(sale.amountPaid - differenceTotal).toFixed(2)}</span>
+                <span>{wholeAmount(sale.amountPaid - differenceTotal)}</span>
               </div>
               {differenceTotal > 0 && (
                 <>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Difference (written off)</span>
-                    <span>{differenceTotal.toFixed(2)}</span>
+                    <span>{wholeAmount(differenceTotal)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total settled</span>
-                    <span>{sale.amountPaid.toFixed(2)}</span>
+                    <span>{wholeAmount(sale.amountPaid)}</span>
                   </div>
                 </>
               )}
               <div className="flex justify-between text-sm font-bold">
                 <span>Balance due</span>
-                <span>{outstanding.toFixed(2)}</span>
+                <span>{wholeAmount(outstanding)}</span>
               </div>
               {outstanding <= 0.01 ? (
                 <p className="text-sm text-muted-foreground">This invoice is fully paid.</p>
