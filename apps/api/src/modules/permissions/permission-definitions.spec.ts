@@ -117,3 +117,34 @@ describe('order booker permissions', () => {
     expect(normalizePermissions(['cash_receipt:create'])).not.toContain('cash_receipt:update');
   });
 });
+
+describe('role editor menu layout', () => {
+  const groups = MODULE_DEFINITIONS.reduce<string[]>((acc, m) => (acc.includes(m.group) ? acc : [...acc, m.group]), []);
+
+  it('uses the sidebar group names, in the sidebar order', () => {
+    expect(groups).toEqual(['Overview', 'Operations', 'Catalog & Masters', 'Reports & Insights', 'Finance & Accounting', 'Administration']);
+  });
+
+  it('labels the first two menus like the sidebar and keeps Skip process order a menu of its own', () => {
+    const label = (key: string) => MODULE_DEFINITIONS.find((m) => m.key === key)?.label;
+    expect(label('dashboard')).toBe('Overview');
+    expect(label('acc_overview')).toBe('Dashboard');
+    expect(MODULE_DEFINITIONS.find((m) => m.key === 'skip_process_order')?.group).toBe('Operations');
+  });
+
+  it('shows TP / CP / RP as its own menu on Sales, and only that action is flagged', () => {
+    const flagged = MODULE_DEFINITIONS.flatMap((m) => m.actions.filter((a) => a.menu).map((a) => `${m.key}:${a.key}`));
+    expect(flagged).toEqual(['sales:view_prices']);
+    expect(MODULE_DEFINITIONS.find((m) => m.key === 'sales')?.actions.find((a) => a.key === 'view_prices')?.menu).toBe(
+      'Show TP / CP / RP on sale',
+    );
+  });
+
+  it('no longer nests accounting pages under one parent, and the accountant template keeps every accounting key', () => {
+    expect(MODULE_DEFINITIONS.some((m) => m.parent)).toBe(false);
+    const accounting = MODULE_DEFINITIONS.filter((m) => m.key.startsWith('acc_')).flatMap((m) =>
+      m.actions.map((a) => `${m.key}:${a.key}`),
+    );
+    expect(ROLE_TEMPLATES.find((t) => t.key === 'accountant')?.permissions).toEqual(expect.arrayContaining(accounting));
+  });
+});

@@ -6,6 +6,8 @@ import { useTenantQuery } from '@/lib/tenant-query';
 export interface PermissionActionDef {
   key: string;
   label: string;
+  /** Own checkbox in the role editor: ticking the module's menu does not grant this action. */
+  menu?: string;
 }
 
 export interface PermissionModuleDef {
