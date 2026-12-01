@@ -31,8 +31,8 @@ export function PurchaseLinesList({ lines, editingKey, onEdit, onRemove }: Purch
             <TableHead className="h-9 px-2 text-xs">Batch #</TableHead>
             <TableHead className="h-9 px-2 text-xs">Expiry</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Qty</TableHead>
-            <TableHead className="h-9 px-2 text-right text-xs">Price</TableHead>
-            <TableHead className="h-9 px-2 text-right text-xs">Sale</TableHead>
+            <TableHead className="h-9 px-2 text-right text-xs">Price (CP)</TableHead>
+            <TableHead className="h-9 px-2 text-right text-xs">Sale (TP)</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Disc %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Tax %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Total</TableHead>

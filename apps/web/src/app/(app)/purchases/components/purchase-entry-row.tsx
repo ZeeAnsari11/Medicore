@@ -256,7 +256,7 @@ export function PurchaseEntryRow({
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
-          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">Price</Label>
+          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">Price (CP)</Label>
           <Input
             id={IDS.purchasePrice}
             type="number"
@@ -279,7 +279,7 @@ export function PurchaseEntryRow({
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
-          <Label htmlFor={IDS.sellingPrice} className="text-xs text-muted-foreground">Sale</Label>
+          <Label htmlFor={IDS.sellingPrice} className="text-xs text-muted-foreground">Sale (TP)</Label>
           <Input
             id={IDS.sellingPrice}
             type="number"
