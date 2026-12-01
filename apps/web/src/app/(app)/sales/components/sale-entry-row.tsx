@@ -122,10 +122,8 @@ export function SaleEntryRow({
   const lastPrices = useLastSalePrices(customerId || null, draft.productId ? [draft.productId] : [], branchId);
   const lastPrice = lastPrices.get(draft.productId);
 
-  const priceFor = () => {
-    if (lastPrice?.price != null) return lastPrice.price;
-    return product?.tp ?? 0;
-  };
+  // The unit price always starts at TP. What the customer paid last time is shown under the field, never put in it.
+  const priceFor = () => product?.tp ?? 0;
 
   useEffect(() => focusId(editing ? IDS.quantity : IDS.product), [editing]);
 
@@ -198,7 +196,7 @@ export function SaleEntryRow({
 
     const groupId = editing?.groupId ?? `group-${++lineSeq}`;
     const enteredPrice = Number(unitPrice);
-    const keepTypedPrice = priceTouched || lastPrice?.price != null;
+    const keepTypedPrice = priceTouched;
     const newLines: SaleLine[] = splitPaidAndBonus(allocations, paid).map(({ batch, quantity, bonus }, i) => ({
       key: `${groupId}-${i}-${++lineSeq}`,
       groupId,
@@ -255,7 +253,7 @@ export function SaleEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2.5rem_minmax(9rem,2fr)_minmax(9rem,1.6fr)_minmax(7rem,1.1fr)_4.5rem_4.5rem_5.5rem_4.5rem_4.5rem_5.5rem_auto]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_3.75rem_3.75rem_5rem_3.75rem_3.75rem_4.5rem_auto]">
         <div className="col-span-1 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -301,7 +299,7 @@ export function SaleEntryRow({
             }}
             disabled={available.length === 0}
           >
-            <SelectTrigger id={IDS.batch} className="h-9 w-full text-sm">
+            <SelectTrigger id={IDS.batch} className="h-9 w-full px-2 text-sm">
               <SelectValue placeholder="Auto (FEFO)">
                 <span className="block truncate">{available.find((b) => b.id === batchId)?.batchNumber}</span>
               </SelectValue>
@@ -342,7 +340,7 @@ export function SaleEntryRow({
             }}
             disabled={available.length === 0}
           >
-            <SelectTrigger className="h-9 w-full text-sm">
+            <SelectTrigger className="h-9 w-full px-2 text-sm">
               <SelectValue placeholder="Auto (FEFO)" />
             </SelectTrigger>
             <SelectContent
@@ -418,6 +416,7 @@ export function SaleEntryRow({
             last={lastPrice}
             current={Number(unitPrice) || 0}
             higherIsGood
+            showDifference={false}
           />
         </div>
 
@@ -459,8 +458,9 @@ export function SaleEntryRow({
         <div className="col-span-2 space-y-1 @min-[960px]:col-span-1">
           <Label className="invisible text-xs">Add</Label>
           <Button type="button" size="sm" className="h-9" onClick={commit}>
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {editing ? 'Update' : 'Add'}
+            <Plus className="h-3.5 w-3.5 @min-[1100px]:mr-1" />
+            {/* Just the + while the row is tight; the word returns once there is room. */}
+            <span className="sr-only @min-[1100px]:not-sr-only">{editing ? 'Update' : 'Add'}</span>
           </Button>
         </div>
       </div>
