@@ -502,11 +502,11 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         )}
 
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
-          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-start gap-4">
           {isEdit ? (
             <p className="text-sm text-muted-foreground">Unpaid invoice: payment is recorded separately after saving.</p>
           ) : (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="flex items-start gap-4">
             <div className="space-y-1.5">
               <Label>Payment status</Label>
               <Controller
@@ -514,7 +514,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
                 name="paymentStatus"
                 render={({ field: { value, onChange } }) => (
                   <Select value={value} onValueChange={onChange}>
-                    <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-10 w-40"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value={PaymentStatus.UNPAID}>Unpaid</SelectItem>
                       <SelectItem value={PaymentStatus.PARTIAL}>Partial</SelectItem>
@@ -526,13 +526,13 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="amountPaid">Amount paid</Label>
-              <Input id="amountPaid" type="number" step="0.01" {...register('amountPaid')} />
+              <Input id="amountPaid" type="number" step="0.01" className="h-10 w-48" {...register('amountPaid')} />
             </div>
           </div>
           )}
           <div className="min-w-[14rem] max-w-md flex-1 space-y-1.5">
             <Label htmlFor="remarks">Remarks</Label>
-            <Input id="remarks" maxLength={500} placeholder="Optional" {...register('notes')} />
+            <Input id="remarks" maxLength={500} placeholder="Optional" className="h-10" {...register('notes')} />
           </div>
           </div>
           <div className="text-right">
