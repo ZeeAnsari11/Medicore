@@ -250,7 +250,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   }
 
   /** One PDF of every sale matching the list filters (capped), with the same totals as the on-screen summary. */
-  async buildReportPdf(tenantId: string, branchId: string | null, query: ListSalesQueryDto) {
+  async buildReportPdf(tenantId: string, branchId: string | null, query: ListSalesQueryDto, printedBy?: string) {
     const filter = this.buildListFilter(tenantId, branchId, query);
     const [docs, total, summary, tenant, branch, customer] = await Promise.all([
       this.saleModel
@@ -287,6 +287,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       endDate: query.endDate,
       filters,
       generatedAt: new Date(),
+      printedBy,
       summary,
       rows,
       truncatedNote:

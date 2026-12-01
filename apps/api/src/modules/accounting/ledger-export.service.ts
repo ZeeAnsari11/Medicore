@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
-import { drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
 import type { LedgerRow } from '@medicore/shared-types';
 
 export interface LedgerExportSpec {
@@ -8,6 +8,8 @@ export interface LedgerExportSpec {
   title: string;
   businessName: string;
   branchName: string;
+  /** Username of whoever printed it, shown as "Prepared By" in the footer. */
+  printedBy?: string;
   /** Printed under the business name in the PDF header. */
   branchAddress?: string;
   subjectLabel: string;
@@ -34,6 +36,8 @@ export interface PartiesExportSpec {
   title: string;
   businessName: string;
   branchName: string;
+  /** Username of whoever printed it, shown as "Prepared By" in the footer. */
+  printedBy?: string;
   branchAddress?: string;
   /** 'Customer' or 'Vendor'. */
   partyLabel: string;
@@ -201,6 +205,7 @@ export class LedgerExportService {
     }
 
     stampPageNumbers(doc);
+    drawPageFooters(doc, { preparedBy: spec.printedBy });
     return doc;
   }
 
@@ -286,6 +291,7 @@ export class LedgerExportService {
     drawRow(['Totals', total((r) => r.billed), total((r) => r.settled), total((r) => r.returns), total((r) => r.account), total((r) => r.advance), total((r) => r.balance)], true);
 
     stampPageNumbers(doc);
+    drawPageFooters(doc, { preparedBy: spec.printedBy });
     return doc;
   }
 }

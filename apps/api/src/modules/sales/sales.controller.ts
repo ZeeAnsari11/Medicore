@@ -90,7 +90,7 @@ export class SalesController {
     const scope = resolveBranchScope(user, query.branchId);
     const owner = await this.ownScope(user);
     if (owner) query.orderBookerId = owner;
-    const doc = await this.salesService.buildReportPdf(user.tenantId, scope, query);
+    const doc = await this.salesService.buildReportPdf(user.tenantId, scope, query, user.username);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline; filename="sales-report.pdf"');
     doc.pipe(res);

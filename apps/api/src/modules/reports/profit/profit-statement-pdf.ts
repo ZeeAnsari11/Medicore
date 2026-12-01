@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { ProfitStatement } from '@medicore/shared-types';
-import { headerDate } from '../../../common/pdf/report-header';
+import { drawPageFooters, headerDate } from '../../../common/pdf/report-header';
 
 const GREEN = '#2e6b2e';
 const BLUE = '#3b78c4';
@@ -19,7 +19,7 @@ export const statementMoney = (n: number): string => {
 
 /** The margin-wise "Profit & Loss Statement" printout (A4 portrait). */
 export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string): PDFKit.PDFDocument {
-  const doc = new PDFDocument({ size: 'A4', margin: MARGIN });
+  const doc = new PDFDocument({ size: 'A4', margin: MARGIN, bufferPages: true });
   const width = doc.page.width;
 
   doc.font('Helvetica').fontSize(26).fillColor(GREEN).text(s.businessName, MARGIN, 30, { width: width - 2 * MARGIN, align: 'right' });
@@ -96,9 +96,6 @@ export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string): 
   line('Claimable Discounts', 0, { bold: true, labelX: MARGIN + 10 });
   line('Net Profit Before Tax  G-H (I)', s.netProfit, { bold: true, labelX: MARGIN + 10 });
 
-  const footY = doc.page.height - 48;
-  doc.moveTo(MARGIN, footY).lineTo(width - MARGIN, footY).strokeColor('#000').lineWidth(1).stroke();
-  doc.font('Helvetica').fontSize(8).fillColor('#000');
-  doc.text(`Printed by:   ${printedBy.toUpperCase()}`, MARGIN + 110, footY + 8, { lineBreak: false });
+  drawPageFooters(doc, { preparedBy: printedBy });
   return doc;
 }

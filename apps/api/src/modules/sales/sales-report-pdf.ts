@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { Sale, SalesSummary } from '@medicore/shared-types';
-import { drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
 
 export interface SalesReportSpec {
   companyName: string;
@@ -13,6 +13,8 @@ export interface SalesReportSpec {
   /** Human-readable applied filters, e.g. ['Customer: Demo Customer One', 'Period: ...']. */
   filters: string[];
   generatedAt: Date;
+  /** Username of whoever printed it, shown as "Prepared By" in the footer. */
+  printedBy?: string;
   summary: SalesSummary;
   rows: Sale[];
   /** Set when more sales matched than are listed. */
@@ -192,5 +194,6 @@ export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
   }
 
   stampPageNumbers(doc);
+  drawPageFooters(doc, { preparedBy: spec.printedBy, printedAt: spec.generatedAt });
   return doc;
 }

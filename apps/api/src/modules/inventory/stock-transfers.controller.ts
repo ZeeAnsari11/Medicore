@@ -34,7 +34,7 @@ export class StockTransfersController {
   @Get(':id/pdf')
   async pdf(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res() res: Response) {
     const transfer = await this.transfers.get(user.tenantId, resolveBranchScope(user), id);
-    const buffer = await this.transfers.buildSlip(transfer);
+    const buffer = await this.transfers.buildSlip(transfer, user.username);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${transfer.transferNumber}.pdf"`);
     res.send(buffer);

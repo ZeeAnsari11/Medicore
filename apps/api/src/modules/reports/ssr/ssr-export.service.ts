@@ -4,7 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Response } from 'express';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
-import { drawReportHeader, stampPageNumbers } from '../../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../../common/pdf/report-header';
 import { Model, Types } from 'mongoose';
 import { Branch, BranchDocument } from '../../branches/schemas/branch.schema';
 import { Manufacturer, ManufacturerDocument } from '../../manufacturers/schemas/manufacturer.schema';
@@ -199,7 +199,7 @@ export class SsrExportService {
   /**
    * "Sale & Stock Report (Regular)": landscape A4, shared report header, one block per manufacturer with a product line each, column heads repeated per page.
    */
-  async sendStockPdf(res: Response, tenantId: string, branchId: string | null, dto: SsrExportQueryDto, result: SsrResult) {
+  async sendStockPdf(res: Response, tenantId: string, branchId: string | null, dto: SsrExportQueryDto, result: SsrResult, printedBy?: string) {
     const tenantOid = new Types.ObjectId(tenantId);
     const [tenant, branch, summary] = await Promise.all([
       this.tenantsService.findById(tenantId),
@@ -330,8 +330,8 @@ export class SsrExportService {
       doc.y += 17;
       (r.children ?? []).forEach((c) => node(c, depth + 1));
       ensure(24);
+      // A little air before the next group, no more: the totals line already steps down (18 pt) and the heading adds 4.
       totalsLine(depth === 0 ? 'Total' : `Total ${r.label}`, r);
-      doc.y += 8;
     };
     result.rows.forEach((r) => node(r, 0));
     // Summary: one line per top-level group, then the grand total.
@@ -345,6 +345,7 @@ export class SsrExportService {
     totalsLine('Grand Total:', result.totals);
 
     stampPageNumbers(doc);
+    drawPageFooters(doc, { preparedBy: printedBy });
     doc.end();
   }
 }

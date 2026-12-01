@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
 import { StockMovementType } from '@medicore/shared-types';
-import { drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
 import { SequenceService } from '../../common/sequence/sequence.service';
 import { runWithoutBranchScope } from '../../common/tenancy/tenant-context';
 import { Branch, BranchDocument } from '../branches/schemas/branch.schema';
@@ -184,7 +184,7 @@ export class StockTransfersService {
     return doc;
   }
 
-  async buildSlip(transfer: StockTransferDocument): Promise<Buffer> {
+  async buildSlip(transfer: StockTransferDocument, printedBy?: string): Promise<Buffer> {
     const [from, to, tenant] = await Promise.all([
       this.branchModel.findOne({ _id: transfer.branchId }).lean(),
       this.branchModel.findOne({ _id: transfer.toBranchId }).lean(),
@@ -220,6 +220,7 @@ export class StockTransfersService {
     }
     doc.moveDown(3).text('Sent by: ______________________        Received by: ______________________');
     stampPageNumbers(doc);
+    drawPageFooters(doc, { preparedBy: printedBy });
     doc.end();
     return done;
   }

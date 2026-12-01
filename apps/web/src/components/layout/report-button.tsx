@@ -58,13 +58,14 @@ function totalsRow(rows: Array<Record<string, Cell>>, columns: string[] | undefi
 
 function printReport(
   title: string,
-  header: { business: string; period: string; branch: string; info: string[] },
+  header: { business: string; period: string; branch: string; info: string[]; preparedBy: string },
   summary: ReportButtonProps['summary'],
   rows: Array<Record<string, Cell>>,
   total: Record<string, Cell> | null,
 ) {
   const win = window.open('', '_blank');
   if (!win) return;
+  const printDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-');
   const heads = Object.keys(rows[0] ?? {});
   const numeric = (v: Cell) => typeof v === 'number' || (typeof v === 'string' && /^-?[\d,]+(\.\d+)?$/.test(v.trim()));
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
@@ -72,13 +73,16 @@ function printReport(
     .biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:4px 0 14px}
     .meta{display:flex;justify-content:space-between;gap:24px;font-size:13px;padding-bottom:8px;border-bottom:3px solid #000;margin-bottom:14px}
     .meta .r{text-align:right}
-    @page{@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:10px;color:#555}}
+    @page{size:A4;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:10px;color:#555}}
+    /* Pinned to the bottom of every printed page (a fixed element repeats per page in every browser). */
+    .pf{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:16px;border-top:1px solid #999;padding-top:4px;font-size:10px;color:#333;background:#fff}
+    .pf span:last-child{min-width:70px}
     .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:12px}.sum div{border:1px solid #ccc;border-radius:4px;padding:6px 10px}
     .sum b{display:block;font-size:14px}.sum span{font-size:10px;text-transform:uppercase;color:#555}
     table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}
     tfoot td{font-weight:700;border-top:2px solid #999;border-bottom:none}
     th{background:#f3f4f6;font-size:11px}td.n,th.n{text-align:right}tr{break-inside:avoid}thead{display:table-header-group}
-    .foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:10mm}}
+    .foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:10mm 10mm 18mm}}
   </style></head><body>
     <h1 class="biz">${esc(header.business)}</h1>
     <h2 class="ttl">${esc(title)}</h2>
@@ -90,6 +94,7 @@ function printReport(
     <table><thead><tr>${heads.map((h) => `<th${numeric(rows[0][h]) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((r) => `<tr>${heads.map((h) => `<td${numeric(r[h]) ? ' class="n"' : ''}>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody>${total ? `<tfoot><tr>${heads.map((h) => `<td${numeric(total[h]) ? ' class="n"' : ''}>${esc(total[h])}</td>`).join('')}</tr></tfoot>` : ''}</table>
     <div class="foot">${rows.length} row${rows.length === 1 ? '' : 's'} · Generated ${new Date().toLocaleString()}</div>
+    <div class="pf"><span>${header.preparedBy ? `Prepared By: ${esc(header.preparedBy)}` : ''}</span><span>Print Date: ${esc(printDate)}</span><span></span></div>
     <script>window.onload=function(){window.print()}</script>
   </body></html>`);
   win.document.close();
@@ -117,6 +122,7 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
       period: subtitle ?? `As of ${new Date().toLocaleDateString('en-GB')}`,
       branch: branchId ? (branches.find((b) => b.id === branchId)?.name ?? '') : 'All branches',
       info: info ?? [],
+      preparedBy: user?.username ?? '',
     };
     printReport(title, header, summary, data, totalsRow(data, totalColumns));
   };

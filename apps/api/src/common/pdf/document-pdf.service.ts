@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
-import { headerDate } from './report-header';
+import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
 
 export interface PdfLineItem {
   name: string;
@@ -71,8 +71,7 @@ const CURRENCY = (value: number) => value.toFixed(2);
 
 // A4 is 841.89 pt high. The footer sits at the very bottom, ~20 pt from the edge (inside what printers can reach); the
 // body and the footer note stop above it.
-const FOOTER_RULE_Y = 808;
-const FOOTER_TEXT_Y = 813;
+const FOOTER_RULE_Y = 841.89 - FOOTER_RULE_FROM_BOTTOM;
 const FOOTER_CLEARANCE = FOOTER_RULE_Y - 32;
 
 /** First letter of every word in capitals ("shahbax road" -> "Shahbax Road"); the rest of each word is left as typed. */
@@ -322,21 +321,8 @@ export class DocumentPdfService {
         .text(spec.footerNote, 50, FOOTER_RULE_Y - 20, { width: 495, align: 'center' });
     }
 
-    // Footer on every page: who printed it and when on the left, "Page i of n" on the right.
-    const range = doc.bufferedPageRange();
-    const printDate = headerDate(new Date().toISOString()).replace(/ /g, '-').replace(',', '');
-    for (let i = 0; i < range.count; i++) {
-      doc.switchToPage(range.start + i);
-      const bottom = doc.page.margins.bottom;
-      doc.page.margins.bottom = 0;
-      doc.moveTo(50, FOOTER_RULE_Y).lineTo(545, FOOTER_RULE_Y).strokeColor('#999999').lineWidth(0.5).stroke();
-      doc.font('Helvetica').fontSize(8).fillColor('#333333');
-      doc.text(spec.preparedBy ? `Prepared By: ${spec.preparedBy}` : '', 50, FOOTER_TEXT_Y, { width: 200, lineBreak: false });
-      doc.text(`Print Date: ${printDate}`, 50, FOOTER_TEXT_Y, { width: 495, align: 'center', lineBreak: false });
-      doc.text(`Page ${i + 1} of ${range.count}`, 345, FOOTER_TEXT_Y, { width: 200, align: 'right', lineBreak: false });
-      doc.fillColor('#000000').strokeColor('#000000').lineWidth(1);
-      doc.page.margins.bottom = bottom;
-    }
+    // Footer on every page: who printed it, when, and "Page i of n" (shared with every report PDF).
+    drawPageFooters(doc, { preparedBy: spec.preparedBy });
     return doc;
   }
 }

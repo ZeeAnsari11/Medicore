@@ -101,3 +101,34 @@ export function stampPageNumbers(doc: PDFKit.PDFDocument) {
     doc.page.margins.bottom = bottom;
   }
 }
+
+/** Distances from the bottom edge of the page: the footer rule, and the top of its text. ~20 pt below, inside what printers can reach. */
+export const FOOTER_RULE_FROM_BOTTOM = 34;
+export const FOOTER_TEXT_FROM_BOTTOM = 29;
+
+/**
+ * The footer every printed PDF carries, on every page, at the very bottom: "Prepared By" on the left, the print date in
+ * the middle and "Page i of n" on the right, under a thin rule. Works for portrait and landscape; call it last, once the
+ * page count is known (the doc needs `bufferPages: true`). Bodies should end above `page.height - FOOTER_RULE_FROM_BOTTOM`.
+ */
+export function drawPageFooters(doc: PDFKit.PDFDocument, spec: { preparedBy?: string; printedAt?: Date }) {
+  const range = doc.bufferedPageRange();
+  const printDate = headerDate((spec.printedAt ?? new Date()).toISOString()).replace(/ /g, '-').replace(',', '');
+  for (let i = 0; i < range.count; i++) {
+    doc.switchToPage(range.start + i);
+    const x = doc.page.margins.left;
+    const w = doc.page.width - x - doc.page.margins.right;
+    const ruleY = doc.page.height - FOOTER_RULE_FROM_BOTTOM;
+    const textY = doc.page.height - FOOTER_TEXT_FROM_BOTTOM;
+    // The bottom margin is a pdfkit auto-page-break trap: zero it while writing below it.
+    const bottom = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    doc.moveTo(x, ruleY).lineTo(x + w, ruleY).strokeColor('#999999').lineWidth(0.5).stroke();
+    doc.font('Helvetica').fontSize(8).fillColor('#333333');
+    doc.text(spec.preparedBy ? `Prepared By: ${spec.preparedBy}` : '', x, textY, { width: w / 3, align: 'left', lineBreak: false });
+    doc.text(`Print Date: ${printDate}`, x, textY, { width: w, align: 'center', lineBreak: false });
+    doc.text(`Page ${i + 1} of ${range.count}`, x + (2 * w) / 3, textY, { width: w / 3, align: 'right', lineBreak: false });
+    doc.fillColor('#000000').strokeColor('#000000').lineWidth(1);
+    doc.page.margins.bottom = bottom;
+  }
+}

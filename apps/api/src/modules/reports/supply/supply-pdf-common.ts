@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { SupplyReportHeader } from '@medicore/shared-types';
-import { drawReportHeader, stampPageNumbers } from '../../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../../common/pdf/report-header';
 
 export const MARGIN = 28;
 export const GREEN = '#1b5e20';
@@ -53,26 +53,12 @@ export function rule(doc: PDFKit.PDFDocument, y: number, color = LIGHT) {
 }
 
 /**
- * Stamps "Page x of y" into the header and "Prepared by / Printed by / Print date" at the bottom of every page,
- * once the page count is known.
+ * Stamps "Page x of y" into the header and the shared footer (Prepared By / Print Date / Page i of n) at the very bottom
+ * of every page, once the page count is known.
  */
 export function stampPages(doc: PDFKit.PDFDocument, h: SupplyReportHeader) {
-  const range = doc.bufferedPageRange();
-  const w = pageWidth(doc);
-  for (let i = 0; i < range.count; i++) {
-    doc.switchToPage(range.start + i);
-    // The page's bottom margin is a pdfkit auto-page-break trap; zero it while writing the footer.
-    const bottom = doc.page.margins.bottom;
-    doc.page.margins.bottom = 0;
-    const y = doc.page.height - MARGIN - 12;
-    rule(doc, y - 8);
-    doc.font('Helvetica').fontSize(8).fillColor(GREY);
-    doc.text(`Prepared by: ${h.printedBy}`, MARGIN, y, { width: w / 3, align: 'left', lineBreak: false });
-    doc.text(`Printed by: ${h.printedBy}`, MARGIN + w / 3, y, { width: w / 3, align: 'center', lineBreak: false });
-    doc.text(`Print Date: ${karachi(h.printedAt)}`, MARGIN + (2 * w) / 3, y, { width: w / 3, align: 'right', lineBreak: false });
-    doc.page.margins.bottom = bottom;
-  }
   stampPageNumbers(doc);
+  drawPageFooters(doc, { preparedBy: h.printedBy, printedAt: new Date(h.printedAt) });
 }
 
 /** "Order Booker: A, B   City: Kasur" for the filters that were set; empty when none. */

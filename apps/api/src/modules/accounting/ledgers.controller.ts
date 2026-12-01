@@ -46,6 +46,7 @@ export class LedgersController {
       kind: 'GL',
       title: 'Journal Ledger',
       ...ctx,
+      printedBy: user.username,
       subjectLabel: 'Account',
       subjectName: `${ledger.accountCode} ${ledger.accountName}`,
       headerLeft: [ledger.accountCode, ledger.accountName, ctx.branchName],
@@ -100,7 +101,7 @@ export class LedgersController {
       this.ledgers.customerLedger(user.tenantId, scope, id, q, true),
       this.ledgers.getPrintContext(user.tenantId, scope),
     ]);
-    this.sendParty(res, q, ledger, ctx, 'CUSTOMER');
+    this.sendParty(res, q, ledger, { ...ctx, printedBy: user.username }, 'CUSTOMER');
   }
 
   @RequirePermission('acc_vendor_ledger:read')
@@ -142,7 +143,7 @@ export class LedgersController {
       this.ledgers.vendorLedger(user.tenantId, scope, id, q, true),
       this.ledgers.getPrintContext(user.tenantId, scope),
     ]);
-    this.sendParty(res, q, ledger, ctx, 'VENDOR');
+    this.sendParty(res, q, ledger, { ...ctx, printedBy: user.username }, 'VENDOR');
   }
 
   /** The all-customers / all-vendors table as CSV or PDF: every row that matches the filters, with the summary totals on top. */
@@ -163,6 +164,7 @@ export class LedgersController {
     const spec: PartiesExportSpec = {
       title: isCustomer ? 'All Customers Ledger' : 'All Vendors Ledger',
       ...ctx,
+      printedBy: user.username,
       partyLabel: isCustomer ? 'Customer' : 'Vendor',
       billedLabel: isCustomer ? 'Total invoiced' : 'Total purchased',
       settledLabel: isCustomer ? 'Total received' : 'Total paid',
@@ -206,7 +208,7 @@ export class LedgersController {
     res: Response,
     q: LedgerQueryDto,
     ledger: PartyLedgerResponse,
-    ctx: { businessName: string; branchName: string; branchAddress?: string },
+    ctx: { businessName: string; branchName: string; branchAddress?: string; printedBy?: string },
     kind: 'CUSTOMER' | 'VENDOR',
   ) {
     const isCustomer = kind === 'CUSTOMER';

@@ -42,7 +42,7 @@ export class SsrController {
     const result = await this.ssrService.report(user.tenantId, scope, query, await this.canViewCost(user), {
       unpaged: true,
     });
-    if (query.format === 'pdf') return this.exportService.sendStockPdf(res, user.tenantId, scope, query, result);
+    if (query.format === 'pdf') return this.exportService.sendStockPdf(res, user.tenantId, scope, query, result, user.username);
     await this.exportService.send(res, user.tenantId, scope, query, result, query.format);
   }
 
