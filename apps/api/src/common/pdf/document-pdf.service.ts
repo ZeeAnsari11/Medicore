@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import { fitText } from './fit-text';
 import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
 
 export interface PdfLineItem {
@@ -15,6 +16,11 @@ export interface PdfLineItem {
   lineTotal: number;
   /** Quantity of this line already returned, shown under the item name. */
   returnedQuantity?: number;
+  /** Sale invoices ({@link PdfDocumentSpec.detailedItems}): the product's optional description and packing, batch expiry date(s) and qty x rate. */
+  description?: string;
+  packing?: string;
+  expiry?: string;
+  grossTotal?: number;
 }
 
 export interface PdfDocumentSpec {
@@ -39,6 +45,8 @@ export interface PdfDocumentSpec {
   /** Name of the Order Booker who placed the document (sales invoices). */
   orderBooker?: string;
   items: PdfLineItem[];
+  /** Sale invoices: SR#, Item, Description, Packing, Batch #, Expiry, Qty, Bonus, Return, Rate, Disc %, Gross Total, Net Amount. */
+  detailedItems?: boolean;
   subtotal: number;
   discountTotal: number;
   taxTotal: number;
@@ -150,24 +158,50 @@ export class DocumentPdfService {
     pageHeader();
 
     const tableTop = doc.y;
-    const hasBatch = spec.items.some((item) => item.batchNumber);
-    // Invoices (which track returns) always show Bonus and Returned, as the invoice screen does.
-    const isInvoice = spec.items.some((item) => item.returnedQuantity !== undefined);
-    const hasBonus = isInvoice || spec.items.some((item) => item.bonus);
-    const hasReturned = isInvoice;
-    const hasPct = spec.items.some((item) => item.discountPercent || item.taxPercent);
-    // Item, Batch #, Qty, Bonus, Returned, Disc/Tax %, Price, Total: the optional ones only when something fills them.
-    const spec_ = [
-      { key: 'name', title: 'Item', width: 0, align: 'left' as const },
-      ...(hasBatch ? [{ key: 'batch', title: 'Batch #', width: 80, align: 'left' as const }] : []),
-      { key: 'qty', title: 'Qty', width: 40, align: 'right' as const },
-      ...(hasBonus ? [{ key: 'bonus', title: 'Bonus', width: 45, align: 'right' as const }] : []),
-      ...(hasReturned ? [{ key: 'returned', title: 'Returned', width: 55, align: 'right' as const }] : []),
-      ...(hasPct ? [{ key: 'pct', title: 'Disc/Tax %', width: 60, align: 'right' as const }] : []),
-      { key: 'price', title: 'Price', width: 65, align: 'right' as const },
-      { key: 'total', title: 'Total', width: 80, align: 'right' as const },
-    ];
-    spec_[0].width = 495 - spec_.slice(1).reduce((n, c) => n + c.width, 0);
+    const detailed = !!spec.detailedItems;
+    const any = (f: (item: PdfLineItem) => unknown) => spec.items.some((item) => !!f(item));
+    type Col = { key: string; title: string; title2?: string; width: number; align: 'left' | 'right' };
+    let spec_: Col[];
+    if (detailed) {
+      // Bonus, Return and Disc % show only when some line has them; Description and Packing only when some product has them.
+      spec_ = [
+        { key: 'sr', title: 'SR#', width: 18, align: 'left' },
+        { key: 'name', title: 'Item', width: 0, align: 'left' },
+        ...(any((i) => i.description) ? [{ key: 'desc', title: 'Description', width: 52, align: 'left' as const }] : []),
+        ...(any((i) => i.packing) ? [{ key: 'pack', title: 'Packing', width: 36, align: 'left' as const }] : []),
+        { key: 'batch', title: 'Batch #', width: 40, align: 'left' },
+        { key: 'expiry', title: 'Expiry', width: 42, align: 'left' },
+        { key: 'qty', title: 'Qty', width: 22, align: 'right' },
+        ...(any((i) => i.bonus) ? [{ key: 'bonus', title: 'Bonus', width: 28, align: 'right' as const }] : []),
+        ...(any((i) => i.returnedQuantity) ? [{ key: 'returned', title: 'Return', width: 30, align: 'right' as const }] : []),
+        { key: 'rate', title: 'Rate', width: 36, align: 'right' },
+        ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 26, align: 'right' as const }] : []),
+        { key: 'gross', title: 'Gross', title2: 'Total', width: 44, align: 'right' },
+        { key: 'net', title: 'Net', title2: 'Amount', width: 46, align: 'right' },
+      ];
+    } else {
+      const hasBatch = spec.items.some((item) => item.batchNumber);
+      // Invoices (which track returns) always show Bonus and Returned, as the invoice screen does.
+      const isInvoice = spec.items.some((item) => item.returnedQuantity !== undefined);
+      const hasBonus = isInvoice || spec.items.some((item) => item.bonus);
+      const hasReturned = isInvoice;
+      const hasPct = spec.items.some((item) => item.discountPercent || item.taxPercent);
+      // Item, Batch #, Qty, Bonus, Returned, Disc/Tax %, Price, Total: the optional ones only when something fills them.
+      spec_ = [
+        { key: 'name', title: 'Item', width: 0, align: 'left' },
+        ...(hasBatch ? [{ key: 'batch', title: 'Batch #', width: 80, align: 'left' as const }] : []),
+        { key: 'qty', title: 'Qty', width: 40, align: 'right' },
+        ...(hasBonus ? [{ key: 'bonus', title: 'Bonus', width: 45, align: 'right' as const }] : []),
+        ...(hasReturned ? [{ key: 'returned', title: 'Returned', width: 55, align: 'right' as const }] : []),
+        ...(hasPct ? [{ key: 'pct', title: 'Disc/Tax %', width: 60, align: 'right' as const }] : []),
+        { key: 'price', title: 'Price', width: 65, align: 'right' },
+        { key: 'total', title: 'Total', width: 80, align: 'right' },
+      ];
+    }
+    const nameCol = spec_.find((c) => c.key === 'name')!;
+    nameCol.width = 495 - spec_.filter((c) => c !== nameCol).reduce((n, c) => n + c.width, 0);
+    const fs = detailed ? 8 : 9;
+    const headH = detailed ? 22 : 14;
     let cx = 50;
     const columns = Object.fromEntries(
       spec_.map((c) => {
@@ -175,18 +209,22 @@ export class DocumentPdfService {
         cx += c.width;
         return [c.key, col];
       }),
-    ) as Record<string, { key: string; title: string; width: number; align: 'left' | 'right'; x: number }>;
+    ) as Record<string, Col & { x: number }>;
 
-    doc.font('Helvetica-Bold').fontSize(9);
-    for (const c of Object.values(columns)) doc.text(c.title, c.x, tableTop, { width: c.width, align: c.align });
+    doc.font('Helvetica-Bold').fontSize(fs);
+    for (const c of Object.values(columns)) {
+      doc.text(c.title, c.x, tableTop, { width: c.width, align: c.align, lineBreak: false });
+      if (c.title2) doc.text(c.title2, c.x, tableTop + 10, { width: c.width, align: c.align, lineBreak: false });
+    }
     doc
-      .moveTo(50, tableTop + 14)
-      .lineTo(545, tableTop + 14)
+      .moveTo(50, tableTop + headH)
+      .lineTo(545, tableTop + headH)
       .strokeColor('#cccccc')
       .stroke();
 
-    let y = tableTop + 20;
-    doc.font('Helvetica').fontSize(9);
+    let y = tableTop + headH + 6;
+    let serial = 0;
+    doc.font('Helvetica').fontSize(fs);
     const dash = '—';
     for (const item of spec.items) {
       const rowHeight = item.detail ? 24 : 14;
@@ -196,21 +234,32 @@ export class DocumentPdfService {
       }
       const cell = (key: string, text: string) => {
         const c = columns[key];
-        if (c) doc.text(text, c.x, y, { width: c.width, align: c.align });
+        if (!c) return;
+        // The detailed table is tight: a long name or description is cut with an ellipsis rather than wrapped.
+        if (detailed) doc.text(fitText(doc, text, c.width - 3), c.x, y, { width: c.width, align: c.align, lineBreak: false });
+        else doc.text(text, c.x, y, { width: c.width, align: c.align });
       };
+      cell('sr', String(++serial));
       cell('name', item.name);
+      cell('desc', item.description ?? '');
+      cell('pack', item.packing ?? '');
+      cell('expiry', item.expiry ?? '');
       if (item.detail) {
         doc
           .fillColor('#666666')
           .fontSize(8)
           .text(item.detail, columns.name.x, y + 11, { width: columns.name.width });
-        doc.fillColor('#000000').fontSize(9);
+        doc.fillColor('#000000').fontSize(fs);
       }
       cell('batch', item.batchNumber ?? '');
       cell('qty', String(item.quantity));
       cell('bonus', item.bonus ? String(item.bonus) : dash);
       cell('returned', item.returnedQuantity ? String(item.returnedQuantity) : dash);
       cell('pct', `${item.discountPercent ?? 0}/${item.taxPercent ?? 0}`);
+      cell('disc', item.discountPercent ? String(item.discountPercent) : dash);
+      cell('rate', CURRENCY(item.unitPrice));
+      cell('gross', CURRENCY(item.grossTotal ?? item.quantity * item.unitPrice));
+      cell('net', CURRENCY(item.lineTotal));
       cell('price', CURRENCY(item.unitPrice));
       cell('total', CURRENCY(item.lineTotal));
       y += rowHeight;
@@ -227,7 +276,8 @@ export class DocumentPdfService {
     const totalRow = (label: string, value: string, bold = false) => {
       doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(bold ? 11 : 9);
       doc.text(label, totalsX, y, { width: 80, align: 'right' });
-      doc.text(value, columns.total.x, y, { width: columns.total.width, align: 'right' });
+      // The right-hand 80 pt box (where the legacy Total column sits), whichever table layout is in use.
+      doc.text(value, 465, y, { width: 80, align: 'right' });
       y += bold ? 16 : 13;
     };
     totalRow('Subtotal', CURRENCY(spec.subtotal));

@@ -22,6 +22,9 @@ export interface SaleItem {
   bonusQuantity?: number;
   /** Batches the bonus units were taken from. */
   bonusAllocations?: SaleBatchAllocation[];
+  /** The product's current description and packing, added on the detail response for the invoice (absent when empty). */
+  productDescription?: string;
+  packing?: string;
 }
 
 /** `customerId` filter value on the sales list and report that selects sales made without a customer. */

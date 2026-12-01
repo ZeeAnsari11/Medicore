@@ -31,6 +31,7 @@ export interface ProductFormValues {
   barcode?: string;
   unit: string;
   packing?: string;
+  description?: string;
   tp: number;
   cp: number;
   rp?: number;
@@ -87,6 +88,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
       barcode: product?.barcode ?? '',
       unit: product?.unit ?? '',
       packing: product?.packing ?? '',
+      description: product?.description ?? '',
       tp: product?.tp,
       cp: product?.cp,
       rp: product?.rp,
@@ -242,6 +244,11 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
             <Label htmlFor="packing">Packing</Label>
             <Input id="packing" placeholder="e.g., 10x10" {...register('packing')} />
           </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="description">Description (optional)</Label>
+          <Input id="description" maxLength={500} placeholder="Shown on sale invoices" {...register('description')} />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -1571,11 +1571,13 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     ]);
     const partyOutstanding = await this.invoiceOutstanding(tenantId, response.customerId, customer?.showOutstandingOnInvoice);
     const partyAdvanceBalance = await this.invoiceAdvance(tenantId, response.customerId, response.advanceApplied);
+    const productInfo = await this.productInfo(tenantId, response.items);
 
     return this.documentPdfService.build({
       preparedBy,
       partyOutstanding,
       partyAdvanceBalance,
+      detailedItems: true,
       documentTypeLabel: 'SALE INVOICE',
       documentNumber: response.invoiceNumber,
       date: new Date(response.saleDate),
@@ -1594,6 +1596,10 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       orderBooker: response.orderBookerName || undefined,
       items: response.items.map((item) => ({
         name: item.productName,
+        description: productInfo.get(item.productId)?.description,
+        packing: productInfo.get(item.productId)?.packing,
+        expiry: [...new Set(item.batchAllocations.map((a) => new Date(a.expiryDate).toLocaleDateString('en-GB')))].join(', '),
+        grossTotal: item.quantity * item.unitPrice,
         batchNumber: item.batchAllocations.map((a) => a.batchNumber).join(', '),
         detail:
           item.batchAllocations.length > 1
@@ -1659,10 +1665,35 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     });
   }
 
+  /** The products' current description and packing, for the invoice (they are not copied onto the sale). */
+  private async productInfo(tenantId: string, items: Array<{ productId: string }>) {
+    const ids = [...new Set(items.map((i) => i.productId))];
+    const products = ids.length
+      ? await this.productModel.find({ _id: { $in: ids } }).select('description packing').lean()
+      : [];
+    return new Map(products.map((p) => [String(p._id), { description: p.description, packing: p.packing }]));
+  }
+
+  /** Adds `productDescription` / `packing` to each line that has them. */
+  private async withProductInfo(response: SaleType): Promise<SaleType> {
+    const info = await this.productInfo(response.tenantId, response.items);
+    return {
+      ...response,
+      items: response.items.map((item) => {
+        const p = info.get(item.productId);
+        return {
+          ...item,
+          ...(p?.description ? { productDescription: p.description } : {}),
+          ...(p?.packing ? { packing: p.packing } : {}),
+        };
+      }),
+    };
+  }
+
   /** Detail response: the list shape plus isEditable/lockReason (needs a Payment lookup). */
   async toSaleDetailResponse(sale: SaleDocument): Promise<SaleType> {
     if (sale.status === SaleStatus.PENDING) {
-      return { ...this.toSaleResponse(sale), isEditable: false, lockReason: 'Pending order' };
+      return { ...(await this.withProductInfo(this.toSaleResponse(sale))), isEditable: false, lockReason: 'Pending order' };
     }
     const state = await this.invoiceLock.editState(sale.tenantId.toString(), sale.id, {
       amountPaid: sale.amountPaid,
@@ -1670,7 +1701,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       returnStatus: sale.returnStatus,
       cancelled: !!sale.deletedAt,
     });
-    const response = this.toSaleResponse(sale);
+    const response = await this.withProductInfo(this.toSaleResponse(sale));
     const customer = response.customerId
       ? await this.customerModel.findOne({ _id: response.customerId, tenantId: sale.tenantId }).select('showOutstandingOnInvoice')
       : null;

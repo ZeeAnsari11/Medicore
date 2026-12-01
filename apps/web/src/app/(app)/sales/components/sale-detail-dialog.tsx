@@ -114,6 +114,19 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
         ),
       0,
     );
+  // What came back on a line: paid units, plus "(+n bonus)"; empty when nothing was returned.
+  const returnedText = (item: Sale['items'][number]) => {
+    const batchIds = [...item.batchAllocations, ...(item.bonusAllocations ?? [])].map((a) => a.batchId);
+    const paid = returnedQty(batchIds);
+    const free = returnedQty(batchIds, true);
+    return paid || free ? `${paid}${free ? ` (+${free} bonus)` : ''}` : '';
+  };
+  // Optional columns appear only when some line has something to show in them.
+  const showBonus = sale.items.some((i) => (i.bonusQuantity ?? 0) > 0);
+  const showReturn = sale.items.some((i) => returnedText(i) !== '');
+  const showDiscount = sale.items.some((i) => (i.discountPercent ?? 0) > 0);
+  const showDescription = sale.items.some((i) => !!i.productDescription);
+  const showPacking = sale.items.some((i) => !!i.packing);
   const router = useRouter();
   // Editable only while no payment or return exists; the server decides and says why when it is not.
   // ...and only by the sale's Order Booker or an admin.
@@ -248,42 +261,49 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
           {ret.active ? (
             <ReturnTable ret={ret} />
           ) : (
-          <div className="rounded-lg border">
-            <Table className="[&_th]:h-8 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1 [&_td]:leading-tight">
+          <div className="overflow-x-auto rounded-lg border">
+            <Table className="[&_th]:h-8 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1 [&_td]:leading-tight [&_td]:text-xs [&_th]:text-xs">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Product</TableHead>
+                  <TableHead>SR#</TableHead>
+                  <TableHead>Item</TableHead>
+                  {showDescription && <TableHead>Description</TableHead>}
+                  {showPacking && <TableHead>Packing</TableHead>}
                   <TableHead>Batch #</TableHead>
-                  <TableHead>Qty</TableHead>
-                  <TableHead>Bonus</TableHead>
-                  <TableHead>Returned</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Total</TableHead>
+                  <TableHead>Expiry</TableHead>
+                  <TableHead className="text-right">Qty</TableHead>
+                  {showBonus && <TableHead className="text-right">Bonus</TableHead>}
+                  {showReturn && <TableHead className="text-right">Return</TableHead>}
+                  <TableHead className="text-right">Rate</TableHead>
+                  {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
+                  <TableHead className="text-right">Gross Total</TableHead>
+                  <TableHead className="text-right">Net Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sale.items.map((item, i) => (
                   <TableRow key={i}>
+                    <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                     <TableCell className="font-medium">{item.productName}</TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                    {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
+                    {showPacking && <TableCell className="whitespace-nowrap">{item.packing ?? ''}</TableCell>}
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {item.batchAllocations
                         .map((a) =>
                           item.batchAllocations.length > 1 ? `${a.batchNumber} (${a.quantity})` : a.batchNumber,
                         )
                         .join(', ')}
                     </TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{item.bonusQuantity || '—'}</TableCell>
-                    <TableCell>
-                      {(() => {
-                        const batchIds = [...item.batchAllocations, ...(item.bonusAllocations ?? [])].map((a) => a.batchId);
-                        const paid = returnedQty(batchIds);
-                        const free = returnedQty(batchIds, true);
-                        return paid || free ? `${paid}${free ? ` (+${free} bonus)` : ''}` : '—';
-                      })()}
+                    <TableCell className="whitespace-nowrap">
+                      {[...new Set(item.batchAllocations.map((a) => new Date(a.expiryDate).toLocaleDateString('en-GB')))].join(', ')}
                     </TableCell>
-                    <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
-                    <TableCell>{item.lineTotal.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">{item.quantity}</TableCell>
+                    {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
+                    {showReturn && <TableCell className="text-right">{returnedText(item) || '—'}</TableCell>}
+                    <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
+                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
+                    <TableCell className="text-right">{(item.quantity * item.unitPrice).toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-medium">{item.lineTotal.toFixed(2)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

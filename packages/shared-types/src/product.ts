@@ -11,6 +11,8 @@ export interface Product extends BranchOwnedEntity {
   barcode?: string;
   unit: string;
   packing?: string;
+  /** Free-text description shown on sale invoices (optional). */
+  description?: string;
   /** Trade price: default sale price. */
   tp: number;
   /** Cost price: purchase price and the floor for sale prices. */
@@ -31,6 +33,7 @@ export interface CreateProductRequest {
   barcode?: string;
   unit: string;
   packing?: string;
+  description?: string;
   /** Trade price: default sale price. */
   tp: number;
   /** Cost price: purchase price and the floor for sale prices. */
@@ -48,6 +51,7 @@ export interface UpdateProductRequest {
   barcode?: string;
   unit?: string;
   packing?: string;
+  description?: string;
   tp?: number;
   cp?: number;
   rp?: number;

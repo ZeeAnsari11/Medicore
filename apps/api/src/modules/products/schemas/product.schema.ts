@@ -35,6 +35,10 @@ export class Product {
   @Prop({ trim: true })
   packing?: string;
 
+  /** Optional free text printed on sale invoices. */
+  @Prop({ trim: true })
+  description?: string;
+
   /** Trade price: the default price we sell at. */
   @Prop({ required: true, min: 0 })
   tp: number;

@@ -81,6 +81,7 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       barcode: dto.barcode,
       unit: dto.unit,
       packing: dto.packing,
+      description: dto.description || undefined,
       tp: dto.tp,
       cp: dto.cp,
       rp: dto.rp,
@@ -144,6 +145,7 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
     }
     if (dto.unit !== undefined) product.unit = dto.unit;
     if (dto.packing !== undefined) product.packing = dto.packing;
+    if (dto.description !== undefined) product.description = dto.description || undefined; // empty clears it
     if (dto.tp !== undefined) product.tp = dto.tp;
     if (dto.cp !== undefined) product.cp = dto.cp;
     if (dto.rp !== undefined) product.rp = dto.rp;
@@ -214,6 +216,7 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       barcode: obj.barcode,
       unit: obj.unit,
       packing: obj.packing,
+      description: obj.description,
       tp: obj.tp,
       cp: obj.cp,
       rp: obj.rp,
