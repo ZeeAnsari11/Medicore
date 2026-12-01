@@ -87,6 +87,7 @@ export default function SalesPage() {
   const [orderBookerId, setOrderBookerId] = useState(ALL);
   const [paymentStatus, setPaymentStatus] = useState(ALL);
   const [returnStatus, setReturnStatus] = useState(ALL);
+  const [remarksFilter, setRemarksFilter] = useState(ALL);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -102,7 +103,7 @@ export default function SalesPage() {
   // Any filter change goes back to the first page.
   useEffect(() => {
     setPageIndex(0);
-  }, [selectedBranchId, customerId, orderBookerId, paymentStatus, returnStatus, startDate, endDate, search, pageSize]);
+  }, [selectedBranchId, customerId, orderBookerId, paymentStatus, returnStatus, remarksFilter, startDate, endDate, search, pageSize]);
 
   const filterParams = {
     branchId: selectedBranchId,
@@ -110,6 +111,7 @@ export default function SalesPage() {
     orderBookerId: orderBookerId === ALL ? undefined : orderBookerId,
     paymentStatus: paymentStatus === ALL ? undefined : paymentStatus,
     returnStatus: returnStatus === ALL ? undefined : returnStatus,
+    hasRemarks: remarksFilter === ALL ? undefined : remarksFilter,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
     search: search || undefined,
@@ -125,13 +127,14 @@ export default function SalesPage() {
   // Only admins see every sale (filter and column); everyone else is their own Order Booker and sees only their own.
   const canSeeAll = isAdmin;
   const { orderBookers } = useOrderBookers(selectedBranchId, canSeeAll);
-  const hasFilters = customerId !== ALL || orderBookerId !== ALL || paymentStatus !== ALL || returnStatus !== ALL || !!startDate || !!endDate || !!search;
-  const activeFilterCount = [customerId !== ALL, orderBookerId !== ALL, paymentStatus !== ALL, returnStatus !== ALL, !!startDate, !!endDate].filter(Boolean).length;
+  const hasFilters = customerId !== ALL || orderBookerId !== ALL || paymentStatus !== ALL || returnStatus !== ALL || remarksFilter !== ALL || !!startDate || !!endDate || !!search;
+  const activeFilterCount = [customerId !== ALL, orderBookerId !== ALL, paymentStatus !== ALL, returnStatus !== ALL, remarksFilter !== ALL, !!startDate, !!endDate].filter(Boolean).length;
   const clearFilters = () => {
     setCustomerId(ALL);
     setOrderBookerId(ALL);
     setPaymentStatus(ALL);
     setReturnStatus(ALL);
+    setRemarksFilter(ALL);
     setStartDate('');
     setEndDate('');
     setSearchInput('');
@@ -309,6 +312,15 @@ export default function SalesPage() {
               <SelectItem value="ANY">Any return (partial or full)</SelectItem>
               <SelectItem value={ReturnStatus.PARTIAL}>Partially returned</SelectItem>
               <SelectItem value={ReturnStatus.FULL}>Fully returned</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={remarksFilter} onValueChange={setRemarksFilter}>
+            <SelectTrigger className={`w-44 ${active(remarksFilter !== ALL)}`} aria-label="Remarks">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All invoices</SelectItem>
+              <SelectItem value="true">With remarks</SelectItem>
             </SelectContent>
           </Select>
           <label className="flex items-center gap-2 text-sm text-muted-foreground">

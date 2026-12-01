@@ -45,6 +45,8 @@ export interface SaleListParams {
   orderBookerId?: string;
   paymentStatus?: string;
   returnStatus?: string;
+  /** 'true': only invoices that have remarks. */
+  hasRemarks?: string;
   startDate?: string;
   endDate?: string;
   search?: string;
@@ -58,6 +60,7 @@ function salesFilterParams(p: SaleListParams, params: URLSearchParams): URLSearc
   if (p.orderBookerId) params.set('orderBookerId', p.orderBookerId);
   if (p.paymentStatus) params.set('paymentStatus', p.paymentStatus);
   if (p.returnStatus) params.set('returnStatus', p.returnStatus);
+  if (p.hasRemarks) params.set('hasRemarks', p.hasRemarks);
   if (p.startDate) params.set('startDate', p.startDate);
   if (p.endDate) params.set('endDate', p.endDate);
   if (p.search) params.set('search', p.search);

@@ -25,6 +25,11 @@ export class ListSalesQueryDto {
   @IsIn([ReturnStatus.PARTIAL, ReturnStatus.FULL, 'ANY'])
   returnStatus?: ReturnStatus.PARTIAL | ReturnStatus.FULL | 'ANY';
 
+  /** `true`: only invoices that have remarks (the sale's notes). */
+  @IsOptional()
+  @IsIn(['true'])
+  hasRemarks?: 'true';
+
   /** Inclusive lower bound on saleDate (yyyy-mm-dd or ISO). */
   @IsOptional()
   @IsDateString()
