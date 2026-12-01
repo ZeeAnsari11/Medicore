@@ -51,7 +51,11 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
 
   constructor(@InjectConnection() private readonly connection: Connection) {}
 
+  /** Serverless functions can't hold change streams or SSE connections open, so clients poll there. */
+  readonly enabled = !process.env.VERCEL;
+
   onModuleInit() {
+    if (!this.enabled) return;
     for (const { collection, topic } of WATCHED) this.watch(collection, topic);
   }
 

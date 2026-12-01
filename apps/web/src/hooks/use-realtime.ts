@@ -67,7 +67,8 @@ export function useRealtimeInvalidation(branchId: string | null) {
             signal: controller.signal,
           });
           // Auth or scope problems won't fix themselves by retrying; normal requests handle sign-out.
-          if (res.status === 401 || res.status === 403) return;
+          // 501: this deployment has no live stream (serverless); the poll below keeps the page fresh.
+          if (res.status === 401 || res.status === 403 || res.status === 501) return;
           if (!res.ok || !res.body) throw new Error(`Stream failed (${res.status})`);
 
           setConnected(true);

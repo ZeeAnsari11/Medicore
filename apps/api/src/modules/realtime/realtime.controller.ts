@@ -1,4 +1,4 @@
-import { Controller, Header, MessageEvent, Query, Sse } from '@nestjs/common';
+import { Controller, Header, MessageEvent, NotImplementedException, Query, Sse } from '@nestjs/common';
 import { filter, interval, map, merge, Observable, of } from 'rxjs';
 import { RealtimeService } from './realtime.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -19,6 +19,8 @@ export class RealtimeController {
   @Sse('stream')
   @Header('X-Accel-Buffering', 'no')
   stream(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string): Observable<MessageEvent> {
+    // 501 tells clients to stop reconnecting and keep polling (the web hook does; the Android app only polls).
+    if (!this.realtime.enabled) throw new NotImplementedException('Live updates are not available on this deployment');
     const scope = resolveBranchScope(user, branchId);
 
     const changes = this.realtime.changes$.pipe(

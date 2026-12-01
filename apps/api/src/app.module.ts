@@ -49,6 +49,8 @@ import { AccountingModule } from './modules/accounting/accounting.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         uri: config.get<string>('mongoUri'),
+        // One small pool per function instance keeps many warm instances under Atlas M0's connection cap.
+        ...(process.env.VERCEL ? { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000 } : {}),
         connectionFactory: (connection: any) => {
           connection.plugin(tenantScopePlugin);
           connection.plugin(branchScopePlugin); // after the tenant plugin: its $match goes second
