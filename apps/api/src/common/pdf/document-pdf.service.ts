@@ -275,7 +275,7 @@ export class DocumentPdfService {
     }
     if (spec.partyAdvanceBalance !== undefined) {
       ensure(16);
-      doc.font('Helvetica-Bold').text(`Current advance balance: ${CURRENCY(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
+      doc.font('Helvetica-Bold').text(`Remaining advance: ${CURRENCY(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
       doc.font('Helvetica');
       y += 16;
     }

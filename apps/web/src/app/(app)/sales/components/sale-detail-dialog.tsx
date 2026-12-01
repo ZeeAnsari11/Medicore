@@ -313,7 +313,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             {/* Only on an invoice that was paid from the customer's advance: what is left of it. */}
             {sale.customerAdvanceBalance !== undefined && (
               <div className="flex justify-between border-t pt-1 font-bold">
-                <span>Current advance balance</span>
+                <span>Remaining advance</span>
                 <span>{sale.customerAdvanceBalance.toFixed(2)}</span>
               </div>
             )}
