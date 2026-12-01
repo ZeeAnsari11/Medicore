@@ -114,6 +114,19 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
         ),
       0,
     );
+  // Value that came back on a line (revenue + tax of the returned paid units; returned bonus units are worth nothing).
+  const returnedAmount = (item: Sale['items'][number]) => {
+    const batchIds = item.batchAllocations.map((a) => a.batchId);
+    return returns.reduce(
+      (sum, r) =>
+        sum +
+        r.items.reduce(
+          (s, i) => s + i.batchAllocations.filter((a) => batchIds.includes(a.batchId)).reduce((t, a) => t + (a.total ?? 0), 0),
+          0,
+        ),
+      0,
+    );
+  };
   // What came back on a line: paid units, plus "(+n bonus)"; empty when nothing was returned.
   const returnedText = (item: Sale['items'][number]) => {
     const batchIds = [...item.batchAllocations, ...(item.bonusAllocations ?? [])].map((a) => a.batchId);
@@ -303,7 +316,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                     <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
                     {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     <TableCell className="text-right">{(item.quantity * item.unitPrice).toFixed(2)}</TableCell>
-                    <TableCell className="text-right font-medium">{item.lineTotal.toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-medium">{round2(item.lineTotal - returnedAmount(item)).toFixed(2)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

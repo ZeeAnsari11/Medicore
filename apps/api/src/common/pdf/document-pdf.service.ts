@@ -20,6 +20,8 @@ export interface PdfLineItem {
   packing?: string;
   expiry?: string;
   grossTotal?: number;
+  /** Value (revenue + tax) of the units already returned; Net Amount is `lineTotal` minus this. */
+  returnedAmount?: number;
 }
 
 export interface PdfDocumentSpec {
@@ -279,7 +281,7 @@ export class DocumentPdfService {
       cell('disc', item.discountPercent ? String(item.discountPercent) : dash);
       cell('rate', CURRENCY(item.unitPrice));
       cell('gross', CURRENCY(item.grossTotal ?? item.quantity * item.unitPrice));
-      cell('net', CURRENCY(item.lineTotal));
+      cell('net', CURRENCY(item.lineTotal - (item.returnedAmount ?? 0)));
       cell('price', CURRENCY(item.unitPrice));
       cell('total', CURRENCY(item.lineTotal));
       y += rowHeight;

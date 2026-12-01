@@ -1620,6 +1620,21 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
               ),
           0,
         ),
+        returnedAmount: returns.reduce(
+          (sum, r) =>
+            sum +
+            r.items
+              .filter((i) => i.productId.toString() === item.productId)
+              .reduce(
+                (s, i) =>
+                  s +
+                  i.batchAllocations
+                    .filter((a) => item.batchAllocations.some((b) => b.batchId === a.batchId))
+                    .reduce((t, a) => t + (a.total ?? 0), 0),
+                0,
+              ),
+          0,
+        ),
         quantity: item.quantity,
         bonus: item.bonusQuantity || undefined,
         unitPrice: item.unitPrice,
