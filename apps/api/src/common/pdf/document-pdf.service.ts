@@ -69,6 +69,12 @@ export interface PdfDocumentSpec {
 
 const CURRENCY = (value: number) => value.toFixed(2);
 
+// A4 is 841.89 pt high. The footer sits at the very bottom, ~20 pt from the edge (inside what printers can reach); the
+// body and the footer note stop above it.
+const FOOTER_RULE_Y = 808;
+const FOOTER_TEXT_Y = 813;
+const FOOTER_CLEARANCE = FOOTER_RULE_Y - 32;
+
 /** First letter of every word in capitals ("shahbax road" -> "Shahbax Road"); the rest of each word is left as typed. */
 const titleCase = (text?: string) => text?.replace(/(^|[\s,./()-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
 
@@ -185,7 +191,7 @@ export class DocumentPdfService {
     const dash = '—';
     for (const item of spec.items) {
       const rowHeight = item.detail ? 24 : 14;
-      if (y + rowHeight > 760) {
+      if (y + rowHeight > FOOTER_CLEARANCE) {
         doc.addPage();
         y = pageHeader() + 6;
       }
@@ -241,7 +247,7 @@ export class DocumentPdfService {
     // One flowing block under the totals: status on a single line, then compact payment and return lists.
     y += 6;
     const ensure = (height: number) => {
-      if (y + height > 750) {
+      if (y + height > FOOTER_CLEARANCE) {
         doc.addPage();
         y = pageHeader() + 6;
       }
@@ -313,7 +319,7 @@ export class DocumentPdfService {
       doc
         .fontSize(8)
         .fillColor('#666666')
-        .text(spec.footerNote, 50, 768, { width: 495, align: 'center' });
+        .text(spec.footerNote, 50, FOOTER_RULE_Y - 20, { width: 495, align: 'center' });
     }
 
     // Footer on every page: who printed it and when on the left, "Page i of n" on the right.
@@ -323,11 +329,11 @@ export class DocumentPdfService {
       doc.switchToPage(range.start + i);
       const bottom = doc.page.margins.bottom;
       doc.page.margins.bottom = 0;
-      doc.moveTo(50, 786).lineTo(545, 786).strokeColor('#999999').lineWidth(0.5).stroke();
+      doc.moveTo(50, FOOTER_RULE_Y).lineTo(545, FOOTER_RULE_Y).strokeColor('#999999').lineWidth(0.5).stroke();
       doc.font('Helvetica').fontSize(8).fillColor('#333333');
-      doc.text(spec.preparedBy ? `Prepared By: ${spec.preparedBy}` : '', 50, 791, { width: 200, lineBreak: false });
-      doc.text(`Print Date: ${printDate}`, 50, 791, { width: 495, align: 'center', lineBreak: false });
-      doc.text(`Page ${i + 1} of ${range.count}`, 345, 791, { width: 200, align: 'right', lineBreak: false });
+      doc.text(spec.preparedBy ? `Prepared By: ${spec.preparedBy}` : '', 50, FOOTER_TEXT_Y, { width: 200, lineBreak: false });
+      doc.text(`Print Date: ${printDate}`, 50, FOOTER_TEXT_Y, { width: 495, align: 'center', lineBreak: false });
+      doc.text(`Page ${i + 1} of ${range.count}`, 345, FOOTER_TEXT_Y, { width: 200, align: 'right', lineBreak: false });
       doc.fillColor('#000000').strokeColor('#000000').lineWidth(1);
       doc.page.margins.bottom = bottom;
     }

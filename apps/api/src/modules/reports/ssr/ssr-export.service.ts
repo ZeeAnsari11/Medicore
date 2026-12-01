@@ -306,7 +306,7 @@ export class SsrExportService {
       put('Net Sale', 'netSaleValue', 'netSaleValue', 20);
       put('Closing', 'closingValue', 'closingValue', 20);
       put('', 'closingValueCp', 'closingValueCp');
-      doc.y = y + 24;
+      doc.y = y + 18;
     };
 
     pageHeader();
@@ -315,23 +315,23 @@ export class SsrExportService {
       if (doc.y + h > room()) { doc.addPage(); pageHeader(); }
     };
     const item = (r: SsrRow) => {
-      ensure(16);
+      ensure(ROW_H);
       const y = doc.y;
       doc.fontSize(8.5).fillColor('#000');
       COLS.forEach((c, i) => cell(c.get(r), i, y));
-      doc.moveTo(M, y + 13).lineTo(right, y + 13).lineWidth(0.4).dash(3, { space: 3 }).strokeColor('#999').stroke().undash();
-      doc.y = y + 17;
+      doc.moveTo(M, y + ROW_H - 3).lineTo(right, y + ROW_H - 3).lineWidth(0.4).dash(3, { space: 3 }).strokeColor('#999').stroke().undash();
+      doc.y = y + ROW_H;
     };
     // Manufacturer / vendor headings with a Total line each; products are the item lines. Follows the chosen view.
     const node = (r: SsrRow, depth: number) => {
       if (r.kind === 'product') return item(r);
       ensure(40);
       doc.font('Helvetica-Bold').fontSize(10).fillColor('#000').text(r.label, M + 2 + depth * 12, doc.y + 4, { lineBreak: false });
-      doc.y += 22;
+      doc.y += 17;
       (r.children ?? []).forEach((c) => node(c, depth + 1));
       ensure(24);
       totalsLine(depth === 0 ? 'Total' : `Total ${r.label}`, r);
-      doc.y += 10;
+      doc.y += 8;
     };
     result.rows.forEach((r) => node(r, 0));
     // Summary: one line per top-level group, then the grand total.
@@ -348,6 +348,9 @@ export class SsrExportService {
     doc.end();
   }
 }
+
+/** Vertical step of one item line (8.5 pt text plus its dashed rule). */
+const ROW_H = 13.5;
 
 const num = (n: number) => String(Math.round(n * 1000) / 1000);
 const money = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
