@@ -110,9 +110,10 @@ export function ComboboxWithCreate({
           className={cn('w-full justify-between font-normal', !selected && 'text-muted-foreground', className)}
         >
           {selected ? (
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 truncate">{selected.label}</span>
-              {selected.place && <PlaceChip className="max-w-[50%] shrink">{selected.place}</PlaceChip>}
+            // flex-1 so the 50% cap below is measured against the whole box, not a shrink-wrapped span (which cut the chip short).
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-left">{selected.label}</span>
+              {selected.place && <PlaceChip className="max-w-[50%] shrink-0">{selected.place}</PlaceChip>}
             </span>
           ) : (
             placeholder
