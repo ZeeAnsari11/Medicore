@@ -160,7 +160,7 @@ export function PurchaseDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent expandable className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent expandable className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{purchase.purchaseNumber}</DialogTitle>
         </DialogHeader>
@@ -364,13 +364,10 @@ export function PurchaseDetailDialog({
         ) : (
         <>
         {lockNote && <p className="text-xs text-muted-foreground">Not editable: {lockNote}</p>}
-        <DialogFooter className="flex items-center justify-between sm:justify-between">
-          {canReturn && ret.canFullReturn ? (
-            <Button variant="destructive" onClick={() => setConfirmFullReturn(true)}>
-              Full Return
-            </Button>
-          ) : <span />}
-          <div className="flex gap-2">
+        {/* One row when it fits: what you can do with the invoice on the left, Close / pay on the right. When the dialog is
+            too narrow the right group drops to its own row, still right-aligned. */}
+        <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:space-x-0">
+          <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
               <Button
                 variant="outline"
@@ -379,7 +376,7 @@ export function PurchaseDetailDialog({
                   router.push(`/purchases/${purchase.id}/edit?branchId=${purchase.branchId}`);
                 }}
               >
-                <Pencil className="mr-2 h-4 w-4" />
+                <Pencil />
                 Edit
               </Button>
             )}
@@ -391,6 +388,17 @@ export function PurchaseDetailDialog({
             <Button variant="outline" onClick={handleViewPdf} disabled={isOpening}>
               {isOpening ? 'Preparing...' : 'Purchase Invoice'}
             </Button>
+            {canReturn && ret.canFullReturn && (
+              <Button
+                variant="outline"
+                className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setConfirmFullReturn(true)}
+              >
+                Full Return
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-2 sm:ml-auto">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
             {purchase.status !== PurchaseStatus.CANCELLED && has('purchases:record_payment') && outstanding > 0.01 && (
               <Button onClick={handleSavePayment} disabled={isUpdatingPayment || invalidAmount || !paymentDay}>
