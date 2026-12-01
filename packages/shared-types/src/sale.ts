@@ -185,6 +185,11 @@ export interface PendingOrderBookerSummary {
   count: number;
 }
 
+/** Orders still waiting to be processed, on any day (the Process Orders menu badge). */
+export interface PendingOrderCount {
+  count: number;
+}
+
 /** One pending order in an Order Booker's list. */
 export interface PendingOrderRow {
   id: string;

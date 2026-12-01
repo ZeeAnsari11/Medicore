@@ -261,6 +261,12 @@ export class SalesController {
   }
 
   @RequirePermission('process_orders:read')
+  @Get('orders/count')
+  async pendingOrderCount(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string) {
+    return this.salesService.pendingOrderCount(user.tenantId, resolveBranchScope(user, branchId));
+  }
+
+  @RequirePermission('process_orders:read')
   @Get('orders/summary')
   async pendingOrderSummary(@CurrentUser() user: AuthenticatedUser, @Query() query: PendingOrdersSummaryQueryDto) {
     const scope = resolveBranchScope(user, query.branchId);

@@ -46,6 +46,7 @@ import {
 } from '@medicore/shared-types';
 import type {
   PendingOrderBookerSummary,
+  PendingOrderCount,
   PendingOrderRow,
   Sale as SaleType,
   SalePaymentRow,
@@ -936,6 +937,14 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       createdAt: { $gte: start, $lt: end },
       ...(orderBookerId ? { orderBookerId: new Types.ObjectId(orderBookerId) } : {}),
     });
+  }
+
+  /** Every order still waiting to be processed, whatever day it was placed (the menu badge). */
+  async pendingOrderCount(tenantId: string, branchId: string | null): Promise<PendingOrderCount> {
+    const count = await this.saleModel.countDocuments(
+      this.withTenantAndBranch(tenantId, branchId, { deletedAt: null, status: SaleStatus.PENDING }),
+    );
+    return { count };
   }
 
   /** Each Order Booker with pending orders on `date` (yyyy-mm-dd), and how many. */

@@ -3,21 +3,37 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Pill, ChevronUp, PanelLeft } from 'lucide-react';
+import { Pill, ChevronUp, PanelLeft, BellRing } from 'lucide-react';
 import { cn, can } from '@medicore/ui';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
+import { usePendingOrderCount } from '@/hooks/use-sales';
 import { BranchFilter, hidesBranchFilter } from '@/components/branch-filter';
 import { navSections } from './nav-config';
 
 /** Sections with no heading: the single Dashboard link sits on its own above the groups. */
 const HEADINGLESS_SECTION = 'Overview';
 
+const PROCESS_ORDERS_HREF = '/sales/process-orders';
+const NAV_HREFS = navSections.flatMap((section) => section.items.map((item) => item.href));
+
+/**
+ * The one menu item that owns `pathname`: the longest link it falls under, so /sales/process-orders does not also
+ * light up Sales. The Accounting overview owns /accounting only; its pages highlight themselves.
+ */
+function activeHref(pathname: string): string | undefined {
+  return NAV_HREFS.filter(
+    (href) => pathname === href || (href !== '/accounting' && pathname.startsWith(`${href}/`)),
+  ).sort((a, b) => b.length - a.length)[0];
+}
+
 export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: () => void }) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const { isAdmin, permissions } = usePermissions();
+  const { isAdmin, permissions, has } = usePermissions();
+  const pendingOrders = usePendingOrderCount(has('process_orders:read'));
+  const active = activeHref(pathname);
   const branchFilter = useBranchFilter();
   const [collapsed, setCollapsed] = useState<string[]>([]);
 
@@ -90,11 +106,7 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
                   {section.items
                     .filter((item) => !item.requires || can(subjectRoles, item.requires))
                     .map((item) => {
-                      // The Accounting overview owns /accounting only; its pages highlight themselves.
-                      const isActive =
-                        item.href === '/accounting'
-                          ? pathname === item.href
-                          : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                      const isActive = item.href === active;
                       return (
                         <Link
                           key={item.href}
@@ -111,6 +123,15 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
                         >
                           <item.icon className="w-5 h-5 shrink-0" />
                           <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                          {item.href === PROCESS_ORDERS_HREF && pendingOrders > 0 && (
+                            <span
+                              title={`${pendingOrders} pending ${pendingOrders === 1 ? 'order' : 'orders'} to process`}
+                              aria-label={`${pendingOrders} pending ${pendingOrders === 1 ? 'order' : 'orders'} to process`}
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-500 text-white ring-2 ring-slate-50 dark:ring-slate-900"
+                            >
+                              <BellRing className="h-3.5 w-3.5 animate-pulse" />
+                            </span>
+                          )}
                           {item.comingSoon && (
                             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
                               Soon

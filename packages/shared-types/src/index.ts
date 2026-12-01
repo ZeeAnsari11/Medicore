@@ -58,6 +58,7 @@ export type {
   OrderBookerOption,
   ReassignOrderBookerRequest,
   PendingOrderBookerSummary,
+  PendingOrderCount,
   PendingOrderRow,
   ProcessOrdersRequest,
   ProcessOrdersResult,

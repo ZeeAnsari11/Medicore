@@ -12,6 +12,7 @@ import type {
   OrderBookerOption,
   ReassignOrderBookerRequest,
   PendingOrderBookerSummary,
+  PendingOrderCount,
   PendingOrderRow,
   ProcessOrdersRequest,
   ProcessOrdersResult,
@@ -263,6 +264,17 @@ export function useCustomerAdvance(branchId: string | null, customerId: string |
 
 /** Admin-only: hand a sale to another Order Booker. */
 const PENDING_ORDERS_KEY = [...SALES_QUERY_KEY, 'pending-orders'];
+
+/** Orders still waiting to be processed, on any day: the Process Orders menu badge. Polled, and refetched on live sales events. */
+export function usePendingOrderCount(enabled: boolean) {
+  const query = useTenantQuery({
+    queryKey: [...PENDING_ORDERS_KEY, 'count'],
+    queryFn: () => apiFetch<PendingOrderCount>('/sales/orders/count'),
+    enabled,
+    refetchInterval: 30_000,
+  });
+  return query.data?.count ?? 0;
+}
 
 /** Each Order Booker with pending orders on `date` (yyyy-mm-dd). */
 export function usePendingOrderSummary(date: string, branchId: string | null) {
