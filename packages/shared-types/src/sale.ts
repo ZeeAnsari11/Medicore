@@ -35,6 +35,11 @@ export interface Sale extends BranchOwnedEntity {
   customerAddress?: string;
   customerCity?: string;
   customerTerritory?: string;
+  /**
+   * The customer's total outstanding balance now (ledger-derived, never below 0). Only on the detail response, and only
+   * when the customer has "show outstanding balance on invoice" switched on; absent otherwise.
+   */
+  customerOutstandingBalance?: number;
   /** Empty while the sale is a PENDING order: the number is issued on confirmation. */
   invoiceNumber: string;
   /** Absent on sales that predate order processing, which are CONFIRMED. */

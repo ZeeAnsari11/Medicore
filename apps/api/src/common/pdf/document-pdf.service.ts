@@ -58,6 +58,8 @@ export interface PdfDocumentSpec {
     amount: number;
     lines: Array<{ name: string; detail?: string; quantity: number; amount: number }>;
   }>;
+  /** The party's total outstanding balance, printed under the payment line when given (sales invoices, if the customer asks for it). */
+  partyOutstanding?: number;
   footerNote?: string;
   /** Username of whoever printed the document, shown as "Prepared By" in the footer. */
   preparedBy?: string;
@@ -247,11 +249,23 @@ export class DocumentPdfService {
       `Payment status: ${spec.paymentStatus}`,
       `Amount paid: ${CURRENCY(netPaid)}`,
       ...((spec.advanceApplied ?? 0) > 0 ? [`Paid from advance: ${CURRENCY(spec.advanceApplied!)}`] : []),
-      ...(due > 0.005 ? [`Balance due: ${CURRENCY(due)}`] : []),
     ].join('     ');
     ensure(14);
-    doc.text(status, 50, y, { width: 495 });
+    if (due > 0.005) {
+      // "Balance due" is bold, on the same line as the rest of the status.
+      doc.text(`${status}     `, 50, y, { width: 495, continued: true });
+      doc.font('Helvetica-Bold').text(`Balance due: ${CURRENCY(due)}`);
+      doc.font('Helvetica');
+    } else {
+      doc.text(status, 50, y, { width: 495 });
+    }
     y += 16;
+    if (spec.partyOutstanding !== undefined) {
+      ensure(16);
+      doc.font('Helvetica-Bold').text(`Total outstanding balance: ${CURRENCY(spec.partyOutstanding)}`, 50, y, { width: 495 });
+      doc.font('Helvetica');
+      y += 16;
+    }
 
     if (spec.payments && spec.payments.length > 0) {
       ensure(24);

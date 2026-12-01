@@ -143,6 +143,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
       territory: obj.territory,
       city: obj.city,
       isDealer: obj.isDealer,
+      showOutstandingOnInvoice: obj.showOutstandingOnInvoice ?? false,
       totalDue: obj.totalDue,
       outstandingBalance,
       deletedAt: obj.deletedAt ? obj.deletedAt.toISOString() : null,

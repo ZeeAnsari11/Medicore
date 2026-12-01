@@ -1490,7 +1490,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   /** Code, address and city for the PDF header; null for walk-in sales. */
   private customerForPdf(tenantId: string, customerId?: string) {
     return customerId
-      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city phone ntn')
+      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city phone ntn showOutstandingOnInvoice')
       : null;
   }
 
@@ -1543,6 +1543,15 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     });
   }
 
+  /**
+   * The customer's total outstanding balance for their invoice, or undefined unless that customer has "show outstanding
+   * balance on invoice" on. Ledger-derived (never customer.totalDue) and never negative: an advance is not a debt.
+   */
+  private async invoiceOutstanding(tenantId: string, customerId: string | undefined, flagged: boolean | undefined) {
+    if (!customerId || !flagged) return undefined;
+    return Math.max(await this.partyBalance.getCustomerBalance(tenantId, customerId), 0);
+  }
+
   async buildInvoicePdf(tenantId: string, branchId: string | null, id: string, preparedBy?: string) {
     const sale = await this.findOne(tenantId, branchId, id);
     const response = this.toSaleResponse(sale);
@@ -1553,9 +1562,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       this.returnsService.listSaleReturns(tenantId, sale.id),
       this.customerForPdf(tenantId, response.customerId),
     ]);
+    const partyOutstanding = await this.invoiceOutstanding(tenantId, response.customerId, customer?.showOutstandingOnInvoice);
 
     return this.documentPdfService.build({
       preparedBy,
+      partyOutstanding,
       documentTypeLabel: 'SALE INVOICE',
       documentNumber: response.invoiceNumber,
       date: new Date(response.saleDate),
@@ -1650,7 +1661,21 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       returnStatus: sale.returnStatus,
       cancelled: !!sale.deletedAt,
     });
-    return { ...this.toSaleResponse(sale), isEditable: state.isEditable, lockReason: state.lockReason };
+    const response = this.toSaleResponse(sale);
+    const customer = response.customerId
+      ? await this.customerModel.findOne({ _id: response.customerId, tenantId: sale.tenantId }).select('showOutstandingOnInvoice')
+      : null;
+    const customerOutstandingBalance = await this.invoiceOutstanding(
+      sale.tenantId.toString(),
+      response.customerId,
+      customer?.showOutstandingOnInvoice,
+    );
+    return {
+      ...response,
+      ...(customerOutstandingBalance !== undefined ? { customerOutstandingBalance } : {}),
+      isEditable: state.isEditable,
+      lockReason: state.lockReason,
+    };
   }
 
   toSaleResponse(sale: SaleDocument): SaleType {

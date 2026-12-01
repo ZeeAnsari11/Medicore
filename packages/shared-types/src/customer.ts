@@ -18,6 +18,8 @@ export interface Customer extends TenantOwnedEntity {
   territory?: string;
   city?: string;
   isDealer: boolean;
+  /** Print the customer's total outstanding balance on their sale invoices. Off unless switched on per customer. */
+  showOutstandingOnInvoice: boolean;
   /**
    * @deprecated Not the source of truth for anything financial. Left in
    * place only because removing a populated field is a needless migration
@@ -48,6 +50,7 @@ export interface CreateCustomerRequest {
   territory: string;
   city: string;
   isDealer?: boolean;
+  showOutstandingOnInvoice?: boolean;
 }
 
 export interface UpdateCustomerRequest {
@@ -59,4 +62,5 @@ export interface UpdateCustomerRequest {
   territory?: string;
   city?: string;
   isDealer?: boolean;
+  showOutstandingOnInvoice?: boolean;
 }

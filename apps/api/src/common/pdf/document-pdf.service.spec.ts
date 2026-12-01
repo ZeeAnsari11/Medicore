@@ -1,0 +1,71 @@
+import PDFDocument from 'pdfkit';
+import { DocumentPdfService, type PdfDocumentSpec } from './document-pdf.service';
+
+const spec = (extra: Partial<PdfDocumentSpec> = {}): PdfDocumentSpec => ({
+  documentTypeLabel: 'SALE INVOICE',
+  documentNumber: 'INV-1',
+  date: new Date('2026-12-01T00:00:00Z'),
+  companyName: 'Demo Pharmacy',
+  branchName: 'Main',
+  partyLabel: 'Bill to',
+  partyName: 'Ali hamza',
+  items: [{ name: 'Cetirizine 10mg', quantity: 1, unitPrice: 30, lineTotal: 30 }],
+  subtotal: 30,
+  discountTotal: 0,
+  taxTotal: 0,
+  grandTotal: 30,
+  paymentStatus: 'UNPAID',
+  amountPaid: 0,
+  ...extra,
+});
+
+/** Every string the service writes into the document, and the font it was written in. */
+const written = (s: PdfDocumentSpec) => {
+  const out: Array<{ text: string; font: string }> = [];
+  let font = 'Helvetica';
+  const textOriginal = PDFDocument.prototype.text;
+  const fontOriginal = PDFDocument.prototype.font;
+  const fontSpy = jest.spyOn(PDFDocument.prototype, 'font').mockImplementation(function (this: PDFKit.PDFDocument, ...args: unknown[]) {
+    font = String(args[0]);
+    return fontOriginal.apply(this, args as Parameters<typeof fontOriginal>);
+  });
+  const textSpy = jest.spyOn(PDFDocument.prototype, 'text').mockImplementation(function (this: PDFKit.PDFDocument, ...args: unknown[]) {
+    out.push({ text: String(args[0]), font });
+    return textOriginal.apply(this, args as Parameters<typeof textOriginal>);
+  });
+  try {
+    new DocumentPdfService().build(s).end();
+  } finally {
+    textSpy.mockRestore();
+    fontSpy.mockRestore();
+  }
+  return out;
+};
+const textOf = (s: PdfDocumentSpec) => written(s).map((w) => w.text);
+
+describe('invoice PDF: customer outstanding balance', () => {
+  it('prints the total outstanding balance when one is given', () => {
+    expect(textOf(spec({ partyOutstanding: 1250.5 }))).toContain('Total outstanding balance: 1250.50');
+  });
+
+  it('prints 0.00 for a customer with nothing outstanding, which is still "switched on"', () => {
+    expect(textOf(spec({ partyOutstanding: 0 }))).toContain('Total outstanding balance: 0.00');
+  });
+
+  it('prints no balance line when it is not given (the default)', () => {
+    expect(textOf(spec()).some((t) => t.includes('outstanding balance'))).toBe(false);
+  });
+});
+
+describe('invoice PDF: balance due', () => {
+  it('prints Balance due in bold', () => {
+    const line = written(spec({ amountPaid: 10 })).find((w) => w.text.startsWith('Balance due:'));
+    expect(line).toEqual({ text: 'Balance due: 20.00', font: 'Helvetica-Bold' });
+  });
+
+  it('prints no Balance due on a fully paid invoice, and keeps the payment status line', () => {
+    const lines = textOf(spec({ amountPaid: 30, paymentStatus: 'PAID' }));
+    expect(lines.some((t) => t.includes('Balance due'))).toBe(false);
+    expect(lines.some((t) => t.startsWith('Payment status: PAID'))).toBe(true);
+  });
+});

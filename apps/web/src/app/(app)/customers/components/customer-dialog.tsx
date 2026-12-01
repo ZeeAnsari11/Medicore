@@ -43,6 +43,7 @@ interface CustomerFormValues {
   territory: string;
   city: string;
   isDealer: boolean;
+  showOutstandingOnInvoice: boolean;
 }
 
 export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }: CustomerDialogProps) {
@@ -72,6 +73,7 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
       territory: customer?.territory ?? '',
       city: customer?.city ?? '',
       isDealer: customer?.isDealer ?? false,
+      showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? false,
     },
   });
 
@@ -90,6 +92,7 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
         territory: customer?.territory ?? '',
         city: customer?.city ?? '',
         isDealer: customer?.isDealer ?? false,
+        showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? false,
       });
     }
   }, [open, customer, reset, branchField.defaultBranchId]);
@@ -252,6 +255,19 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
                 <Checkbox id="isDealer" checked={value} onCheckedChange={onChange} />
                 <label htmlFor="isDealer" className="text-sm cursor-pointer">
                   Dealer (gets wholesale pricing)
+                </label>
+              </div>
+            )}
+          />
+
+          <Controller
+            control={control}
+            name="showOutstandingOnInvoice"
+            render={({ field: { value, onChange } }) => (
+              <div className="flex items-center space-x-2">
+                <Checkbox id="showOutstandingOnInvoice" checked={value} onCheckedChange={onChange} />
+                <label htmlFor="showOutstandingOnInvoice" className="text-sm cursor-pointer">
+                  Show outstanding balance on invoice
                 </label>
               </div>
             )}

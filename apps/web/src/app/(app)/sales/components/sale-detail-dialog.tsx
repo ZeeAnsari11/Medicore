@@ -303,6 +303,13 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                 <div className="flex justify-between font-semibold"><span>Net total</span><span>{netTotal.toFixed(2)}</span></div>
               </>
             )}
+            {/* Only present when this customer is set to show it (Customers > Show outstanding balance on invoice). */}
+            {sale.customerOutstandingBalance !== undefined && (
+              <div className="flex justify-between border-t pt-1 font-bold">
+                <span>Total outstanding balance</span>
+                <span>{sale.customerOutstandingBalance.toFixed(2)}</span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -398,8 +405,8 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                   </div>
                 </>
               )}
-              <div className="flex justify-between text-sm font-medium">
-                <span>Outstanding</span>
+              <div className="flex justify-between text-sm font-bold">
+                <span>Balance due</span>
                 <span>{outstanding.toFixed(2)}</span>
               </div>
               {outstanding <= 0.01 ? (

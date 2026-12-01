@@ -50,4 +50,8 @@ export class UpdateCustomerDto {
   @IsBoolean()
   @IsOptional()
   isDealer?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  showOutstandingOnInvoice?: boolean;
 }

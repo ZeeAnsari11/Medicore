@@ -51,6 +51,10 @@ export class Customer {
   @Prop({ required: true, default: false })
   isDealer: boolean;
 
+  /** Off by default and for customers saved before it existed: their invoices then carry no balance line. */
+  @Prop({ required: true, default: false })
+  showOutstandingOnInvoice: boolean;
+
   @Prop({ required: true, default: 0 })
   totalDue: number;
 
