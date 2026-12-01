@@ -26,6 +26,7 @@ import {
   BarChart3,
   ClipboardCheck,
   ListChecks,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react';
 import type { NavItem, NavSection } from '@medicore/ui';
@@ -89,6 +90,7 @@ export const navSections: NavSection[] = [
       { label: 'Branches', href: '/administration/branches', icon: Building2, requires: { anyOf: ['branches:read'] } },
       { label: 'Roles', href: '/administration/roles', icon: Shield, requires: { anyOf: ['roles:read'] } },
       { label: 'Users', href: '/administration/users', icon: LockKeyhole, requires: { anyOf: ['users:read'] } },
+      { label: 'Configurations', href: '/configurations', icon: SlidersHorizontal, requires: { anyOf: ['configurations:read'] } },
     ],
   },
   {

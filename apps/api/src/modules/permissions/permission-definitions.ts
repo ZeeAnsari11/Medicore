@@ -129,6 +129,7 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
     group: ADMIN,
     actions: [VIEW, CREATE, EDIT, { key: 'deactivate', label: 'Deactivate' }, DELETE],
   },
+  { key: 'configurations', label: 'Configurations', group: ADMIN, actions: [VIEW] },
   // A technical page (the list of permission names) that grants nothing by itself; admins reach it by URL.
   { key: 'permissions', label: 'Permission catalog', group: ADMIN, hidden: true, actions: [VIEW, CREATE, EDIT, DELETE] },
 ];
