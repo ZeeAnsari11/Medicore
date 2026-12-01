@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { dateRangeText, drawReportHeader, headerDate, stampPageNumbers } from './report-header';
+import { dateRangeText, drawReportHeader, headerDate } from './report-header';
 
 const spec = {
   businessName: 'Pharma X Distributors',
@@ -23,6 +23,7 @@ describe('report header', () => {
     expect(headerDate('2026-08-02')).toBe('02 Aug, 2026');
     expect(dateRangeText({ from: '2026-08-02', to: '2026-11-17' })).toBe('02 Aug, 2026  >  17 Nov, 2026');
     expect(dateRangeText({ to: '2026-11-17' })).toBe('Up to 17 Nov, 2026');
+    expect(dateRangeText({ from: '2026-12-01', to: '2026-12-01' })).toBe('01 Dec, 2026');
     expect(dateRangeText(undefined)).toBe('');
   });
 
@@ -38,31 +39,21 @@ describe('report header', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   });
 
-  it('stamps "Page i of n" on every page header once the count is known', async () => {
+  it('has no page number in the header (it is in the footer), and shows the date range once on the right', () => {
     const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
-    drawReportHeader(doc, spec);
-    doc.addPage();
-    drawReportHeader(doc, spec);
-    doc.addPage();
-    drawReportHeader(doc, spec);
     const text = jest.spyOn(doc, 'text');
-    stampPageNumbers(doc);
-    expect(text.mock.calls.map((c) => c[0])).toEqual(['Page 1 of 3', 'Page 2 of 3', 'Page 3 of 3']);
-    await finish(doc);
+    drawReportHeader(doc, spec);
+    const drawn = text.mock.calls.map((c) => String(c[0]));
+    expect(drawn.some((t) => /^Page \d/.test(t))).toBe(false);
+    expect(drawn.filter((t) => t.includes('02 Aug, 2026'))).toHaveLength(1);
   });
 
-  it('stamps pages added through a pageAdded hook (text that flows onto new pages)', async () => {
+  it('puts the date range on the first right-hand line and the city under it', () => {
     const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
-    drawReportHeader(doc, spec);
-    doc.on('pageAdded', () => drawReportHeader(doc, spec));
-    for (let i = 0; i < 120; i++) doc.text(`line ${i}`);
-    const pages = doc.bufferedPageRange().count;
-    expect(pages).toBeGreaterThan(1);
     const text = jest.spyOn(doc, 'text');
-    stampPageNumbers(doc);
-    expect(text).toHaveBeenCalledTimes(pages);
-    expect(text).toHaveBeenLastCalledWith(`Page ${pages} of ${pages}`, expect.anything(), expect.anything(), expect.anything());
-    await finish(doc);
+    drawReportHeader(doc, spec);
+    const at = (t: string) => (text.mock.calls.find((c) => c[0] === t) as unknown as unknown[])[2] as number;
+    expect(at('KASUR') - at('02 Aug, 2026  >  17 Nov, 2026')).toBe(15);
   });
 
   it('keeps going without a party block, address or city', () => {

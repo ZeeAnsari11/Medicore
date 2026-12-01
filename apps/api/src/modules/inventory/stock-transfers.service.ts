@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
 import { StockMovementType } from '@medicore/shared-types';
-import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
 import { SequenceService } from '../../common/sequence/sequence.service';
 import { runWithoutBranchScope } from '../../common/tenancy/tenant-context';
 import { Branch, BranchDocument } from '../branches/schemas/branch.schema';
@@ -219,7 +219,6 @@ export class StockTransfersService {
       doc.text(l.productName, 40, doc.y, { continued: true, width: 220 }).text(l.batchNumber, { continued: true, width: 110 }).text(l.expiryDate.toISOString().slice(0, 10), { continued: true, width: 90 }).text(String(l.quantity), { align: 'right' });
     }
     doc.moveDown(3).text('Sent by: ______________________        Received by: ______________________');
-    stampPageNumbers(doc);
     drawPageFooters(doc, { preparedBy: printedBy });
     doc.end();
     return done;

@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { Expense } from '@medicore/shared-types';
 import { fitText } from '../../common/pdf/fit-text';
-import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
 
 export interface ExpenseLedgerSpec {
   businessName: string;
@@ -221,7 +221,6 @@ export function buildExpenseLedgerPdf(spec: ExpenseLedgerSpec): PDFKit.PDFDocume
       .text(`Total: ${money(grandTotal)}`, left, doc.y, { align: 'right', width: WIDTH });
   }
 
-  stampPageNumbers(doc);
   drawPageFooters(doc, { preparedBy: spec.printedBy });
   return doc;
 }

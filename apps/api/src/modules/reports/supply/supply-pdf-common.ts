@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { SupplyReportHeader } from '@medicore/shared-types';
-import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
 
 export const MARGIN = 28;
 export const GREEN = '#1b5e20';
@@ -52,12 +52,8 @@ export function rule(doc: PDFKit.PDFDocument, y: number, color = LIGHT) {
   doc.moveTo(MARGIN, y).lineTo(MARGIN + pageWidth(doc), y).strokeColor(color).lineWidth(0.6).stroke();
 }
 
-/**
- * Stamps "Page x of y" into the header and the shared footer (Prepared By / Print Date / Page i of n) at the very bottom
- * of every page, once the page count is known.
- */
+/** Draws the shared footer (Prepared By / Print Date / Page i of n) at the very bottom of every page, once the page count is known. */
 export function stampPages(doc: PDFKit.PDFDocument, h: SupplyReportHeader) {
-  stampPageNumbers(doc);
   drawPageFooters(doc, { preparedBy: h.printedBy, printedAt: new Date(h.printedAt) });
 }
 

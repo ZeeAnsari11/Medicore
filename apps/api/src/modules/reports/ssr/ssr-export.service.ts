@@ -4,7 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Response } from 'express';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
-import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
 import { Model, Types } from 'mongoose';
 import { Branch, BranchDocument } from '../../branches/schemas/branch.schema';
 import { Manufacturer, ManufacturerDocument } from '../../manufacturers/schemas/manufacturer.schema';
@@ -258,9 +258,6 @@ export class SsrExportService {
       });
     };
 
-    const fmtDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
-    const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-');
-
     const tableHeader = () => {
       const y = doc.y;
       doc.moveTo(M, y).lineTo(right, y).lineWidth(1.2).strokeColor('#000').stroke();
@@ -279,13 +276,11 @@ export class SsrExportService {
         left: [branch?.name ?? 'All branches'],
         dateRange: { from: dto.from, to: dto.to },
       });
+      // The date range is already in the header and the print date in the footer, so only the view's title goes here.
       const top = doc.y;
-      doc.font('Helvetica').fillColor('#3b78b5').fontSize(13).text(summary.title, M + 120, top, { width: pageW - 2 * M - 240, height: 30, align: 'center', ellipsis: true });
+      doc.font('Helvetica').fillColor('#3b78b5').fontSize(13).text(summary.title, M + 120, top, { width: pageW - 2 * M - 240, height: 16, align: 'center', ellipsis: true });
       doc.fillColor('#000').fontSize(9);
-      doc.text(`From Date:  ${fmtDay(dto.from)}`, M, top + 30, { lineBreak: false });
-      doc.text(`To Date:  ${fmtDay(dto.to)}`, M + 190, top + 30, { lineBreak: false });
-      doc.text(today, M, top + 30, { width: pageW - 2 * M, align: 'right', lineBreak: false });
-      doc.y = top + 48;
+      doc.y = top + 24;
       tableHeader();
     };
 
@@ -344,7 +339,6 @@ export class SsrExportService {
     ensure(30);
     totalsLine('Grand Total:', result.totals);
 
-    stampPageNumbers(doc);
     drawPageFooters(doc, { preparedBy: printedBy });
     doc.end();
   }

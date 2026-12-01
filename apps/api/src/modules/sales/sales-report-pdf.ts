@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { Sale, SalesSummary } from '@medicore/shared-types';
-import { drawPageFooters, drawReportHeader, stampPageNumbers } from '../../common/pdf/report-header';
+import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
 
 export interface SalesReportSpec {
   companyName: string;
@@ -193,7 +193,6 @@ export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
       .text(spec.truncatedNote, left, doc.y, { width: TABLE_WIDTH });
   }
 
-  stampPageNumbers(doc);
   drawPageFooters(doc, { preparedBy: spec.printedBy, printedAt: spec.generatedAt });
   return doc;
 }
