@@ -4,7 +4,7 @@ services:
   - type: web
     name: medicore-api
     runtime: node
-    plan: starter # always on; the free tier sleeps when idle
+    plan: free # sleeps after 15 min idle; an uptime pinger on /api/health keeps it awake
     region: frankfurt
     branch: creating_PWA # production branch: pushes here auto-deploy
     autoDeploy: true
