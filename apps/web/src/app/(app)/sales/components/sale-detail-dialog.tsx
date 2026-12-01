@@ -161,7 +161,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent expandable className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent expandable className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{sale.invoiceNumber}</DialogTitle>
         </DialogHeader>
@@ -476,8 +476,8 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
         ) : (
         <>
         {lockNote && <p className="text-xs text-muted-foreground">Not editable: {lockNote}</p>}
-        {/* Two fixed rows, so the order never depends on the dialog's width: what you can do with the invoice, then Close / pay. */}
-        <DialogFooter className="flex-col gap-3 sm:flex-col sm:justify-start sm:space-x-0">
+        {/* One row when it fits: the invoice's actions on the left, Close / pay on the right. When the dialog is too narrow the right group drops to its own row, still right-aligned. */}
+        <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:space-x-0">
           <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
               <Button
@@ -500,12 +500,16 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
               {isOpening ? 'Preparing...' : 'Sale Invoice'}
             </Button>
             {canReturn && ret.canFullReturn && (
-              <Button variant="destructive" className="ml-auto" onClick={() => setConfirmFullReturn(true)}>
+              <Button
+                variant="outline"
+                className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setConfirmFullReturn(true)}
+              >
                 Full Return
               </Button>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-2 sm:ml-auto">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
             {!readOnly && has('sales:record_payment') && outstanding > 0.01 && (
               <Button onClick={handleSavePayment} disabled={isUpdatingPayment || invalidAmount || !paymentDay}>
