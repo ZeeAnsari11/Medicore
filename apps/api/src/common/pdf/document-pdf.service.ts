@@ -375,8 +375,9 @@ export class DocumentPdfService {
       // One line per return; the items are in the Returned column of the table above.
       for (const r of spec.returns) {
         ensure(12);
-        const names = r.lines.map((l) => l.name).join(', ');
-        doc.text(`${r.date.toLocaleDateString()} · ${r.label} · qty ${r.quantity}${names ? ` · ${names}` : ''}`, 50, y, {
+        // Date, then each returned product with its quantity ("Oral Rehydration Salts · qty 1"); no return number.
+        const items = r.lines.map((l) => `${l.name} · qty ${l.quantity}`).join(', ');
+        doc.text(`${r.date.toLocaleDateString()} · ${items || `qty ${r.quantity}`}`, 50, y, {
           width: 380,
           lineBreak: false,
           ellipsis: true,
