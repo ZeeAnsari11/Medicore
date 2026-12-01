@@ -46,7 +46,7 @@ export interface PdfDocumentSpec {
   /** Name of the Order Booker who placed the document (sales invoices). */
   orderBooker?: string;
   items: PdfLineItem[];
-  /** Sale invoices: SR#, Item, Description, Packing, Batch #, Expiry, Qty, Bonus, Return, Rate, Disc %, Gross Total, Net Amount. */
+  /** Sale invoices: SR#, Item, Description, Packing, Batch #, Expiry, Qty, Bonus, Return, Rate, Disc %, Gross Amount, Net Amount. */
   detailedItems?: boolean;
   subtotal: number;
   discountTotal: number;
@@ -177,7 +177,7 @@ export class DocumentPdfService {
         ...(any((i) => i.returnedQuantity) ? [{ key: 'returned', title: 'Return', width: 30, align: 'right' as const }] : []),
         { key: 'rate', title: 'Rate', width: 36, align: 'right' },
         ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 26, align: 'right' as const }] : []),
-        { key: 'gross', title: 'Gross', title2: 'Total', width: 44, align: 'right' },
+        { key: 'gross', title: 'Gross', title2: 'Amount', width: 46, align: 'right' },
         { key: 'net', title: 'Net', title2: 'Amount', width: 46, align: 'right' },
       ];
     } else {

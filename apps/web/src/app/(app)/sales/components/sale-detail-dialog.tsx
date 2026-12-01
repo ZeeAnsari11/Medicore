@@ -289,7 +289,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                   {showReturn && <TableHead className="text-right">Return</TableHead>}
                   <TableHead className="text-right">Rate</TableHead>
                   {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
-                  <TableHead className="text-right">Gross Total</TableHead>
+                  <TableHead className="text-right">Gross Amount</TableHead>
                   <TableHead className="text-right">Net Amount</TableHead>
                 </TableRow>
               </TableHeader>
