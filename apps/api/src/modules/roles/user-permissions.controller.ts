@@ -16,7 +16,7 @@ import { UsersService } from '../users/users.service';
 import { PermissionAuditService } from '../users/permission-audit.service';
 import { PermissionResolverService } from './permission-resolver.service';
 import {
-  MODULE_DEFINITIONS,
+  ROLE_EDITOR_MODULES,
   ROLE_TEMPLATES,
   isKnownKey,
   normalizePermissions,
@@ -39,7 +39,7 @@ export class UserPermissionsController {
   /** Module/action definitions: the single source of truth for the permission matrix. */
   @Get('permissions/modules')
   modules() {
-    return { modules: MODULE_DEFINITIONS, templates: ROLE_TEMPLATES };
+    return { modules: ROLE_EDITOR_MODULES, templates: ROLE_TEMPLATES };
   }
 
   @Get('me/permissions')

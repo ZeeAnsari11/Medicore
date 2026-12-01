@@ -4,6 +4,7 @@ import {
   isKnownKey,
   MODULE_DEFINITIONS,
   normalizePermissions,
+  ROLE_EDITOR_MODULES,
   ROLE_TEMPLATES,
 } from './permission-definitions';
 
@@ -146,5 +147,15 @@ describe('role editor menu layout', () => {
       m.actions.map((a) => `${m.key}:${a.key}`),
     );
     expect(ROLE_TEMPLATES.find((t) => t.key === 'accountant')?.permissions).toEqual(expect.arrayContaining(accounting));
+  });
+});
+
+describe('Permission catalog', () => {
+  it('is not offered in the role editor, but its keys stay valid and survive a save', () => {
+    expect(ROLE_EDITOR_MODULES.some((m) => m.key === 'permissions')).toBe(false);
+    expect(ROLE_EDITOR_MODULES.some((m) => m.group === 'Administration')).toBe(true);
+    expect(isKnownKey('permissions:read')).toBe(true);
+    expect(ALL_PERMISSION_KEYS).toContain('permissions:delete');
+    expect(normalizePermissions(['permissions:read', 'sales:read'])).toEqual(expect.arrayContaining(['permissions:read', 'sales:read']));
   });
 });

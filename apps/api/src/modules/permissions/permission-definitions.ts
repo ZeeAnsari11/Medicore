@@ -16,6 +16,8 @@ export interface ModuleDef {
   group: string;
   /** Sub-modules render indented under their parent; no module sets it since the menu mirrors the sidebar. */
   parent?: string;
+  /** Valid keys that admins always hold, but not offered as a menu in the role editor. */
+  hidden?: boolean;
   actions: ActionDef[];
 }
 
@@ -126,8 +128,12 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
     group: ADMIN,
     actions: [VIEW, CREATE, EDIT, { key: 'deactivate', label: 'Deactivate' }, DELETE],
   },
-  { key: 'permissions', label: 'Permission catalog', group: ADMIN, actions: [VIEW, CREATE, EDIT, DELETE] },
+  // A technical page (the list of permission names) that grants nothing by itself; admins reach it by URL.
+  { key: 'permissions', label: 'Permission catalog', group: ADMIN, hidden: true, actions: [VIEW, CREATE, EDIT, DELETE] },
 ];
+
+/** What `GET /permissions/modules` offers: the menus a role can be given. */
+export const ROLE_EDITOR_MODULES: ModuleDef[] = MODULE_DEFINITIONS.filter((m) => !m.hidden);
 
 /** Quick templates that pre-fill the matrix; editable afterwards. */
 export const ROLE_TEMPLATES: Array<{ key: string; label: string; permissions: string[] }> = [
