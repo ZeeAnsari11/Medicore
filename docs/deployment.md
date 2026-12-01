@@ -1,23 +1,42 @@
-# Deployment (Vercel + Render + MongoDB Atlas)
+# Deployment (Vercel + Vercel + MongoDB Atlas, all free tier)
+
+Two Vercel projects deploy from this repo, both on branch `creating_PWA`:
+
+| Project | Root directory | What it is |
+|---|---|---|
+| `medicore-web` | `apps/web` | Next.js frontend |
+| `medicore-api` | `apps/api` | NestJS API running as a Vercel function (`api/index.js` -> `dist/serverless.js`) |
+
+Both set "Include source files outside of the Root Directory" and run `pnpm turbo run build --filter=<app>...`
+(see each app's `vercel.json`); shared packages compile to gitignored `dist/` folders and turbo builds them first.
 
 ## MongoDB Atlas
-- Create a free cluster (a replica set; the API needs transactions) and a database user.
-- Network Access: Render's free tier has no static IPs, so allow `0.0.0.0/0` and use a strong password.
-- Use the `mongodb+srv://` connection string with a database name as `MONGO_URI`.
+- A replica set (the API needs transactions). The database is `medicore_pharmax`, restored from a `mongodump`
+  of the local database; the local database is the original and is never written by the deployment.
+- Network Access allows `0.0.0.0/0` (Vercel has no static IPs), so use a strong database password and a user
+  limited to this database where possible.
+- Atlas M0 has no automatic backups: take `mongodump`s regularly.
 
-## API on Render (Web Service)
-- Root directory: repo root. Node 20 (`.nvmrc`).
-- Build command: `corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@medicore/api...`
-- Start command: `node apps/api/dist/main`
-- Environment: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL` (the Vercel URL, no trailing slash),
-  `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_PASSWORD`. Render supplies `PORT`; the API listens on `0.0.0.0`.
-- In production the API refuses to start without `MONGO_URI` and a non-default `JWT_SECRET`.
-- The free tier sleeps when idle; the SSE stream (`/api/realtime/stream`) reconnects after a wake-up.
+## Environment variables
+`medicore-api` (Production and Preview):
+- `MONGO_URI`: the Atlas `mongodb+srv://` URI including the database name.
+- `JWT_SECRET`: a strong secret; production refuses to start with a default one.
+- `CLIENT_URL`: the web app's public origin, no trailing slash (CORS allow-list).
+- Do not set `PLATFORM_ADMIN_*`: the boot seeder only creates a platform admin when none exists.
 
-## Web on Vercel
-- Root Directory: `apps/web`, with "Include source files outside of the Root Directory" enabled.
-- Install command: `cd ../.. && pnpm install --frozen-lockfile`
-- Build command: `cd ../.. && pnpm turbo run build --filter=@medicore/web...`
-- Environment: `NEXT_PUBLIC_API_URL=https://<render-host>/api`. The build fails if it is unset.
+`medicore-web`:
+- `NEXT_PUBLIC_API_URL`: the API's public URL plus `/api`. It is inlined at build time, so redeploy after changing it.
 
-The shared packages compile to gitignored `dist/` folders; `turbo run build --filter=<app>...` builds them first.
+## Serverless behaviour (`process.env.VERCEL`)
+- Realtime change streams are off and `GET /api/realtime/stream` answers 501. The web hook stops reconnecting on
+  501 and polls every 15 s; the Android app only polls.
+- The Mongo pool is capped at 5 per instance and `autoIndex` is off (indexes already exist in the database; run an
+  index migration script when a schema's indexes change).
+- Functions time out at 60 s. The first request after idle takes about 20 s (cold start); an uptime monitor hitting
+  `/api/health` every 5 minutes keeps an instance warm.
+- `uuid` is pinned to 11.x because 12+ is ESM-only and cannot be `require()`d by the CommonJS build on Vercel.
+
+## Auto-deploy
+Vercel's GitHub integration builds every push. Pushes to a project's production branch deploy to production, so set
+Settings -> Environments -> Production -> Branch Tracking to `creating_PWA` on both projects (the repo's default
+branch is otherwise used). Other branches get protected preview URLs.
