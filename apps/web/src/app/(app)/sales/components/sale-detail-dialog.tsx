@@ -36,6 +36,7 @@ import { ReturnTable } from '@/components/returns/return-table';
 import { ReturnSummary } from '@/components/returns/return-summary';
 import { useReturnMode } from '@/components/returns/use-return-mode';
 import { FullReturnConfirm } from '@/components/returns/full-return-confirm';
+import { CollapsibleCard } from '@/components/collapsible-card';
 import { ReturnsSection } from '@/components/returns/returns-section';
 import { useDocumentReturns } from '@/hooks/use-returns';
 
@@ -352,8 +353,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             )}
           </div>
 
-          <div className="space-y-2">
-            <Label>Payments</Label>
+          <CollapsibleCard title="Payments" summary={payments.length > 0 ? `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'}` : undefined}>
             {payments.length === 0 ? (
               <p className="text-sm text-muted-foreground">No payments yet</p>
             ) : (
@@ -423,7 +423,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                 </Table>
               </div>
             )}
-          </div>
+          </CollapsibleCard>
 
           <ReturnsSection kind="sale" docId={sale.id} branchId={branchId} returns={returns} />
 

@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Label,
   Table,
   TableHeader,
   TableBody,
@@ -13,6 +12,7 @@ import {
 } from '@medicore/ui';
 import type { PurchaseReturn, SaleReturn } from '@medicore/shared-types';
 import Link from 'next/link';
+import { CollapsibleCard } from '@/components/collapsible-card';
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
 
 interface Props {
@@ -50,8 +50,7 @@ export function ReturnsSection({ kind, docId, branchId, returns }: Props) {
   };
 
   return (
-    <div className="space-y-2">
-      <Label>Returns</Label>
+    <CollapsibleCard title="Returns" summary={`${returns.length} ${returns.length === 1 ? 'return' : 'returns'}`}>
       <div className="rounded-lg border">
         <Table className="[&_th]:h-8 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1 [&_td]:leading-tight">
           <TableHeader>
@@ -94,6 +93,6 @@ export function ReturnsSection({ kind, docId, branchId, returns }: Props) {
           </TableBody>
         </Table>
       </div>
-    </div>
+    </CollapsibleCard>
   );
 }
