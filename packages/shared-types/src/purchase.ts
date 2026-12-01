@@ -17,6 +17,9 @@ export interface PurchaseItem {
   soldQuantity?: number;
   /** Units of this line's batch still in stock (detail response only); caps what can be returned to the vendor. */
   inStockQuantity?: number;
+  /** The product's current description and packing, added on the detail response for the invoice (absent when empty). */
+  productDescription?: string;
+  packing?: string;
 }
 
 /**

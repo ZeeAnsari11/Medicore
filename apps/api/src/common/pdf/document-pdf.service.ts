@@ -48,6 +48,8 @@ export interface PdfDocumentSpec {
   items: PdfLineItem[];
   /** Sale invoices: SR#, Item, Description, Packing, Batch #, Expiry, Qty, Bonus, Return, Rate, Disc %, Gross Amount, Net Amount. */
   detailedItems?: boolean;
+  /** Sale invoices: totals as one horizontal strip instead of the totals box. */
+  totalsStrip?: boolean;
   subtotal: number;
   discountTotal: number;
   taxTotal: number;
@@ -297,7 +299,7 @@ export class DocumentPdfService {
     // No sign on a zero: "0.00", not "-0.00" / "+0.00".
     const signed = (sign: '-' | '+', n: number) => (n > 0.004 ? `${sign}${CURRENCY(n)}` : CURRENCY(0));
     const returned = spec.returnedTotal ?? 0;
-    if (detailed) {
+    if (spec.totalsStrip) {
       // The totals as one strip across the page between two thin rules: a small grey label over a bold amount in each cell.
       // Returned and Net Total only appear when something was returned. No sign on a zero: "0.00", not "-0.00" / "+0.00".
       const cells: Array<[string, string]> = [

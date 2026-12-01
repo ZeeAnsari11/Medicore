@@ -927,6 +927,13 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     );
   }
 
+  /** The products' current description and packing, for the invoice (they are not copied onto the purchase). */
+  private async productInfo(items: Array<{ productId: string }>) {
+    const ids = [...new Set(items.map((i) => i.productId))];
+    const products = ids.length ? await this.productModel.find({ _id: { $in: ids } }).select('description packing').lean() : [];
+    return new Map(products.map((p) => [String(p._id), { description: p.description, packing: p.packing }]));
+  }
+
   /** Detail response: the list shape plus isEditable/lockReason (needs a Payment lookup). */
   async toPurchaseDetailResponse(purchase: PurchaseDocument): Promise<PurchaseType> {
     const state = await this.invoiceLock.editState(purchase.tenantId.toString(), purchase.id, {
@@ -942,10 +949,13 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     const stockOf = new Map(batches.map((b) => [String(b._id), b.quantity]));
     const receivedOf = new Map<string, number>();
     for (const i of purchase.items) receivedOf.set(String(i.batchId), (receivedOf.get(String(i.batchId)) ?? 0) + i.quantity);
+    const info = await this.productInfo(response.items);
     return {
       ...response,
       items: response.items.map((item) => ({
         ...item,
+        ...(info.get(item.productId)?.description ? { productDescription: info.get(item.productId)!.description } : {}),
+        ...(info.get(item.productId)?.packing ? { packing: info.get(item.productId)!.packing } : {}),
         soldQuantity: item.batchId
           ? Math.max(0, Math.min(item.quantity, (receivedOf.get(item.batchId) ?? 0) - (stockOf.get(item.batchId) ?? 0)))
           : 0,
@@ -1277,9 +1287,11 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     ]);
 
     const nameByProduct = new Map(response.items.map((i) => [i.productId, i.productName ?? i.productId]));
+    const info = await this.productInfo(response.items);
 
     return this.documentPdfService.build({
       preparedBy,
+      detailedItems: true,
       documentTypeLabel: 'PURCHASE INVOICE',
       documentNumber: response.purchaseNumber,
       date: new Date(response.purchaseDate),
@@ -1293,6 +1305,14 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       partyPhone: vendor?.contactPhone,
       items: response.items.map((item) => ({
         name: item.productName ?? item.productId,
+        description: info.get(item.productId)?.description,
+        packing: info.get(item.productId)?.packing,
+        expiry: new Date(item.expiryDate).toLocaleDateString('en-GB'),
+        grossTotal: item.quantity * item.purchasePrice,
+        returnedAmount: returns.reduce(
+          (sum, r) => sum + r.items.filter((i) => i.batchId === item.batchId).reduce((s, i) => s + (i.total ?? 0), 0),
+          0,
+        ),
         batchNumber: item.batchNumber,
         returnedQuantity: returns.reduce(
           (sum, r) =>

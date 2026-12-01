@@ -117,6 +117,16 @@ export function PurchaseDetailDialog({
           0,
         )
       : 0;
+  // Value that came back on a line (the share of its total, tax included, recorded by each return).
+  const returnedAmount = (batchId?: string) =>
+    batchId
+      ? returns.reduce((sum, r) => sum + r.items.filter((i) => i.batchId === batchId).reduce((s, i) => s + (i.total ?? 0), 0), 0)
+      : 0;
+  // Optional columns appear only when some line has something to show in them (purchases have no bonus units).
+  const showReturn = purchase.items.some((i) => returnedQty(i.batchId) > 0);
+  const showDiscount = purchase.items.some((i) => (i.discountPercent ?? 0) > 0);
+  const showDescription = purchase.items.some((i) => !!i.productDescription);
+  const showPacking = purchase.items.some((i) => !!i.packing);
   const router = useRouter();
   // Editable only while no payment or return exists; the server decides and says why when it is not.
   const canEdit = purchase.isEditable === true && has('purchases:update');
@@ -170,29 +180,39 @@ export function PurchaseDetailDialog({
           {ret.active ? (
             <ReturnTable ret={ret} />
           ) : (
-          <div className="rounded-lg border">
-            <Table className="[&_th]:h-8 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1 [&_td]:leading-tight">
+          <div className="overflow-x-auto rounded-lg border">
+            <Table className="[&_th]:h-8 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1 [&_td]:leading-tight [&_td]:text-xs [&_th]:text-xs">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Batch</TableHead>
-                  <TableHead>Qty</TableHead>
-                  <TableHead>Returned</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Total</TableHead>
+                  <TableHead>SR#</TableHead>
+                  <TableHead>Item</TableHead>
+                  {showDescription && <TableHead>Description</TableHead>}
+                  {showPacking && <TableHead>Packing</TableHead>}
+                  <TableHead>Batch #</TableHead>
+                  <TableHead>Expiry</TableHead>
+                  <TableHead className="text-right">Qty</TableHead>
+                  {showReturn && <TableHead className="text-right">Return</TableHead>}
+                  <TableHead className="text-right">Rate</TableHead>
+                  {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
+                  <TableHead className="text-right">Gross Amount</TableHead>
+                  <TableHead className="text-right">Net Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {purchase.items.map((item, i) => (
                   <TableRow key={i}>
+                    <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                     <TableCell className="font-medium">{item.productName ?? item.productId}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {item.batchNumber} · exp {new Date(item.expiryDate).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{returnedQty(item.batchId) || '—'}</TableCell>
-                    <TableCell>{item.purchasePrice.toFixed(2)}</TableCell>
-                    <TableCell>{item.lineTotal.toFixed(2)}</TableCell>
+                    {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
+                    {showPacking && <TableCell className="whitespace-nowrap">{item.packing ?? ''}</TableCell>}
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{item.batchNumber}</TableCell>
+                    <TableCell className="whitespace-nowrap">{new Date(item.expiryDate).toLocaleDateString('en-GB')}</TableCell>
+                    <TableCell className="text-right">{item.quantity}</TableCell>
+                    {showReturn && <TableCell className="text-right">{returnedQty(item.batchId) || '—'}</TableCell>}
+                    <TableCell className="text-right">{item.purchasePrice.toFixed(2)}</TableCell>
+                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
+                    <TableCell className="text-right">{(item.quantity * item.purchasePrice).toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-medium">{round2(item.lineTotal - returnedAmount(item.batchId)).toFixed(2)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

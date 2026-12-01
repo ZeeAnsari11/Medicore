@@ -1582,6 +1582,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       partyOutstanding,
       partyAdvanceBalance,
       detailedItems: true,
+      totalsStrip: true,
       footerNote: response.notes ? `Remarks: ${response.notes}` : undefined,
       documentTypeLabel: 'SALE INVOICE',
       documentNumber: response.invoiceNumber,
