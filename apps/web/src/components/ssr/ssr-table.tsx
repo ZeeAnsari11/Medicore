@@ -33,7 +33,7 @@ interface Col {
 
 const COLS: Col[] = [
   { key: 'pack', label: 'Pack', render: (r) => r.pack || '' },
-  { key: 'rate', label: 'Rate', render: (r) => (r.rate === undefined ? '' : money(r.rate)) },
+  { key: 'rate', label: 'Rate (TP)', render: (r) => (r.rate === undefined ? '' : money(r.rate)) },
   { key: 'opening', label: 'Opening Qty', sortKey: 'opening', render: (r) => qty(r.opening) },
   { key: 'purchased', label: 'Pur Qty', sortKey: 'purchased', render: (r) => qty(r.purchased) },
   { key: 'totalStock', label: 'Total Stock', sortKey: 'totalStock', render: (r) => qty(r.totalStock) },

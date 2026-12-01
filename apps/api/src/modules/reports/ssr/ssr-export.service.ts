@@ -28,7 +28,7 @@ interface Column {
 
 const COLUMNS: Column[] = [
   { key: 'pack', header: 'Pack', width: 12, value: (r) => r.pack ?? null },
-  { key: 'rate', header: 'Rate', width: 10, value: (r) => r.rate ?? null, numeric: true },
+  { key: 'rate', header: 'Rate (TP)', width: 11, value: (r) => r.rate ?? null, numeric: true },
   { key: 'opening', header: 'Opening Qty', width: 12, value: (r) => r.opening, numeric: true },
   { key: 'purchased', header: 'Pur Qty', width: 10, value: (r) => r.purchased, numeric: true },
   { key: 'totalStock', header: 'Total Stock', width: 12, value: (r) => r.totalStock, numeric: true },
@@ -220,7 +220,7 @@ export class SsrExportService {
     const ALL_COLS: PdfCol[] = [
       { key: 'label', h1: '', h2: 'Item Description', w: 160, left: true, get: (i) => i.label },
       { key: 'pack', h1: '', h2: 'Pack', w: 62, left: true, get: (i) => i.pack ?? '' },
-      { key: 'rate', h1: '', h2: 'Rate', w: 50, get: (i) => (i.rate ?? 0).toFixed(2) },
+      { key: 'rate', h1: 'Rate', h2: '(TP)', w: 50, get: (i) => (i.rate ?? 0).toFixed(2) },
       { key: 'opening', h1: 'Opening', h2: 'Qty', w: 42, get: (i) => num(i.opening) },
       { key: 'purchased', h1: 'Pur', h2: 'Qty', w: 42, get: (i) => num(i.purchased) },
       { key: 'totalStock', h1: 'Total', h2: 'Stock', w: 45, get: (i) => num(i.totalStock) },
