@@ -40,7 +40,7 @@ import {
   resolveCreateBranch,
   isAdminUser,
 } from '../../common/branch/branch-scope.util';
-import { canEditSaleOf, resolveOwnSalesScope } from '../../common/branch/order-booker-scope.util';
+import { canEditSaleOf, ownSalesOnly } from '../../common/branch/order-booker-scope.util';
 import { PermissionResolverService } from '../roles/permission-resolver.service';
 import { SaleStatus } from '@medicore/shared-types';
 import type { AuthenticatedUser } from '@medicore/shared-types';
@@ -56,7 +56,7 @@ export class SalesController {
 
   /** Id of the only Order Booker whose sales this user may see, or null when they see every sale. */
   private async ownScope(user: AuthenticatedUser): Promise<string | null> {
-    return resolveOwnSalesScope(user, await this.permissionResolver.has(user, 'sales:view_all'));
+    return ownSalesOnly(user);
   }
 
   /** Another person's sale is a 404 for an Order Booker. */
@@ -101,10 +101,8 @@ export class SalesController {
   @Get('order-bookers')
   async listOrderBookers(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string) {
     const scope = resolveBranchScope(user, branchId);
-    const canPickOthers =
-      (await this.permissionResolver.has(user, 'sales:view_all')) ||
-      (await this.permissionResolver.has(user, 'sales:book_for_others'));
-    return this.orderBookers.listOptions(user, scope, canPickOthers || isAdminUser(user));
+    // Only admins get the list of other Order Bookers; everyone else is offered just themselves.
+    return this.orderBookers.listOptions(user, scope, isAdminUser(user));
   }
 
   @RequirePermission('cash_receipt:read')
@@ -357,9 +355,8 @@ export class SalesController {
       throw new ForbiddenException('You do not have permission to give discounts');
     }
     const scope = resolveCreateBranch(user, dto.branchId);
-    const canBookForOthers =
-      isAdminUser(user) || (await this.permissionResolver.has(user, 'sales:book_for_others'));
-    const orderBooker = await this.orderBookers.resolveForCreate(user, scope, dto.orderBookerId, canBookForOthers);
+    // Booking for someone else is an admin's right; everyone else is always their own Order Booker.
+    const orderBooker = await this.orderBookers.resolveForCreate(user, scope, dto.orderBookerId, isAdminUser(user));
     // A new sale waits as a pending order until someone with process_orders:read confirms it,
     // unless the person placing it has skip_process_order:read: then it is an invoice at once.
     const skipProcessing = await this.permissionResolver.has(user, 'skip_process_order:read');

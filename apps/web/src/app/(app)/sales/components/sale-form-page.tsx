@@ -87,10 +87,10 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const branchId = editSale?.branchId ?? (pickedBranch || branchField.defaultBranchId || mainBranchId || null);
   // Products are per branch: the picker lists the sale's own branch, not the top-bar one.
   const { user } = useAuth();
-  const { has } = usePermissions();
-  // Order Booker: whoever placed the sale. Everyone defaults to themselves; only people allowed to book for
-  // others get a select. The server stamps the name from the user record, so only the id is ever sent.
-  const canPickBooker = has('sales:book_for_others');
+  const { isAdmin } = usePermissions();
+  // Order Booker: whoever placed the sale. Everyone defaults to themselves; only admins get a select to book for
+  // others. The server stamps the name from the user record, so only the id is ever sent.
+  const canPickBooker = isAdmin;
   const { orderBookers } = useOrderBookers(editSale ? null : branchId, !editSale);
   const [pickedBooker, setPickedBooker] = useState('');
   const ownId = user?.userId ?? '';

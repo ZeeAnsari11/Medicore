@@ -1,5 +1,5 @@
 import { AuthenticatedUser, SystemRole, TenantRole } from '@medicore/shared-types';
-import { canEditSaleOf, resolveOwnSalesScope } from './order-booker-scope.util';
+import { canEditSaleOf, ownSalesOnly, resolveOwnSalesScope } from './order-booker-scope.util';
 
 const user = (over: Partial<AuthenticatedUser> = {}): AuthenticatedUser => ({
   userId: 'u1',
@@ -30,5 +30,11 @@ describe('order booker scope', () => {
     expect(canEditSaleOf(user(), 'u2')).toBe(false);
     expect(canEditSaleOf(user(), undefined)).toBe(false);
     expect(canEditSaleOf(user({ tenantRole: TenantRole.TENANT_SUPER_ADMIN }), 'u2')).toBe(true);
+  });
+
+  it('on the Sales screens only admins see every sale, whatever permissions a role carries', () => {
+    expect(ownSalesOnly(user())).toBe('u1');
+    expect(ownSalesOnly(user({ tenantRole: TenantRole.TENANT_SUPER_ADMIN }))).toBeNull();
+    expect(ownSalesOnly(user({ systemRole: SystemRole.SUPER_ADMIN }))).toBeNull();
   });
 });

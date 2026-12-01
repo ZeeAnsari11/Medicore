@@ -33,6 +33,7 @@ import { useDocumentPdf } from '@/hooks/use-document-pdf';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useCustomers } from '@/hooks/use-customers';
+import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { PaymentStatus, ReturnStatus, WALK_IN_CUSTOMER_ID } from '@medicore/shared-types';
 import { SaleDetailDialog } from './components/sale-detail-dialog';
@@ -58,7 +59,9 @@ const remainingOf = (s: Sale) => Math.max(round2(netOf(s) - (s.amountPaid - (s.r
 
 export default function SalesPage() {
   const router = useRouter();
-  const { has } = usePermissions();
+  const { has, isAdmin } = usePermissions();
+  const { user } = useAuth();
+  const ownName = user?.fullName ?? user?.username ?? '';
   const { customers } = useCustomers();
 
   const branchFilter = useBranchFilter();
@@ -119,8 +122,8 @@ export default function SalesPage() {
     [customers],
   );
 
-  // Only people who can see every sale get the filter and column; an Order Booker only has their own.
-  const canSeeAll = has('sales:view_all');
+  // Only admins see every sale (filter and column); everyone else is their own Order Booker and sees only their own.
+  const canSeeAll = isAdmin;
   const { orderBookers } = useOrderBookers(selectedBranchId, canSeeAll);
   const hasFilters = customerId !== ALL || orderBookerId !== ALL || paymentStatus !== ALL || returnStatus !== ALL || !!startDate || !!endDate || !!search;
   const activeFilterCount = [customerId !== ALL, orderBookerId !== ALL, paymentStatus !== ALL, returnStatus !== ALL, !!startDate, !!endDate].filter(Boolean).length;
@@ -265,6 +268,10 @@ export default function SalesPage() {
             emptyMessage="No customers found."
             className={`w-52 ${active(customerId !== ALL)}`}
           />
+          {!canSeeAll && (
+            // Fixed to the signed-in user: the server only returns their own sales anyway.
+            <Input value={ownName} disabled readOnly aria-label="Order Booker" className="w-48" />
+          )}
           {canSeeAll && (
             <Select value={orderBookerId} onValueChange={setOrderBookerId}>
               <SelectTrigger className={`w-48 ${active(orderBookerId !== ALL)}`} aria-label="Order Booker">

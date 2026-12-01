@@ -73,7 +73,7 @@ export class OrderBookersService {
 
   /**
    * The Order Booker for a new sale. The name always comes from the user record, never the client.
-   * Booking for someone else needs `sales:book_for_others`; the target must be eligible for the branch.
+   * Booking for someone else is for admins only; the target must be eligible for the branch.
    */
   async resolveForCreate(
     actor: AuthenticatedUser,
