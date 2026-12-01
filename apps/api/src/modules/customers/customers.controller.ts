@@ -13,6 +13,7 @@ import {
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { InvoiceBalanceConfigDto } from './dto/invoice-balance-config.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { resolveCreateBranch } from '../../common/branch/branch-scope.util';
@@ -21,6 +22,18 @@ import type { AuthenticatedUser } from '@medicore/shared-types';
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
+
+  @RequirePermission('configurations:read')
+  @Get('invoice-balance-config')
+  invoiceBalanceConfig(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId: string) {
+    return this.customersService.invoiceBalanceConfig(user.tenantId, branchId);
+  }
+
+  @RequirePermission('configurations:update')
+  @Patch('invoice-balance-config')
+  setInvoiceBalanceConfig(@CurrentUser() user: AuthenticatedUser, @Body() dto: InvoiceBalanceConfigDto) {
+    return this.customersService.setInvoiceBalanceForBranch(user.tenantId, dto.branchId, dto.enabled);
+  }
 
   @RequirePermission('customers:read', 'sales:create')
   @Get()

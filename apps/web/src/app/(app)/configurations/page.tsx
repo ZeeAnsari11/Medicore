@@ -1,20 +1,103 @@
 'use client';
 
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { PageHeader } from '@/components/layout/page-header';
-import { Card, CardContent, CardHeader, CardTitle } from '@medicore/ui';
+import {
+  Card,
+  CardContent,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  toast,
+} from '@medicore/ui';
+import { apiFetch, ApiError } from '@/lib/api-client';
+import { useAuth } from '@/hooks/use-auth';
+import { useBranches } from '@/hooks/use-branches';
+import { usePermissions } from '@/hooks/use-permissions';
+import { CUSTOMERS_QUERY_KEY } from '@/hooks/use-customers';
+import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
+
+interface InvoiceBalanceConfig {
+  total: number;
+  enabled: number;
+  allEnabled: boolean;
+}
 
 export default function ConfigurationsPage() {
+  const { user } = useAuth();
+  const { isAdmin, has } = usePermissions();
+  const { branches } = useBranches();
+  const queryClient = useTenantQueryClient();
+  const [picked, setPicked] = useState<string | null>(null);
+  // Branch users are locked to their own branch; admins pick one (the first by default).
+  const branchId = isAdmin ? (picked ?? branches[0]?.id ?? null) : (user?.branchId ?? null);
+  const canEdit = has('configurations:update');
+
+  const key = ['configurations', 'invoice-balance', branchId];
+  const { data, isLoading } = useTenantQuery({
+    queryKey: key,
+    queryFn: () => apiFetch<InvoiceBalanceConfig>(`/customers/invoice-balance-config?branchId=${branchId}`),
+    enabled: !!branchId,
+  });
+
+  const { mutate, isPending } = useMutation({
+    mutationFn: (enabled: boolean) =>
+      apiFetch<InvoiceBalanceConfig>('/customers/invoice-balance-config', {
+        method: 'PATCH',
+        body: { branchId, enabled },
+      }),
+    onSuccess: (result, enabled) => {
+      queryClient.setQueryData(key, result);
+      queryClient.invalidateQueries({ queryKey: CUSTOMERS_QUERY_KEY });
+      toast.success(enabled ? 'Turned on for every customer of this branch' : 'Turned off for every customer of this branch');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
+  });
+
   return (
     <PageAccessGuard requires="configurations:read">
       <PageHeader title="Configurations" description="Business-wide settings." />
 
-      <Card className="lg:max-w-xl">
-        <CardHeader>
-          <CardTitle className="text-base">Nothing to configure yet</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          Settings for your business will appear here.
+      {isAdmin && branches.length > 1 && (
+        <div className="mb-4 max-w-xs">
+          <Select value={branchId ?? undefined} onValueChange={setPicked}>
+            <SelectTrigger aria-label="Branch">
+              <SelectValue placeholder="Select a branch" />
+            </SelectTrigger>
+            <SelectContent>
+              {branches.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      <Card className="lg:max-w-2xl">
+        <CardContent className="flex items-center justify-between gap-6 pt-6">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Show previous balance on customer invoice</p>
+            <p className="text-sm text-muted-foreground">
+              Turns &ldquo;Show outstanding balance on invoice&rdquo; on or off for every customer of the selected branch.
+              Each invoice then shows the customer&apos;s Previous Balance and the Accumulative Balance next to its totals.
+              {data && data.total > 0 && !data.allEnabled && data.enabled > 0 && (
+                <> Currently on for {data.enabled} of {data.total} customers.</>
+              )}
+            </p>
+          </div>
+          <Switch
+            aria-label="Show previous balance on customer invoice"
+            checked={!!data?.allEnabled}
+            disabled={!canEdit || isLoading || isPending || !branchId || !data?.total}
+            onCheckedChange={(v) => mutate(v)}
+          />
         </CardContent>
       </Card>
     </PageAccessGuard>

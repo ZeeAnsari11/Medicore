@@ -75,6 +75,25 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
     return this.customerModel.find(filter).sort({ name: 1 });
   }
 
+  /** Configurations page: is "show outstanding balance on invoice" on for every customer of the branch? */
+  async invoiceBalanceConfig(tenantId: string, branchId: string) {
+    const filter = { tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), deletedAt: null };
+    const [total, enabled] = await Promise.all([
+      this.customerModel.countDocuments(filter),
+      this.customerModel.countDocuments({ ...filter, showOutstandingOnInvoice: true }),
+    ]);
+    return { total, enabled, allEnabled: total > 0 && enabled === total };
+  }
+
+  /** Switches "show outstanding balance on invoice" on or off for every customer of the branch. */
+  async setInvoiceBalanceForBranch(tenantId: string, branchId: string, enabled: boolean) {
+    await this.customerModel.updateMany(
+      { tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), deletedAt: null },
+      { $set: { showOutstandingOnInvoice: enabled } },
+    );
+    return this.invoiceBalanceConfig(tenantId, branchId);
+  }
+
   async updateCustomer(tenantId: string, id: string, dto: UpdateCustomerDto) {
     const customer = await this.customerModel.findOne({
       _id: id,

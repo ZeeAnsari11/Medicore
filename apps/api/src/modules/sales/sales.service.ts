@@ -1552,9 +1552,18 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
    * The customer's total outstanding balance for their invoice, or undefined unless that customer has "show outstanding
    * balance on invoice" on. Ledger-derived (never customer.totalDue) and never negative: an advance is not a debt.
    */
-  private async invoiceOutstanding(tenantId: string, customerId: string | undefined, flagged: boolean | undefined) {
+  private async invoiceOutstanding(
+    tenantId: string,
+    customerId: string | undefined,
+    flagged: boolean | undefined,
+    sale: { grandTotal: number; returnedTotal?: number; amountPaid: number; refundedTotal?: number },
+  ) {
     if (!customerId || !flagged) return undefined;
-    return Math.max(await this.partyBalance.getCustomerBalance(tenantId, customerId), 0);
+    // The customer's balance includes this invoice's own due: what came before it is the rest, and the two add up to the balance.
+    const balance = Math.max(await this.partyBalance.getCustomerBalance(tenantId, customerId), 0);
+    const due = Math.max(sale.grandTotal - (sale.returnedTotal ?? 0) - (sale.amountPaid - (sale.refundedTotal ?? 0)), 0);
+    const previous = Math.max(balance - due, 0);
+    return { previous, accumulative: previous + due };
   }
 
   /** What is left of the customer's advance, for an invoice that was paid from it; undefined for any other invoice. */
@@ -1573,13 +1582,14 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       this.returnsService.listSaleReturns(tenantId, sale.id),
       this.customerForPdf(tenantId, response.customerId),
     ]);
-    const partyOutstanding = await this.invoiceOutstanding(tenantId, response.customerId, customer?.showOutstandingOnInvoice);
+    const invoiceBalance = await this.invoiceOutstanding(tenantId, response.customerId, customer?.showOutstandingOnInvoice, response);
     const partyAdvanceBalance = await this.invoiceAdvance(tenantId, response.customerId, response.advanceApplied);
     const productInfo = await this.productInfo(tenantId, response.items);
 
     return this.documentPdfService.build({
       preparedBy,
-      partyOutstanding,
+      partyPreviousBalance: invoiceBalance?.previous,
+      partyOutstanding: invoiceBalance?.accumulative,
       partyAdvanceBalance,
       detailedItems: true,
       totalsStrip: true,
@@ -1728,15 +1738,16 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const customer = response.customerId
       ? await this.customerModel.findOne({ _id: response.customerId, tenantId: sale.tenantId }).select('showOutstandingOnInvoice')
       : null;
-    const customerOutstandingBalance = await this.invoiceOutstanding(
+    const invoiceBalance = await this.invoiceOutstanding(
       sale.tenantId.toString(),
       response.customerId,
       customer?.showOutstandingOnInvoice,
+      response,
     );
     const customerAdvanceBalance = await this.invoiceAdvance(sale.tenantId.toString(), response.customerId, response.advanceApplied);
     return {
       ...response,
-      ...(customerOutstandingBalance !== undefined ? { customerOutstandingBalance } : {}),
+      ...(invoiceBalance ? { customerPreviousBalance: invoiceBalance.previous, customerOutstandingBalance: invoiceBalance.accumulative } : {}),
       ...(customerAdvanceBalance !== undefined ? { customerAdvanceBalance } : {}),
       isEditable: state.isEditable,
       lockReason: state.lockReason,

@@ -74,7 +74,8 @@ export interface PdfDocumentSpec {
     amount: number;
     lines: Array<{ name: string; detail?: string; quantity: number; amount: number }>;
   }>;
-  /** The party's total outstanding balance, printed under the payment line when given (sales invoices, if the customer asks for it). */
+  /** Sales invoices, if the customer asks for it: what they owed before this invoice, and that plus this invoice's due. Shown in the totals strip. */
+  partyPreviousBalance?: number;
   partyOutstanding?: number;
   /** What is left of the party's advance, printed for an invoice that was paid from it. */
   partyAdvanceBalance?: number;
@@ -333,6 +334,12 @@ export class DocumentPdfService {
         ...(returned > 0
           ? ([['Returned', signed('-', returned)], ['Net Total', money(spec.grandTotal - returned)]] as Array<[string, string]>)
           : []),
+        ...(spec.partyOutstanding !== undefined
+          ? ([
+              ['Previous Balance', money(spec.partyPreviousBalance ?? 0)],
+              ['Accumulative Balance', money(spec.partyOutstanding)],
+            ] as Array<[string, string]>)
+          : []),
       ];
       const stripHeight = 34;
       if (y + stripHeight + 10 > FOOTER_CLEARANCE) {
@@ -402,12 +409,6 @@ export class DocumentPdfService {
       doc.text(status, 50, y, { width: 495 });
     }
     y += 16;
-    if (spec.partyOutstanding !== undefined) {
-      ensure(16);
-      doc.font('Helvetica-Bold').text(`Accumulative outstanding balance: ${money(spec.partyOutstanding)}`, 50, y, { width: 495 });
-      doc.font('Helvetica');
-      y += 16;
-    }
     if (spec.partyAdvanceBalance !== undefined) {
       ensure(16);
       doc.font('Helvetica-Bold').text(`Remaining advance: ${money(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
