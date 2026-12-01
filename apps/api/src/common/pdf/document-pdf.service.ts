@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
-import { fitText } from './fit-text';
 import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
 
 export interface PdfLineItem {
@@ -168,7 +167,7 @@ export class DocumentPdfService {
         { key: 'sr', title: 'SR#', width: 18, align: 'left' },
         { key: 'name', title: 'Item', width: 0, align: 'left' },
         ...(any((i) => i.description) ? [{ key: 'desc', title: 'Description', width: 52, align: 'left' as const }] : []),
-        ...(any((i) => i.packing) ? [{ key: 'pack', title: 'Packing', width: 36, align: 'left' as const }] : []),
+        ...(any((i) => i.packing) ? [{ key: 'pack', title: 'Packing', width: 44, align: 'left' as const }] : []),
         { key: 'batch', title: 'Batch #', width: 40, align: 'left' },
         { key: 'expiry', title: 'Expiry', width: 42, align: 'left' },
         { key: 'qty', title: 'Qty', width: 22, align: 'right' },
@@ -226,8 +225,29 @@ export class DocumentPdfService {
     let serial = 0;
     doc.font('Helvetica').fontSize(fs);
     const dash = '—';
+    // Text columns wrap inside their width; every row is as tall as its tallest wrapped cell, so nothing overlaps.
+    const WRAPPED = ['name', 'desc', 'pack', 'batch', 'expiry'];
+    const wrapHeight = (key: string, text: string) => {
+      const c = columns[key];
+      return c && text ? doc.heightOfString(text, { width: c.width - 3 }) : 0;
+    };
     for (const item of spec.items) {
-      const rowHeight = item.detail ? 24 : 14;
+      const nameHeight = detailed ? wrapHeight('name', item.name) : 0;
+      const wrapped = detailed
+        ? Math.max(
+            nameHeight,
+            wrapHeight('desc', item.description ?? ''),
+            wrapHeight('pack', item.packing ?? ''),
+            wrapHeight('batch', item.batchNumber ?? ''),
+            wrapHeight('expiry', item.expiry ?? ''),
+          )
+        : 0;
+      // The multi-batch line sits under the (possibly wrapped) item name.
+      const rowHeight = detailed
+        ? Math.max(14, Math.ceil(Math.max(wrapped, item.detail ? nameHeight + 11 : 0)) + 4)
+        : item.detail
+          ? 24
+          : 14;
       if (y + rowHeight > FOOTER_CLEARANCE) {
         doc.addPage();
         y = pageHeader() + 6;
@@ -235,9 +255,9 @@ export class DocumentPdfService {
       const cell = (key: string, text: string) => {
         const c = columns[key];
         if (!c) return;
-        // The detailed table is tight: a long name or description is cut with an ellipsis rather than wrapped.
-        if (detailed) doc.text(fitText(doc, text, c.width - 3), c.x, y, { width: c.width, align: c.align, lineBreak: false });
-        else doc.text(text, c.x, y, { width: c.width, align: c.align });
+        if (!detailed) doc.text(text, c.x, y, { width: c.width, align: c.align });
+        else if (WRAPPED.includes(key)) doc.text(text, c.x, y, { width: c.width - 3, align: c.align });
+        else doc.text(text, c.x, y, { width: c.width, align: c.align, lineBreak: false });
       };
       cell('sr', String(++serial));
       cell('name', item.name);
@@ -248,7 +268,7 @@ export class DocumentPdfService {
         doc
           .fillColor('#666666')
           .fontSize(8)
-          .text(item.detail, columns.name.x, y + 11, { width: columns.name.width });
+          .text(item.detail, columns.name.x, y + (detailed ? nameHeight + 2 : 11), { width: columns.name.width });
         doc.fillColor('#000000').fontSize(fs);
       }
       cell('batch', item.batchNumber ?? '');
