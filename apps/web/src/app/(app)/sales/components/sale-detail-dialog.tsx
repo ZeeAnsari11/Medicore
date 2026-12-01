@@ -476,13 +476,14 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
         ) : (
         <>
         {lockNote && <p className="text-xs text-muted-foreground">Not editable: {lockNote}</p>}
-        <DialogFooter className="flex flex-wrap items-center justify-between gap-2 sm:justify-between">
+        <DialogFooter className="items-center justify-between gap-2 sm:space-x-0">
           {canReturn && ret.canFullReturn ? (
             <Button variant="destructive" onClick={() => setConfirmFullReturn(true)}>
               Full Return
             </Button>
           ) : <span />}
-          <div className="flex flex-wrap justify-end gap-2">
+          {/* flex-1 + min-w-0: the actions take the rest of the row and wrap among themselves, so Full Return never drops to its own line. */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
             {canEdit && (
               <Button
                 variant="outline"
@@ -491,7 +492,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                   router.push(`/sales/${sale.id}/edit?branchId=${sale.branchId}`);
                 }}
               >
-                <Pencil className="mr-2 h-4 w-4" />
+                <Pencil />
                 Edit
               </Button>
             )}
