@@ -434,10 +434,10 @@ export class DocumentPdfService {
     }
 
     if (spec.footerNote) {
-      doc
-        .fontSize(8)
-        .fillColor('#666666')
-        .text(spec.footerNote, 50, FOOTER_RULE_Y - 20, { width: 495, align: 'center' });
+      // Sits just above the page footer and grows upward, so a long note never runs into it.
+      doc.fontSize(8);
+      const noteHeight = doc.heightOfString(spec.footerNote, { width: 495 });
+      doc.fillColor('#666666').text(spec.footerNote, 50, FOOTER_RULE_Y - 8 - noteHeight, { width: 495, align: 'center' });
     }
 
     // Footer on every page: who printed it, when, and "Page i of n" (shared with every report PDF).

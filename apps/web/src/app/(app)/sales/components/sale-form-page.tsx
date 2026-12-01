@@ -40,6 +40,8 @@ interface SaleFormValues {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   amountPaid: number;
+  /** Remarks: saved as the sale's `notes`. */
+  notes?: string;
 }
 
 /** Lines of an existing sale, one per batch allocation; allocations of one item share a groupId. */
@@ -122,6 +124,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
       paymentMethod: editSale?.paymentMethod ?? PaymentMethod.CASH,
       paymentStatus: PaymentStatus.UNPAID,
       amountPaid: 0,
+      notes: editSale?.notes ?? '',
     },
   });
 
@@ -219,7 +222,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     }));
     if (editSale) {
       try {
-        await update(editSale.id, { customerId: values.customerId || undefined, items });
+        await update(editSale.id, { customerId: values.customerId || undefined, notes: values.notes?.trim() ?? '', items });
         goToSales();
       } catch (err) {
         // A 409 means a payment/return landed meanwhile; the hook already refreshed the invoice, so
@@ -236,6 +239,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         paymentMethod: values.paymentMethod,
         paymentStatus: values.paymentStatus,
         amountPaid: Number(values.amountPaid),
+        notes: values.notes?.trim() || undefined,
         applyAdvance: (applyOverride ?? advanceUsed > 0) && advanceOffered ? true : undefined,
         items,
       });
@@ -244,7 +248,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
       return;
     }
     // Stay on the page for the next sale, on the same branch.
-    reset({ paymentMethod: PaymentMethod.CASH, paymentStatus: PaymentStatus.UNPAID, amountPaid: 0, customerId: undefined });
+    reset({ paymentMethod: PaymentMethod.CASH, paymentStatus: PaymentStatus.UNPAID, amountPaid: 0, customerId: undefined, notes: '' });
     setLines([]);
     setEditing(null);
     setApplyAdvance(false);
@@ -498,6 +502,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         )}
 
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-4">
           {isEdit ? (
             <p className="text-sm text-muted-foreground">Unpaid invoice: payment is recorded separately after saving.</p>
           ) : (
@@ -525,6 +530,11 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             </div>
           </div>
           )}
+          <div className="min-w-[14rem] max-w-md flex-1 space-y-1.5">
+            <Label htmlFor="remarks">Remarks</Label>
+            <Input id="remarks" maxLength={500} placeholder="Optional" {...register('notes')} />
+          </div>
+          </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Grand total</p>
             <p className="text-2xl font-semibold tabular-nums">{grandTotal.toFixed(2)}</p>

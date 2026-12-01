@@ -353,6 +353,12 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             )}
           </div>
 
+          {sale.notes && (
+            <p className="text-sm">
+              <span className="text-muted-foreground">Remarks:</span> {sale.notes}
+            </p>
+          )}
+
           <CollapsibleCard title="Payments" summary={payments.length > 0 ? `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'}` : undefined}>
             {payments.length === 0 ? (
               <p className="text-sm text-muted-foreground">No payments yet</p>
