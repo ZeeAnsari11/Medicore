@@ -6,7 +6,13 @@
 export { SystemRole, TenantRole, UserStatus, TenantStatus, PlanStatus, BillingInterval, SubscriptionStatus, ProductStatus, StockMovementType, ReturnReasonCode, ReturnCondition, ReturnSettlementMode, ReturnStatus, AllocationMode, PurchaseStatus, SaleStatus, PaymentStatus, PaymentMethod, AccountType, NormalBalance, JournalEntrySourceType, JournalEntryStatus, PartyType, InvoiceType } from './enums';
 export type { BaseEntity, TenantOwnedEntity, BranchOwnedEntity } from './base';
 export type { Tenant } from './tenant';
-export type { Branch, CreateBranchRequest, UpdateBranchRequest, UpdateBranchStatusRequest } from './branch';
+export type {
+  Branch,
+  CreateBranchRequest,
+  UpdateBranchRequest,
+  UpdateBranchStatusRequest,
+  UpdateBranchCpConfigRequest,
+} from './branch';
 export type { Manufacturer, CreateManufacturerRequest, UpdateManufacturerRequest, UpdateManufacturerStatusRequest } from './manufacturer';
 export type { Category, CreateCategoryRequest, UpdateCategoryRequest, UpdateCategoryStatusRequest } from './category';
 export type {

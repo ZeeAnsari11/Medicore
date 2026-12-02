@@ -10,6 +10,13 @@ describe('lineUnitCost', () => {
     expect(lineUnitCost({ purchasePrice: 425, discountPercent: 0 })).toBe(425);
   });
 
+  it('uses the branch percentage for a line with no discount, and the line discount when it has one', () => {
+    expect(lineUnitCost({ purchasePrice: 400 }, 15)).toBe(340);
+    expect(lineUnitCost({ purchasePrice: 400, discountPercent: 0 }, 15)).toBe(340);
+    expect(lineUnitCost({ purchasePrice: 425, discountPercent: 8 }, 15)).toBe(391);
+    expect(lineUnitCost({ purchasePrice: 400 }, 0)).toBe(400);
+  });
+
   it('is a whole number, rounding half up: 8% off 430 is 395.6, so 396', () => {
     expect(lineUnitCost({ purchasePrice: 430, discountPercent: 8 })).toBe(396);
     expect(lineUnitCost({ purchasePrice: 99.99, discountPercent: 7.5 })).toBe(92);

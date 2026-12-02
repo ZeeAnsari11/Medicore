@@ -25,6 +25,13 @@ export class Branch {
 
   @Prop({ required: true, default: true })
   isActive: boolean;
+
+  /** Configurations > "Calculate CP on %": on by default, 15%. */
+  @Prop({ required: true, default: true })
+  cpPercentEnabled: boolean;
+
+  @Prop({ required: true, default: 15, min: 0, max: 100 })
+  cpPercent: number;
 }
 
 export const BranchSchema = SchemaFactory.createForClass(Branch);

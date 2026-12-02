@@ -55,6 +55,8 @@ let lineSeq = 0;
 type EntryErrors = Partial<Record<keyof PurchaseEntryDraft, string>>;
 
 interface PurchaseEntryRowProps {
+  /** The branch's "Calculate CP on %": taken off the rate for the CP of a line with no Disc % (0 when switched off). */
+  cpDefaultPercent?: number;
   /** Only the selected vendor's products. */
   products: Product[];
   /** The selected vendor's product links, used to prefill this vendor's cost price. */
@@ -73,6 +75,7 @@ export function PurchaseEntryRow({
   vendorProducts,
   vendorId,
   branchId,
+  cpDefaultPercent = 0,
   serial,
   editing,
   onCommit,
@@ -156,6 +159,9 @@ export function PurchaseEntryRow({
     if (next === 'commit') commit();
     else focusId(next);
   };
+
+  // CP follows the line's Disc % when it has one, else the branch's "Calculate CP on %".
+  const cpPercent = Number(draft.discountPercent) > 0 ? Number(draft.discountPercent) : cpDefaultPercent;
 
   const preview = lineTotal({
     quantity: Number(draft.quantity) || 0,
@@ -289,9 +295,9 @@ export function PurchaseEntryRow({
             onChange={(e) => set({ discountPercent: e.target.value })}
             onKeyDown={onEnter(IDS.taxPercent)}
           />
-          {Number(draft.discountPercent) > 0 && Number(draft.purchasePrice) > 0 && (
+          {Number(draft.purchasePrice) > 0 && cpPercent > 0 && (
             <p className="text-xs text-muted-foreground">
-              CP {Math.round(Number(draft.purchasePrice) * (1 - Number(draft.discountPercent) / 100))}
+              CP {Math.round(Number(draft.purchasePrice) * (1 - cpPercent / 100))}
             </p>
           )}
         </div>

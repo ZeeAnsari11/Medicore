@@ -66,10 +66,11 @@ interface LineComputation {
 
 /**
  * The unit cost (CP) of a purchase line: the rate (TP) less the line's discount, as a whole number (half rounds up), e.g.
- * rate 425 with 8% off is 391. It is what a batch is valued at, and the product's cost price.
+ * rate 425 with 8% off is 391. A line with no discount uses `defaultPercent` instead (the branch's "Calculate CP on %"
+ * setting; 0 when it is off). It is what a batch is valued at, and the product's cost price.
  */
-export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }) =>
-  Math.round(line.purchasePrice * (1 - (line.discountPercent ?? 0) / 100));
+export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }, defaultPercent = 0) =>
+  Math.round(line.purchasePrice * (1 - ((line.discountPercent ?? 0) > 0 ? (line.discountPercent ?? 0) : defaultPercent) / 100));
 
 function computeLine(item: CreatePurchaseDto['items'][number]): LineComputation {
   const lineSubtotal = item.quantity * item.purchasePrice;
@@ -260,11 +261,20 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     return changes;
   }
 
+  /** The branch's "Calculate CP on %" setting as the percentage to take off a line with no discount (0 when it is off). */
+  private async defaultCpPercent(tenantId: string, branchId: string, session: ClientSession): Promise<number> {
+    const branch = await this.branchModel
+      .findOne({ _id: new Types.ObjectId(branchId), tenantId: new Types.ObjectId(tenantId) })
+      .select('cpPercentEnabled cpPercent')
+      .session(session);
+    return (branch?.cpPercentEnabled ?? true) ? (branch?.cpPercent ?? 15) : 0;
+  }
+
   /** Sets the product's trade price (the line's rate) and cost price (the rate less the line's discount). */
-  private async setProductPrices(product: ProductDocument, line: LineComputation, session: ClientSession) {
+  private async setProductPrices(product: ProductDocument, line: LineComputation, cpPercent: number, session: ClientSession) {
     await this.productModel.updateOne(
       { _id: product._id },
-      { $set: { tp: line.sellingPrice, cp: lineUnitCost(line) } },
+      { $set: { tp: line.sellingPrice, cp: lineUnitCost(line, cpPercent) } },
       { session },
     );
   }
@@ -307,13 +317,15 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       );
     }
 
+    const cpPercent = await this.defaultCpPercent(tenantId, branchId, session);
+
     let batch: BatchDocument;
     if (existing) {
       const updated = await this.batchModel.findOneAndUpdate(
         { _id: existing._id },
         {
           $inc: { quantity: line.quantity },
-          $set: { purchasePrice: lineUnitCost(line), sellingPrice: line.sellingPrice },
+          $set: { purchasePrice: lineUnitCost(line, cpPercent), sellingPrice: line.sellingPrice },
         },
         { new: true, session },
       );
@@ -329,7 +341,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             batchNumber: line.batchNumber,
             expiryDate: new Date(line.expiryDate),
             quantity: line.quantity,
-            purchasePrice: lineUnitCost(line),
+            purchasePrice: lineUnitCost(line, cpPercent),
             sellingPrice: line.sellingPrice,
             receivedAt: new Date(),
           },
@@ -340,7 +352,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     }
 
     // The product follows what was just received: TP is the rate, CP is the rate less the discount.
-    await this.setProductPrices(product, line, session);
+    await this.setProductPrices(product, line, cpPercent, session);
 
     await this.stockMovementModel.create(
       [
@@ -787,6 +799,9 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           await move(old.productId, batchId, StockMovementType.ADJUSTMENT_SUBTRACT, old.qty, reason);
         }
 
+        // "Calculate CP on %" of this purchase's branch, for lines that have no discount of their own.
+        const editCpPercent = (branch.cpPercentEnabled ?? true) ? (branch.cpPercent ?? 15) : 0;
+
         // 2. Batches kept: apply the net delta.
         const batchIdByKey = new Map<string, unknown>();
         for (const [k, next] of newByKey) {
@@ -829,7 +844,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             {
               $set: {
                 expiryDate: new Date(line.expiryDate),
-                purchasePrice: lineUnitCost(line),
+                purchasePrice: lineUnitCost(line, editCpPercent),
                 sellingPrice: line.sellingPrice,
               },
             },
@@ -837,7 +852,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           );
           await this.productModel.updateOne(
             { _id: new Types.ObjectId(line.productId), tenantId: new Types.ObjectId(tenantId) },
-            { $set: { tp: line.sellingPrice, cp: lineUnitCost(line) } },
+            { $set: { tp: line.sellingPrice, cp: lineUnitCost(line, editCpPercent) } },
             { session },
           );
           batchIdByKey.set(k, batchId);

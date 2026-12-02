@@ -494,6 +494,10 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
               vendorProducts={activeVendorProducts}
               vendorId={vendorId}
               branchId={branchId}
+              cpDefaultPercent={(() => {
+                const b = branches.find((x) => x.id === branchId);
+                return (b?.cpPercentEnabled ?? true) ? (b?.cpPercent ?? 15) : 0;
+              })()}
               serial={lines.length + 1}
               editing={editing}
               onCommit={handleCommit}

@@ -87,6 +87,15 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     return branch.save();
   }
 
+  /** Configurations > Calculate CP on %: switched on/off and the percentage, for this branch. */
+  async setCpConfig(tenantId: string, id: string, enabled: boolean, percent: number) {
+    const branch = await this.findById(tenantId, id);
+    if (!branch) throw new NotFoundException('Branch not found');
+    branch.cpPercentEnabled = enabled;
+    branch.cpPercent = percent;
+    return branch.save();
+  }
+
   async setStatus(tenantId: string, id: string, isActive: boolean) {
     const branch = await this.findById(tenantId, id);
 
@@ -155,6 +164,8 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       phone: obj.phone,
       isMain: obj.isMain,
       isActive: obj.isActive,
+      cpPercentEnabled: obj.cpPercentEnabled ?? true,
+      cpPercent: obj.cpPercent ?? 15,
       createdAt: obj.createdAt,
       updatedAt: obj.updatedAt,
     };

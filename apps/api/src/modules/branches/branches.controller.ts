@@ -13,6 +13,7 @@ import { BranchesService } from './branches.service';
 import { CreateBranchDto } from './dto/create-branch.dto';
 import { UpdateBranchDto } from './dto/update-branch.dto';
 import { UpdateBranchStatusDto } from './dto/update-branch-status.dto';
+import { UpdateBranchCpConfigDto } from './dto/update-branch-cp-config.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '@medicore/shared-types';
@@ -44,6 +45,17 @@ export class BranchesController {
     @Body() dto: UpdateBranchDto,
   ) {
     const branch = await this.branchesService.updateBranch(user.tenantId, id, dto);
+    return this.branchesService.toBranchResponse(branch);
+  }
+
+  @RequirePermission('configurations:update')
+  @Patch(':id/cp-config')
+  async setCpConfig(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateBranchCpConfigDto,
+  ) {
+    const branch = await this.branchesService.setCpConfig(user.tenantId, id, dto.enabled, dto.percent);
     return this.branchesService.toBranchResponse(branch);
   }
 

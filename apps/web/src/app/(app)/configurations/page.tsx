@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { PageHeader } from '@/components/layout/page-header';
 import {
+  Button,
   Card,
   CardContent,
+  Input,
   Select,
   SelectContent,
   SelectItem,
@@ -17,7 +19,7 @@ import {
 } from '@medicore/ui';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
-import { useBranches } from '@/hooks/use-branches';
+import { BRANCHES_QUERY_KEY, useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { CUSTOMERS_QUERY_KEY } from '@/hooks/use-customers';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
@@ -56,6 +58,25 @@ export default function ConfigurationsPage() {
       queryClient.invalidateQueries({ queryKey: CUSTOMERS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['sales'] }); // open invoices carry the setting too
       toast.success(enabled ? 'Turned on for every customer of this branch' : 'Turned off for every customer of this branch');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
+  });
+
+  // Calculate CP on %: on by default with 15%, per branch.
+  const branch = branches.find((b) => b.id === branchId);
+  const cpEnabled = branch?.cpPercentEnabled ?? true;
+  const savedPercent = branch?.cpPercent ?? 15;
+  const [percentText, setPercentText] = useState(String(savedPercent));
+  useEffect(() => setPercentText(String(savedPercent)), [savedPercent, branchId]);
+  const percentValue = Number(percentText);
+  const percentValid = percentText.trim() !== '' && percentValue >= 0 && percentValue <= 100;
+
+  const cp = useMutation({
+    mutationFn: (dto: { enabled: boolean; percent: number }) =>
+      apiFetch(`/branches/${branchId}/cp-config`, { method: 'PATCH', body: dto }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: BRANCHES_QUERY_KEY });
+      toast.success('Saved');
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
   });
@@ -99,6 +120,52 @@ export default function ConfigurationsPage() {
             disabled={!canEdit || isLoading || isPending || !branchId || !data?.total}
             onCheckedChange={(v) => mutate(v)}
           />
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4 lg:max-w-2xl">
+        <CardContent className="space-y-4 pt-6">
+          <div className="flex items-center justify-between gap-6">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Calculate CP on %</p>
+              <p className="text-sm text-muted-foreground">
+                On a purchase, the product&apos;s CP is the rate (TP) less this percentage. A line with its own Disc % uses that
+                instead. Applies to the selected branch.
+              </p>
+            </div>
+            <Switch
+              aria-label="Calculate CP on %"
+              checked={cpEnabled}
+              disabled={!canEdit || !branchId || cp.isPending}
+              onCheckedChange={(on) => cp.mutate({ enabled: on, percent: percentValid ? percentValue : savedPercent })}
+            />
+          </div>
+          {cpEnabled && (
+            <div className="flex items-end gap-2">
+              <div className="space-y-1.5">
+                <label htmlFor="cpPercent" className="text-sm font-medium">
+                  Percentage
+                </label>
+                <Input
+                  id="cpPercent"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  className="w-32"
+                  disabled={!canEdit}
+                  value={percentText}
+                  onChange={(e) => setPercentText(e.target.value)}
+                />
+              </div>
+              <Button
+                disabled={!canEdit || !percentValid || percentValue === savedPercent || cp.isPending}
+                onClick={() => cp.mutate({ enabled: true, percent: percentValue })}
+              >
+                Save
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </PageAccessGuard>
