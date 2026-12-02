@@ -1078,7 +1078,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       .find(this.pendingFilter(tenantId, branchId, date, orderBookerId))
       .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
       .sort({ createdAt: 1 });
-    return orders.map((o) => this.toSaleResponse(o));
+    // With each product's packing (and description), as on the invoice.
+    return Promise.all(orders.map((o) => this.withProductInfo(this.toSaleResponse(o))));
   }
 
   /** Loads the selected orders inside the transaction; any that is missing or no longer pending fails the whole batch. */

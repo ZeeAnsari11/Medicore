@@ -33,9 +33,66 @@ import {
   useProcessOrders,
   useSale,
 } from '@/hooks/use-sales';
+import { wholeAmount } from '@/lib/whole-amount';
+import type { Sale } from '@medicore/shared-types';
 
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the SSR page. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * The lines of an order, with the same fields as the invoice: Item, Packing, Batch # and Expiry always; Bonus, Disc % and Tax %
+ * only when some line has them; then Rate, Gross Amount and Net Amount.
+ */
+function OrderLinesTable({ items }: { items: Sale['items'] }) {
+  const showBonus = items.some((i) => (i.bonusQuantity ?? 0) > 0);
+  const showDiscount = items.some((i) => (i.discountPercent ?? 0) > 0);
+  const showTax = items.some((i) => (i.taxPercent ?? 0) > 0);
+  const showDescription = items.some((i) => i.productDescription);
+  const expiryOf = (item: Sale['items'][number]) =>
+    [...new Set(item.batchAllocations.map((a) => new Date(a.expiryDate).toLocaleDateString('en-GB')))].join(', ');
+  return (
+    <Table className="[&_th]:h-8 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1 [&_td]:text-xs [&_th]:text-xs">
+      <TableHeader>
+        <TableRow>
+          <TableHead>SR#</TableHead>
+          <TableHead>Item</TableHead>
+          {showDescription && <TableHead>Description</TableHead>}
+          <TableHead>Packing</TableHead>
+          <TableHead>Batch #</TableHead>
+          <TableHead>Expiry</TableHead>
+          <TableHead className="text-right">Qty</TableHead>
+          {showBonus && <TableHead className="text-right">Bonus</TableHead>}
+          <TableHead className="text-right">Rate</TableHead>
+          <TableHead className="text-right">Gross Amount</TableHead>
+          {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
+          {showTax && <TableHead className="text-right">Tax %</TableHead>}
+          <TableHead className="text-right">Net Amount</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map((item, i) => (
+          <TableRow key={`${item.productId}-${i}`} className={highlightClass(item)}>
+            <TableCell className="text-muted-foreground">{i + 1}</TableCell>
+            <TableCell className="font-medium">{item.productName}</TableCell>
+            {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
+            <TableCell className="whitespace-nowrap">{item.packing ?? '—'}</TableCell>
+            <TableCell className="whitespace-nowrap text-muted-foreground">
+              {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
+            </TableCell>
+            <TableCell className="whitespace-nowrap">{expiryOf(item)}</TableCell>
+            <TableCell className="text-right">{item.quantity}</TableCell>
+            {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
+            <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
+            <TableCell className="text-right">{wholeAmount(item.quantity * item.unitPrice)}</TableCell>
+            {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
+            {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
+            <TableCell className="text-right font-medium">{wholeAmount(item.lineTotal)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
 
 /** A line with a discount, a bonus or an unusual price (not the TP, not the customer's last price) is highlighted and bold. */
 const highlightClass = (item: { discountPercent?: number; bonusQuantity?: number; priceFlagged?: boolean }) =>
@@ -367,34 +424,7 @@ function OrdersPreviewDialog({
                   {timeOf(sale.createdAt as unknown as string)} · {sale.customerName ?? 'Walk-in customer'}
                 </p>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Batch</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead className="text-right">Bonus</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
-                    <TableHead className="text-right">Disc %</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sale.items.map((item, i) => (
-                    <TableRow key={`${item.productId}-${i}`} className={highlightClass(item)}>
-                      <TableCell>{item.productName}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
-                      </TableCell>
-                      <TableCell className="text-right">{item.quantity}</TableCell>
-                      <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>
-                      <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
-                      <TableCell className="text-right">{item.discountPercent ?? 0}</TableCell>
-                      <TableCell className="text-right">{money(item.lineTotal)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <OrderLinesTable items={sale.items} />
               <p className="text-right text-sm">
                 <span className="text-muted-foreground">Paid {money(sale.amountPaid)} · </span>
                 <span className="font-semibold">Order total {money(sale.grandTotal)}</span>
@@ -440,34 +470,7 @@ function OrderDetailDialog({
         </DialogHeader>
         {sale && (
           <div className="space-y-3">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Batch</TableHead>
-                  <TableHead className="text-right">Qty</TableHead>
-                  <TableHead className="text-right">Bonus</TableHead>
-                  <TableHead className="text-right">Price</TableHead>
-                  <TableHead className="text-right">Disc %</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sale.items.map((item, i) => (
-                  <TableRow key={`${item.productId}-${i}`} className={highlightClass(item)}>
-                    <TableCell>{item.productName}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
-                    </TableCell>
-                    <TableCell className="text-right">{item.quantity}</TableCell>
-                    <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>
-                    <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
-                    <TableCell className="text-right">{item.discountPercent ?? 0}</TableCell>
-                    <TableCell className="text-right">{money(item.lineTotal)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <OrderLinesTable items={sale.items} />
             <dl className="ml-auto w-56 space-y-1 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Subtotal</dt>
