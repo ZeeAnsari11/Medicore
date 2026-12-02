@@ -260,6 +260,9 @@ export class DocumentPdfService {
       return c && text ? doc.heightOfString(text, { width: c.width - 3 }) : 0;
     };
     for (const item of spec.items) {
+      // A line with a discount or bonus is printed in bold (a highlight would print as a black band on a black-and-white printer).
+      // Set before the heights are measured: bold text is wider.
+      doc.font(item.discountPercent || item.bonus ? 'Helvetica-Bold' : 'Helvetica').fontSize(fs);
       const nameHeight = detailed ? wrapHeight('name', item.name) : 0;
       const wrapped = detailed
         ? Math.max(
@@ -279,11 +282,6 @@ export class DocumentPdfService {
       if (y + rowHeight > FOOTER_CLEARANCE) {
         doc.addPage();
         y = pageHeader() + 6;
-      }
-      // A line with a discount or bonus is highlighted: a soft yellow band behind its row.
-      if (item.discountPercent || item.bonus) {
-        doc.save().rect(50, y - 3, 495, rowHeight).fill('#fff3c4').restore();
-        doc.fillColor('#000000');
       }
       const cell = (key: string, text: string) => {
         const c = columns[key];
@@ -318,6 +316,7 @@ export class DocumentPdfService {
       cell('price', CURRENCY(item.unitPrice));
       cell('total', money(item.lineTotal));
       y += rowHeight;
+      doc.font('Helvetica');
     }
 
     doc
