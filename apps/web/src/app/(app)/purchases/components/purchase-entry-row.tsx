@@ -201,7 +201,7 @@ export function PurchaseEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_5.5rem_4rem_4rem_5.5rem_auto]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_5.5rem_4rem_4rem_5.5rem_2.25rem]">
         <div className="col-span-1 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -340,9 +340,9 @@ export function PurchaseEntryRow({
 
         <div className="col-span-6 space-y-1 @min-[1040px]:col-span-1">
           <Label className="invisible hidden text-xs @min-[1040px]:block">Add</Label>
-          <Button type="button" size="sm" className="h-9" onClick={() => commit()}>
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {editing ? 'Update' : 'Add'}
+          {/* Just the +, so the room goes to the product name. */}
+          <Button type="button" size="icon" className="size-9" aria-label={editing ? 'Update line' : 'Add line'} title={editing ? 'Update line' : 'Add line'} onClick={() => commit()}>
+            <Plus className="h-4 w-4" />
           </Button>
         </div>
       </div>
