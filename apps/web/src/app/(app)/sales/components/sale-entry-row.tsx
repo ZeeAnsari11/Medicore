@@ -116,9 +116,6 @@ export function SaleEntryRow({
     [batches, restoreByBatch, lines, editing?.groupId],
   );
   const totalAvailable = available.reduce((sum, b) => sum + b.quantity, 0);
-  // Qty and bonus can never be more than what is in stock, so no more digits than that can be typed (and they stay readable).
-  const maxDigits = draft.productId && !batchesLoading ? Math.max(String(totalAvailable).length, 1) : 7;
-  const limitDigits = (typed: string) => typed.replace(/\D/g, '').slice(0, maxDigits);
   // Falls back to the nearest-expiry batch until the user picks one (or the picked one runs out).
   const batchId = available.some((b) => b.id === draft.batchId) ? draft.batchId : (available[0]?.id ?? '');
 
@@ -386,7 +383,7 @@ export function SaleEntryRow({
             className="h-9 text-sm"
             aria-invalid={invalid('quantity')}
             value={draft.quantity}
-            onChange={(e) => set({ quantity: limitDigits(e.target.value) })}
+            onChange={(e) => set({ quantity: e.target.value })}
             onKeyDown={onEnter(IDS.bonusQuantity)}
           />
           {draft.productId && !batchesLoading && (
@@ -404,7 +401,7 @@ export function SaleEntryRow({
             className="h-9 text-sm"
             aria-invalid={invalid('bonusQuantity')}
             value={draft.bonusQuantity}
-            onChange={(e) => set({ bonusQuantity: limitDigits(e.target.value) })}
+            onChange={(e) => set({ bonusQuantity: e.target.value })}
             onKeyDown={onEnter(IDS.unitPrice)}
           />
           <p className="text-[11px] leading-tight text-muted-foreground">Free units</p>

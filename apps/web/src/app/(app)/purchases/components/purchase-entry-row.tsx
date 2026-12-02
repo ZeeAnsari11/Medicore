@@ -265,7 +265,7 @@ export function PurchaseEntryRow({
             className="h-9 text-sm"
             aria-invalid={invalid('quantity')}
             value={draft.quantity}
-            onChange={(e) => set({ quantity: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+            onChange={(e) => set({ quantity: e.target.value })}
             onKeyDown={onEnter(IDS.purchasePrice)}
           />
         </div>
