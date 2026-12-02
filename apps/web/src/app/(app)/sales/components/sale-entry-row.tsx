@@ -253,7 +253,7 @@ export function SaleEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_4.5rem_3.75rem_5rem_3.75rem_3.75rem_5rem_2.25rem]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_4.5rem_3.75rem_5rem_3.75rem_3.75rem_minmax(5rem,max-content)_2.25rem]">
         <div className="col-span-1 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -465,9 +465,7 @@ export function SaleEntryRow({
 
         <div className="col-span-4 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Total</Label>
-          <div className="flex h-9 min-w-0 items-center overflow-hidden text-sm font-medium tabular-nums" title={preview.toFixed(2)}>
-            <span className="truncate">{preview.toFixed(2)}</span>
-          </div>
+          <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{preview.toFixed(2)}</div>
         </div>
 
         <div className="col-span-2 space-y-1 @min-[960px]:col-span-1">
