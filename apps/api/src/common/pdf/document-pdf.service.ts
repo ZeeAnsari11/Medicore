@@ -352,11 +352,22 @@ export class DocumentPdfService {
         y = pageHeader() + 6;
       }
       doc.moveTo(50, y).lineTo(545, y).strokeColor('#cccccc').lineWidth(0.5).stroke();
-      const cellWidth = 495 / cells.length;
+      // Each cell is as wide as its label or amount needs (a long label such as "Accumulative Balance" must not wrap into the
+      // amount); the page's spare width is shared out equally, or the cells are scaled down together when it is not enough.
+      const needed = cells.map(([label, value]) =>
+        Math.max(
+          doc.font('Helvetica').fontSize(8).widthOfString(label),
+          doc.font('Helvetica-Bold').fontSize(11).widthOfString(value),
+        ) + 10,
+      );
+      const total = needed.reduce((sum, w) => sum + w, 0);
+      const widths = total > 495 ? needed.map((w) => (w * 495) / total) : needed.map((w) => w + (495 - total) / cells.length);
+      let cellX = 50;
       cells.forEach(([label, value], i) => {
-        const x = 50 + i * cellWidth + 4;
-        doc.font('Helvetica').fontSize(8).fillColor('#666666').text(label, x, y + 6, { width: cellWidth - 6, lineBreak: false });
-        doc.font('Helvetica-Bold').fontSize(11).fillColor('#000000').text(value, x, y + 18, { width: cellWidth - 6, lineBreak: false });
+        const x = cellX + 4;
+        doc.font('Helvetica').fontSize(8).fillColor('#666666').text(label, x, y + 6, { width: widths[i] + 40, lineBreak: false });
+        doc.font('Helvetica-Bold').fontSize(11).fillColor('#000000').text(value, x, y + 18, { width: widths[i] + 40, lineBreak: false });
+        cellX += widths[i];
       });
       y += stripHeight;
       doc.moveTo(50, y).lineTo(545, y).strokeColor('#cccccc').lineWidth(0.5).stroke();
