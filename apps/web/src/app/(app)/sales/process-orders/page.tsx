@@ -37,6 +37,12 @@ import {
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the SSR page. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
 
+/** A line with a discount, a bonus or an unusual price (not the TP, not the customer's last price) is highlighted and bold. */
+const highlightClass = (item: { discountPercent?: number; bonusQuantity?: number; priceFlagged?: boolean }) =>
+  (item.discountPercent ?? 0) > 0 || (item.bonusQuantity ?? 0) > 0 || item.priceFlagged
+    ? 'bg-amber-100/70 font-semibold hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20'
+    : undefined;
+
 const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
@@ -375,7 +381,7 @@ function OrdersPreviewDialog({
                 </TableHeader>
                 <TableBody>
                   {sale.items.map((item, i) => (
-                    <TableRow key={`${item.productId}-${i}`}>
+                    <TableRow key={`${item.productId}-${i}`} className={highlightClass(item)}>
                       <TableCell>{item.productName}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
@@ -448,7 +454,7 @@ function OrderDetailDialog({
               </TableHeader>
               <TableBody>
                 {sale.items.map((item, i) => (
-                  <TableRow key={`${item.productId}-${i}`}>
+                  <TableRow key={`${item.productId}-${i}`} className={highlightClass(item)}>
                     <TableCell>{item.productName}</TableCell>
                     <TableCell className="text-muted-foreground">
                       {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
