@@ -512,7 +512,8 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
 
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
           <div className="flex min-w-0 flex-1 flex-wrap items-start gap-4">
-          {isEdit ? (
+          {/* Payment status and Amount paid are for admins; everyone else books the order unpaid. */}
+          {!isAdmin ? null : isEdit ? (
             <p className="text-sm text-muted-foreground">Unpaid invoice: payment is recorded separately after saving.</p>
           ) : (
           <div className="flex items-start gap-4">

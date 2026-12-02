@@ -42,7 +42,7 @@ import {
 } from '../../common/branch/branch-scope.util';
 import { canEditSaleOf, ownSalesOnly } from '../../common/branch/order-booker-scope.util';
 import { PermissionResolverService } from '../roles/permission-resolver.service';
-import { SaleStatus } from '@medicore/shared-types';
+import { PaymentStatus, SaleStatus } from '@medicore/shared-types';
 import type { AuthenticatedUser } from '@medicore/shared-types';
 
 @Controller('sales')
@@ -353,6 +353,11 @@ export class SalesController {
       !(await this.permissionResolver.has(user, 'sales:discount'))
     ) {
       throw new ForbiddenException('You do not have permission to give discounts');
+    }
+    // Payment at booking time is for admins; anyone else books the sale unpaid.
+    if (!isAdminUser(user)) {
+      dto.paymentStatus = PaymentStatus.UNPAID;
+      dto.amountPaid = 0;
     }
     const scope = resolveCreateBranch(user, dto.branchId);
     // Booking for someone else is an admin's right; everyone else is always their own Order Booker.
