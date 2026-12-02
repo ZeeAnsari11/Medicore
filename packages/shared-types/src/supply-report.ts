@@ -91,6 +91,8 @@ export interface SupplyLedgerLine {
   discount: number;
   saleTax: number;
   net: number;
+  /** Sold at an unusual price (neither the product's TP nor the customer's last price): printed in bold. */
+  priceFlagged?: boolean;
 }
 
 export interface SupplyLedgerInvoice {

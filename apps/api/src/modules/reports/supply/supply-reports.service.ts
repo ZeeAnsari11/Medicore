@@ -307,6 +307,7 @@ export class SupplyReportsService {
             discount: round2(discount),
             saleTax: round2(saleTax),
             net: round2(gross - discount + saleTax),
+            priceFlagged: item.priceFlagged,
           });
         });
         for (const b of item.bonusAllocations ?? []) {
@@ -323,6 +324,7 @@ export class SupplyReportsService {
             discount: 0,
             saleTax: 0,
             net: 0,
+            priceFlagged: item.priceFlagged,
           });
           bonusLeft.delete(b.batchId);
         }

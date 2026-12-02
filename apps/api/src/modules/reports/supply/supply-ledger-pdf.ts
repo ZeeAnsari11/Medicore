@@ -1,10 +1,8 @@
 import type { SupplyLedgerReport } from '@medicore/shared-types';
 import { GREY, MARGIN, bottomOf, dayLabel, drawFilters, letterhead, money, newDocument, rule, stampPages } from './supply-pdf-common';
 
-// Column widths (pt) add up to the A4 portrait text width of 539.
-const W = { inv: 36, name: 103, pack: 46, rate: 40, batch: 52, exp: 36, qty: 24, bonus: 28, gross: 46, disc: 36, tax: 36, net: 56 };
-// Batch is left-aligned right after the right-aligned Rate, so it is nudged in to keep the two apart.
-const GAP = 4;
+// Column widths (pt) add up to the A4 portrait text width of 539. Rate sits right before the amounts: Rate, Gross, Discount, Tax, Net.
+const W = { inv: 36, name: 103, pack: 46, batch: 52, exp: 36, qty: 24, bonus: 28, rate: 40, gross: 46, disc: 36, tax: 36, net: 56 };
 const X = (() => {
   let x = MARGIN;
   const out = {} as Record<keyof typeof W, number>;
@@ -30,13 +28,12 @@ export function buildSupplyLedgerPdf(report: SupplyLedgerReport): PDFKit.PDFDocu
   const columnHeads = (y: number) => {
     rule(doc, y - 2, GREY);
     doc.font('Helvetica').fontSize(7).fillColor(GREY);
-    const top = ['Invoice', 'Customer', 'Territory', '', '', 'Phone', '', '', 'Gross', 'Discount', 'Sale Tax', 'Net'];
-    const bottom = ['Number', 'Description', 'Packing', 'Rate', 'Batch #', 'Exp.', 'Qty', 'Bonus', 'Amount', 'Amount', 'Amount', 'Amount'];
+    const top = ['Invoice', 'Customer', 'Territory', '', 'Phone', '', '', '', 'Gross', 'Discount', 'Sale Tax', 'Net'];
+    const bottom = ['Number', 'Description', 'Packing', 'Batch #', 'Exp.', 'Qty', 'Bonus', 'Rate', 'Amount', 'Amount', 'Amount', 'Amount'];
     (Object.keys(W) as Array<keyof typeof W>).forEach((k, i) => {
-      const right = i >= 6 || i === 3;
-      const dx = k === 'batch' ? GAP : 0;
-      cell(doc, top[i], X[k] + dx, y, W[k] - dx, right ? 'right' : 'left');
-      cell(doc, bottom[i], X[k] + dx, y + 8, W[k] - dx, right ? 'right' : 'left');
+      const right = i >= 5;
+      cell(doc, top[i], X[k], y, W[k], right ? 'right' : 'left');
+      cell(doc, bottom[i], X[k], y + 8, W[k], right ? 'right' : 'left');
     });
     rule(doc, y + 18, GREY);
     return y + 22;
@@ -77,7 +74,7 @@ export function buildSupplyLedgerPdf(report: SupplyLedgerReport): PDFKit.PDFDocu
       doc.font('Helvetica-Bold').fontSize(8).fillColor('#000');
       cell(doc, `R ${inv.invoiceNumber}`, X.inv, y, W.inv);
       cell(doc, inv.customerName, X.name, y, W.name);
-      cell(doc, inv.territory, X.pack, y, W.pack + W.rate + W.batch);
+      cell(doc, inv.territory, X.pack, y, W.pack + W.batch);
       cell(doc, inv.phone ?? '', X.exp, y, W.exp + W.qty);
       cell(doc, money(inv.gross), X.gross, y, W.gross, 'right');
       cell(doc, money(inv.discount), X.disc, y, W.disc, 'right');
@@ -88,15 +85,16 @@ export function buildSupplyLedgerPdf(report: SupplyLedgerReport): PDFKit.PDFDocu
       doc.font('Helvetica').fontSize(7.5);
       inv.lines.forEach((l, i) => {
         ensure(ROW);
-        doc.font('Helvetica').fontSize(7.5).fillColor('#000');
+        // A line with a discount, a bonus or an unusual price is printed in bold.
+        doc.font(l.discount || l.bonus || l.priceFlagged ? 'Helvetica-Bold' : 'Helvetica').fontSize(7.5).fillColor('#000');
         cell(doc, String(i + 1), X.inv, y, W.inv - 6, 'right');
         cell(doc, l.productName, X.name, y, W.name);
         cell(doc, l.packing ?? '', X.pack, y, W.pack);
-        cell(doc, money(l.rate), X.rate, y, W.rate, 'right');
-        cell(doc, l.batchNumber ?? '', X.batch + GAP, y, W.batch - GAP);
+        cell(doc, l.batchNumber ?? '', X.batch, y, W.batch);
         cell(doc, expiry(l.expiry), X.exp, y, W.exp);
         cell(doc, String(l.quantity), X.qty, y, W.qty, 'right');
         cell(doc, l.bonus ? String(l.bonus) : '', X.bonus, y, W.bonus, 'right');
+        cell(doc, money(l.rate), X.rate, y, W.rate, 'right');
         cell(doc, money(l.gross), X.gross, y, W.gross, 'right');
         cell(doc, l.discount ? money(l.discount) : '', X.disc, y, W.disc, 'right');
         cell(doc, l.saleTax ? money(l.saleTax) : '', X.tax, y, W.tax, 'right');
