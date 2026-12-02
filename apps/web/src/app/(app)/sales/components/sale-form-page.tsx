@@ -279,7 +279,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
       : 'text-xs text-muted-foreground';
     return (
       <>
-        <div className={inHeader ? 'space-y-0.5' : 'col-span-2 min-w-0 space-y-1 sm:col-span-1 sm:flex-1 sm:min-w-[16rem]'}>
+        <div className={inHeader ? 'min-w-[9rem] flex-[2_1_14rem] space-y-0.5' : 'col-span-2 min-w-0 space-y-1 sm:col-span-1 sm:flex-1 sm:min-w-[16rem]'}>
           <Label className={labelClass}>Customer</Label>
           <Controller
             control={control}
@@ -298,7 +298,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             )}
           />
         </div>
-        <div className={inHeader ? 'w-36 space-y-0.5' : 'w-full space-y-1 sm:w-56'}>
+        <div className={inHeader ? 'min-w-[6rem] flex-[1_1_9rem] space-y-0.5' : 'w-full space-y-1 sm:w-56'}>
           <Label className={labelClass}>Payment method</Label>
           <Controller
             control={control}
@@ -324,7 +324,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             )}
           />
         </div>
-        <div className={inHeader ? 'w-44 space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
+        <div className={inHeader ? 'min-w-[7rem] flex-[1_1_11rem] space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
           <Label htmlFor={`saleBranch-${inHeader ? 'header' : 'body'}`} className={labelClass}>
             Branch *
           </Label>
@@ -355,7 +355,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             </Select>
           )}
         </div>
-        <div className={inHeader ? 'w-44 space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
+        <div className={inHeader ? 'min-w-[7rem] flex-[1_1_11rem] space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
           <Label htmlFor={`saleOrderBooker-${inHeader ? 'header' : 'body'}`} className={labelClass}>
             Order Booker
           </Label>
@@ -402,7 +402,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="min-w-0 shrink-0 max-w-[24rem]">
+        <div className="min-w-0 max-w-[24rem] shrink">
           <h1 className="truncate text-lg font-bold leading-tight tracking-tight">
             {isEdit ? `Edit Invoice ${editSale.invoiceNumber}` : 'New Sale'}
           </h1>
@@ -410,7 +410,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             {isEdit ? 'Payments and returns are blocked once money is recorded' : branchName ? `Selling from ${branchName}` : 'Selling'}
           </p>
         </div>
-        <div className="ml-4 hidden items-end gap-3 lg:flex">{renderCustomerAndMethod(true)}</div>
+        <div className="ml-4 hidden min-w-0 flex-1 items-end gap-3 xl:flex">{renderCustomerAndMethod(true)}</div>
       </TopbarContent>
 
       {saveError && (
@@ -431,9 +431,9 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         })}
         className="space-y-4 sm:space-y-6"
       >
-        {/* Below lg the top bar has no room for these, so they sit above the line items instead. */}
+        {/* Below xl the top bar has no room for these, so they sit above the line items instead. */}
         <CollapsibleSection
-          className="rounded-lg border p-2 sm:p-3 lg:hidden"
+          className="rounded-lg border p-2 sm:p-3 xl:hidden"
           contentClassName="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end sm:gap-3"
           forceOpen={!branchId}
           summary={

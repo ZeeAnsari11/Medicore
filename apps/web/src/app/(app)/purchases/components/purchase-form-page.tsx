@@ -370,7 +370,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     const controlClass = inHeader ? 'h-9 text-sm' : 'max-sm:h-9 max-sm:text-sm';
     return (
       <>
-        <div className={inHeader ? 'min-w-[9rem] space-y-0.5' : 'col-span-2 min-w-0 space-y-1 sm:col-span-1 sm:flex-1 sm:min-w-[16rem]'}>
+        <div className={inHeader ? 'min-w-[9rem] flex-[2_1_14rem] space-y-0.5' : 'col-span-2 min-w-0 space-y-1 sm:col-span-1 sm:flex-1 sm:min-w-[16rem]'}>
           <Label className={labelClass}>Vendor *</Label>
           <ComboboxWithCreate
             id={`purchase-vendor-${suffix}`}
@@ -384,7 +384,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
           />
         </div>
 
-        <div className={inHeader ? 'w-36 space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
+        <div className={inHeader ? 'min-w-[6rem] flex-[1_1_9rem] space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
           <Label htmlFor={`vendorInvoiceNumber-${suffix}`} className={labelClass}>
             Vendor invoice #
           </Label>
@@ -396,7 +396,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
           />
         </div>
 
-        <div className={inHeader ? 'w-36 space-y-0.5' : 'w-full space-y-1 sm:w-44'}>
+        <div className={inHeader ? 'min-w-[8.5rem] flex-[1_1_9rem] space-y-0.5' : 'w-full space-y-1 sm:w-44'}>
           <Label htmlFor={`purchaseDate-${suffix}`} className={labelClass}>
             Purchase date
           </Label>
@@ -408,7 +408,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
           />
         </div>
 
-        <div className={inHeader ? 'w-44 space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
+        <div className={inHeader ? 'min-w-[7rem] flex-[1_1_11rem] space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
           <Label htmlFor={`purchaseBranch-${suffix}`} className={labelClass}>
             Branch *
           </Label>
@@ -445,7 +445,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="min-w-0 shrink-0 max-w-[24rem]">
+        <div className="min-w-0 max-w-[24rem] shrink">
           <h1 className="truncate text-lg font-bold leading-tight tracking-tight">
             {isEdit ? `Edit Purchase ${editPurchase.purchaseNumber}` : 'New Purchase'}
           </h1>
@@ -453,7 +453,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             {isEdit ? 'Stock is adjusted; changing the batch of a partly sold line moves only the units still in stock' : branchName ? `Receiving stock at ${branchName}` : 'Receiving stock'}
           </p>
         </div>
-        <div className="ml-4 hidden min-w-0 items-end gap-3 xl:flex">{renderPurchaseFields(true)}</div>
+        <div className="ml-4 hidden min-w-0 flex-1 items-end gap-3 xl:flex">{renderPurchaseFields(true)}</div>
       </TopbarContent>
 
       {saveError && (
