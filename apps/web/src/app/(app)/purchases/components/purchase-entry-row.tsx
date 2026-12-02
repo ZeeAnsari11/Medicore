@@ -201,7 +201,7 @@ export function PurchaseEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_4.5rem_5.5rem_4rem_4rem_5rem_auto]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_5.5rem_4rem_4rem_5.5rem_auto]">
         <div className="col-span-1 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -265,7 +265,7 @@ export function PurchaseEntryRow({
             className="h-9 text-sm"
             aria-invalid={invalid('quantity')}
             value={draft.quantity}
-            onChange={(e) => set({ quantity: e.target.value })}
+            onChange={(e) => set({ quantity: e.target.value.replace(/\D/g, '').slice(0, 6) })}
             onKeyDown={onEnter(IDS.purchasePrice)}
           />
         </div>
@@ -333,7 +333,9 @@ export function PurchaseEntryRow({
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Total</Label>
-          <div className="flex h-9 items-center text-sm font-medium tabular-nums">{preview.toFixed(2)}</div>
+          <div className="flex h-9 min-w-0 items-center overflow-hidden text-sm font-medium tabular-nums" title={preview.toFixed(2)}>
+            <span className="truncate">{preview.toFixed(2)}</span>
+          </div>
         </div>
 
         <div className="col-span-6 space-y-1 @min-[1040px]:col-span-1">
