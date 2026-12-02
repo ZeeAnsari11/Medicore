@@ -44,6 +44,14 @@ export interface ComboboxWithCreateProps {
   onCloseAutoFocus?: (event: Event) => void;
 }
 
+function scrollOnWheel(e: WheelEvent) {
+  const el = e.currentTarget as HTMLElement;
+  if (el.scrollHeight <= el.clientHeight) return;
+  e.preventDefault();
+  e.stopPropagation();
+  el.scrollTop += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+}
+
 export function ComboboxWithCreate({
   options,
   value,
@@ -75,7 +83,14 @@ export function ComboboxWithCreate({
   // The optional "Create new" row is the last keyboard-reachable row.
   const rowCount = filtered.length + (onCreateNew ? 1 : 0);
 
-  const listRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLDivElement | null>(null);
+  // Opened from inside a modal dialog, this list sits outside it and the dialog's scroll lock cancels the wheel / two-finger
+  // scroll. So the list scrolls itself from the wheel event instead of relying on the browser's default scrolling.
+  const attachList = React.useCallback((el: HTMLDivElement | null) => {
+    listRef.current?.removeEventListener('wheel', scrollOnWheel);
+    listRef.current = el;
+    el?.addEventListener('wheel', scrollOnWheel, { passive: false });
+  }, []);
   React.useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex]);
@@ -171,7 +186,7 @@ export function ComboboxWithCreate({
             </label>
           )}
         </div>
-        <div ref={listRef} id={listId} role="listbox" className="max-h-64 overflow-y-auto p-1">
+        <div ref={attachList} id={listId} role="listbox" className="max-h-64 overflow-y-auto p-1">
           {filtered.length === 0 && !onCreateNew && (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">{emptyMessage}</p>
           )}
