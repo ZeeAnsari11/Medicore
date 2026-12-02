@@ -11,7 +11,7 @@ const PopoverAnchor = PopoverPrimitive.Anchor;
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
->(({ className, align = 'start', sideOffset = 4, ...props }, ref) => (
+>(({ className, align = 'start', sideOffset = 4, onWheel, onTouchMove, ...props }, ref) => (
   <PopoverPrimitive.Portal>
     <PopoverPrimitive.Content
       ref={ref}
@@ -22,6 +22,16 @@ const PopoverContent = React.forwardRef<
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
         className,
       )}
+      // A popover opened from inside a modal dialog sits outside it, and the dialog's scroll lock swallows the wheel and
+      // touch events there: keep them for the popover so its list scrolls.
+      onWheel={(e) => {
+        onWheel?.(e);
+        e.stopPropagation();
+      }}
+      onTouchMove={(e) => {
+        onTouchMove?.(e);
+        e.stopPropagation();
+      }}
       {...props}
     />
   </PopoverPrimitive.Portal>
