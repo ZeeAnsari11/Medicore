@@ -37,7 +37,7 @@ import { PaymentStatus, type Purchase, type PurchasePriceUpdateRequest, type Pur
 import { PriceChangeDialog, type PriceChangeRow } from './price-change-dialog';
 import { PurchaseEntryRow, type PurchaseEditTarget } from './purchase-entry-row';
 import { PurchaseLinesList } from './purchase-lines-list';
-import { isBatchMove, lineTotal, type PurchaseLine } from './purchase-line-utils';
+import { isBatchMove, lineTotal, mergeIdenticalLines, type PurchaseLine } from './purchase-line-utils';
 
 interface PurchaseFormValues {
   vendorId: string;
@@ -171,7 +171,8 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
   };
 
   const handleCommit = (line: PurchaseLine, replaceKey: string | null) => {
-    setLines((prev) =>
+    // The same product, batch, expiry, rate, discount and tax twice is one line: their quantities are added.
+    const withLine = (prev: PurchaseLine[]) =>
       replaceKey && prev.some((l) => l.key === replaceKey)
         ? prev.map((l) =>
             // The edited line keeps what ties it to its current batch (unless the product itself changed).
@@ -181,8 +182,10 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
                 : line
               : l,
           )
-        : [...prev, line],
-    );
+        : [...prev, line];
+    const next = mergeIdenticalLines(withLine(lines).map((l) => ({ ...l })));
+    if (next.length < withLine(lines).length) toast.success('Added to the identical line already in the list');
+    setLines(next);
     setEditing(null);
   };
 

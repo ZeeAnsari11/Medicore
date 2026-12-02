@@ -17,6 +17,31 @@ export interface PurchaseLine {
   soldQuantity?: number;
 }
 
+/** Lines are identical when the product, batch, expiry, rate, discount and tax are all the same. */
+const sameLine = (a: PurchaseLine, b: PurchaseLine) =>
+  a.productId === b.productId &&
+  a.batchNumber.trim().toLowerCase() === b.batchNumber.trim().toLowerCase() &&
+  a.expiryDate.slice(0, 10) === b.expiryDate.slice(0, 10) &&
+  a.purchasePrice === b.purchasePrice &&
+  (a.discountPercent ?? 0) === (b.discountPercent ?? 0) &&
+  (a.taxPercent ?? 0) === (b.taxPercent ?? 0);
+
+/** Identical lines become one: the first keeps its place and takes the others' quantity. */
+export function mergeIdenticalLines(lines: PurchaseLine[]): PurchaseLine[] {
+  const merged: PurchaseLine[] = [];
+  for (const line of lines) {
+    const twin = merged.find((m) => sameLine(m, line));
+    if (!twin) {
+      merged.push(line);
+      continue;
+    }
+    twin.quantity += line.quantity;
+    if (line.sourceQuantity !== undefined) twin.sourceQuantity = (twin.sourceQuantity ?? 0) + line.sourceQuantity;
+    if (line.soldQuantity !== undefined) twin.soldQuantity = (twin.soldQuantity ?? 0) + line.soldQuantity;
+  }
+  return merged;
+}
+
 /** A line whose batch number was changed although some of its units are already sold: only the rest moves. */
 export const isBatchMove = (l: PurchaseLine) =>
   !!l.sourceBatchId && (l.soldQuantity ?? 0) > 0 && l.batchNumber !== l.sourceBatchNumber;
