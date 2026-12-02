@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { JournalEntrySourceType } from '@medicore/shared-types';
 import type { Loan as LoanResponse } from '@medicore/shared-types';
 import { Loan, LoanDocument } from './schemas/loan.schema';
@@ -78,6 +78,56 @@ export class LoansService {
     }
   }
 
+  /**
+   * One repayment against a loan that is already loaded in `session`: posts Dr Loans Payable (principal) + Interest Expense,
+   * Cr Cash/Bank (both), and records it on the loan. Shared by a single-loan repayment and a payment to a lender.
+   */
+  async applyRepayment(
+    tenantId: string,
+    loan: LoanDocument,
+    userId: string,
+    dto: { date?: string; principal: number; interest?: number; method: 'CASH' | 'BANK'; notes?: string; paymentId?: string },
+    session: ClientSession,
+  ) {
+    const interest = dto.interest ?? 0;
+    const outstanding = round2(loan.principal - loan.repayments.reduce((n, r) => n + r.principal, 0));
+    if (dto.principal > outstanding + 0.005) {
+      throw new BadRequestException(`Only ${outstanding.toFixed(2)} of this loan is outstanding`);
+    }
+    const acc = await this.postingService.resolveSystemAccounts(tenantId, [dto.method, 'LOANS_PAYABLE', 'INTEREST_EXPENSE'] as const, session);
+    const funds = acc[dto.method];
+    const payable = acc.LOANS_PAYABLE;
+    const interestAccount = acc.INTEREST_EXPENSE;
+    const description = `Repayment of loan from ${loan.lender}`;
+    const lines: PostLineInput[] = [];
+    if (dto.principal > 0) lines.push({ accountId: payable.id, debit: dto.principal, credit: 0, description });
+    if (interest > 0) lines.push({ accountId: interestAccount.id, debit: interest, credit: 0, description });
+    lines.push({ accountId: funds.id, debit: 0, credit: round2(dto.principal + interest), description });
+    const date = dto.date ? new Date(dto.date) : new Date();
+    const entry = await this.postingService.postJournalEntry({
+      tenantId,
+      branchId: String(loan.branchId),
+      entryDate: date,
+      sourceType: JournalEntrySourceType.LOAN_REPAYMENT,
+      sourceId: loan.id,
+      description,
+      lines,
+      createdBy: userId,
+      session,
+    });
+    loan.repayments.push({
+      id: undefined as never,
+      date,
+      principal: dto.principal,
+      interest,
+      method: dto.method,
+      notes: dto.notes,
+      journalEntryId: entry.id,
+      paymentId: dto.paymentId,
+    });
+    await loan.save({ session });
+  }
+
   /** Dr Loans Payable (principal) + Interest Expense, Cr Cash/Bank (both). */
   async repay(tenantId: string, loanId: string, userId: string, dto: CreateLoanRepaymentDto): Promise<LoanDocument> {
     const interest = dto.interest ?? 0;
@@ -89,41 +139,7 @@ export class LoansService {
           .findOne({ _id: loanId, tenantId: new Types.ObjectId(tenantId), deletedAt: null })
           .session(session);
         if (!loan) throw new NotFoundException('Loan not found');
-        const outstanding = round2(loan.principal - loan.repayments.reduce((n, r) => n + r.principal, 0));
-        if (dto.principal > outstanding + 0.005) {
-          throw new BadRequestException(`Only ${outstanding.toFixed(2)} of this loan is outstanding`);
-        }
-        const acc = await this.postingService.resolveSystemAccounts(tenantId, [dto.method, 'LOANS_PAYABLE', 'INTEREST_EXPENSE'] as const, session);
-        const funds = acc[dto.method];
-        const payable = acc.LOANS_PAYABLE;
-        const interestAccount = acc.INTEREST_EXPENSE;
-        const description = `Repayment of loan from ${loan.lender}`;
-        const lines: PostLineInput[] = [];
-        if (dto.principal > 0) lines.push({ accountId: payable.id, debit: dto.principal, credit: 0, description });
-        if (interest > 0) lines.push({ accountId: interestAccount.id, debit: interest, credit: 0, description });
-        lines.push({ accountId: funds.id, debit: 0, credit: round2(dto.principal + interest), description });
-        const date = dto.date ? new Date(dto.date) : new Date();
-        const entry = await this.postingService.postJournalEntry({
-          tenantId,
-          branchId: String(loan.branchId),
-          entryDate: date,
-          sourceType: JournalEntrySourceType.LOAN_REPAYMENT,
-          sourceId: loan.id,
-          description,
-          lines,
-          createdBy: userId,
-          session,
-        });
-        loan.repayments.push({
-          id: undefined as never,
-          date,
-          principal: dto.principal,
-          interest,
-          method: dto.method,
-          notes: dto.notes,
-          journalEntryId: entry.id,
-        });
-        await loan.save({ session });
+        await this.applyRepayment(tenantId, loan, userId, dto, session);
       });
     } catch (error) {
       return explainUnexpected(this.logger, 'Recording the repayment', error);

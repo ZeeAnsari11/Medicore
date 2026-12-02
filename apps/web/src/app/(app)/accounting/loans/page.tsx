@@ -12,6 +12,7 @@ import {
   Alert,
   Badge,
   Button,
+  ComboboxWithCreate,
   DataTable,
   Dialog,
   DialogContent,
@@ -36,8 +37,9 @@ import {
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useBranchFieldValue } from '@/hooks/use-branch-field';
 import { useLoans } from '@/hooks/use-loans';
+import { useLenders } from '@/hooks/use-lenders';
 import { usePermissions } from '@/hooks/use-permissions';
-import type { FundsAccount, Loan } from '@medicore/shared-types';
+import type { FundsAccount, Lender } from '@medicore/shared-types';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const money = (n: number) => n.toFixed(2);
@@ -63,7 +65,9 @@ function FundsSelect({ value, onChange, label }: { value: FundsAccount; onChange
 function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const branch = useBranchFieldValue(open, { preselect: true });
   const { create } = useLoans(null);
+  const { lenders } = useLenders(null);
   const [lender, setLender] = useState('');
+  const [newLender, setNewLender] = useState<string | null>(null);
   const [principal, setPrincipal] = useState('');
   const [loanDate, setLoanDate] = useState(todayISO());
   const [method, setMethod] = useState<FundsAccount>('CASH');
@@ -95,7 +99,17 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           <BranchField field={branch.field} value={branch.value} onChange={branch.setValue} error={branch.error} id="loanBranch" />
           <div className="space-y-1.5">
             <Label htmlFor="lender">Lender</Label>
-            <Input id="lender" placeholder="Bank or person" value={lender} onChange={(e) => setLender(e.target.value)} />
+            <ComboboxWithCreate
+              id="lender"
+              options={lenders.map((l) => ({ value: l.name, label: l.name }))}
+              value={lender}
+              onChange={setLender}
+              placeholder={lenders.length ? 'Select lender' : 'Add one with "New lender"'}
+              searchPlaceholder="Search lenders..."
+              emptyMessage="No lenders yet."
+              onCreateNew={(term) => setNewLender(term)}
+              createLabel={(term) => (term ? `New lender "${term}"` : 'New lender')}
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="principal">Amount borrowed</Label>
@@ -120,6 +134,50 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           </Button>
         </DialogFooter>
       </DialogContent>
+      <NewLenderDialog
+        initialName={newLender}
+        onClose={() => setNewLender(null)}
+        onCreated={(name) => {
+          setLender(name);
+          setNewLender(null);
+        }}
+      />
+    </Dialog>
+  );
+}
+
+/** Quick-create over the Record Loan form. */
+function NewLenderDialog({ initialName, onClose, onCreated }: { initialName: string | null; onClose: () => void; onCreated: (name: string) => void }) {
+  const { createLender } = useLenders(null);
+  const [name, setName] = useState('');
+  // Start from what was typed in the search box each time it opens.
+  const [seen, setSeen] = useState<string | null>(null);
+  if (initialName !== seen) {
+    setSeen(initialName);
+    setName(initialName ?? '');
+  }
+  const save = () =>
+    createLender.mutate({ name: name.trim() }, { onSuccess: (created) => onCreated(created.name) });
+
+  return (
+    <Dialog open={initialName !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>New lender</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor="newLenderName">Name</Label>
+          <Input id="newLenderName" placeholder="Bank or person" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={name.trim() === '' || createLender.isPending} onClick={save}>
+            {createLender.isPending ? 'Saving...' : 'Create lender'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -127,102 +185,182 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 const fundsLabel: Record<FundsAccount, string> = { CASH: 'Cash', BANK: 'Bank' };
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
 
-/** One loan with every installment paid against it. */
-function LoanDetailDialog({ loan, onClose, onRepay, canRepay }: { loan: Loan | null; onClose: () => void; onRepay: (l: Loan) => void; canRepay: boolean }) {
-  const repayments = loan ? [...loan.repayments].sort((a, b) => a.date.localeCompare(b.date)) : [];
+const dateKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
+
+/** Every borrowing and every payment of the given lenders in date order, with each lender's running balance. */
+function dateWiseRows(lenders: Lender[]) {
+  const events = lenders.flatMap((l) => [
+    ...l.loans.map((loan) => ({ at: loan.loanDate, order: 0, name: l.name, type: 'Loan', borrowed: loan.principal, paid: 0, interest: 0, note: loan.notes ?? '' })),
+    ...l.payments.map((p) => ({ at: p.date, order: 1, name: l.name, type: 'Payment', borrowed: 0, paid: p.principal, interest: p.interest, note: p.notes ?? '' })),
+  ]);
+  events.sort((a, b) => dateKey(a.at).localeCompare(dateKey(b.at)) || a.order - b.order || a.name.localeCompare(b.name));
+  const balance = new Map<string, number>();
+  return events.map((e) => {
+    const next = (balance.get(e.name) ?? 0) + e.borrowed - e.paid;
+    balance.set(e.name, next);
+    return {
+      Date: dateKey(e.at),
+      Lender: e.name,
+      Type: e.type,
+      Borrowed: e.borrowed ? money(e.borrowed) : '',
+      Paid: e.paid ? money(e.paid) : '',
+      Interest: e.interest ? money(e.interest) : '',
+      Balance: money(next),
+      Notes: e.note,
+    };
+  });
+}
+
+/** One lender: every loan taken, every payment made, and what is left. */
+function LenderDetailDialog({ lender, onClose, onPay, canPay }: { lender: Lender | null; onClose: () => void; onPay: (l: Lender) => void; canPay: boolean }) {
   return (
-    <Dialog open={!!loan} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open={!!lender} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>
-            Loan {loan?.loanNumber ?? ''} · {loan?.lender}
-          </DialogTitle>
+          <DialogTitle>{lender?.name}</DialogTitle>
         </DialogHeader>
-        {loan && (
-          <div className="space-y-4">
+        {lender && (
+          <div className="space-y-5">
             <StatCards
               className="mb-0"
               items={[
-                { title: 'Borrowed', value: loan.principal, hint: `${fmtDate(loan.loanDate)} · into ${fundsLabel[loan.method]}` },
-                { title: 'Principal repaid', value: loan.principalRepaid },
-                { title: 'Interest paid', value: loan.interestPaid },
-                { title: 'Outstanding', value: loan.outstanding },
+                { title: 'Total borrowed', value: lender.totalBorrowed, hint: `${lender.loanCount} loan${lender.loanCount === 1 ? '' : 's'}` },
+                { title: 'Paid', value: lender.principalRepaid },
+                { title: 'Interest paid', value: lender.interestPaid },
+                { title: 'Remaining', value: lender.outstanding },
               ]}
             />
-            {loan.notes && <p className="text-sm text-muted-foreground">Notes: {loan.notes}</p>}
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="text-right">Principal</TableHead>
-                    <TableHead className="text-right">Interest</TableHead>
-                    <TableHead className="text-right">Total paid</TableHead>
-                    <TableHead>Paid from</TableHead>
-                    <TableHead>Notes</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {repayments.length === 0 && (
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">Loans taken</h3>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={6} className="text-muted-foreground">
-                        No repayments yet.
-                      </TableCell>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>Received in</TableHead>
+                      <TableHead>Notes</TableHead>
                     </TableRow>
-                  )}
-                  {repayments.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell>{fmtDate(r.date)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{money(r.principal)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{money(r.interest)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{money(r.principal + r.interest)}</TableCell>
-                      <TableCell>{fundsLabel[r.method]}</TableCell>
-                      <TableCell>{r.notes ?? ''}</TableCell>
-                    </TableRow>
-                  ))}
-                  {repayments.length > 0 && (
+                  </TableHeader>
+                  <TableBody>
+                    {lender.loans.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-muted-foreground">
+                          No loans yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {lender.loans.map((l) => (
+                      <TableRow key={l.id}>
+                        <TableCell>{fmtDate(l.loanDate)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{money(l.principal)}</TableCell>
+                        <TableCell>{fundsLabel[l.method]}</TableCell>
+                        <TableCell>{l.notes ?? ''}</TableCell>
+                      </TableRow>
+                    ))}
+                    {lender.loans.length > 0 && (
+                      <TableRow>
+                        <TableCell className="font-medium">Total</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{money(lender.totalBorrowed)}</TableCell>
+                        <TableCell colSpan={2} />
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">Payments made</h3>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell className="font-medium">Total</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{money(loan.principalRepaid)}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{money(loan.interestPaid)}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{money(loan.principalRepaid + loan.interestPaid)}</TableCell>
-                      <TableCell colSpan={2} />
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Paid</TableHead>
+                      <TableHead className="text-right">Interest</TableHead>
+                      <TableHead>Paid from</TableHead>
+                      <TableHead>Notes</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {lender.payments.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-muted-foreground">
+                          No payments yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {lender.payments.map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell>{fmtDate(p.date)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{money(p.principal)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{money(p.interest)}</TableCell>
+                        <TableCell>{fundsLabel[p.method]}</TableCell>
+                        <TableCell>{p.notes ?? ''}</TableCell>
+                      </TableRow>
+                    ))}
+                    {lender.payments.length > 0 && (
+                      <TableRow>
+                        <TableCell className="font-medium">Total</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{money(lender.principalRepaid)}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{money(lender.interestPaid)}</TableCell>
+                        <TableCell colSpan={2} />
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </section>
           </div>
         )}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
-          {loan && loan.outstanding > 0.005 && (
-            <Button disabled={!canRepay} onClick={() => onRepay(loan)}>
-              Repay
-            </Button>
+        <DialogFooter className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
+          {lender && (
+            <ReportButton
+              title={`Loans - ${lender.name}`}
+              summary={[
+                ['Total borrowed', money(lender.totalBorrowed)],
+                ['Paid', money(lender.principalRepaid)],
+                ['Interest paid', money(lender.interestPaid)],
+                ['Remaining', money(lender.outstanding)],
+              ]}
+              info={[`Lender: ${lender.name}`]}
+              totalColumns={['Borrowed', 'Paid', 'Interest']}
+              rows={dateWiseRows([lender])}
+            />
           )}
+          <div className="flex items-center justify-end gap-2 sm:ml-auto">
+            <Button variant="outline" onClick={onClose}>
+              Close
+            </Button>
+            {lender && lender.outstanding > 0.005 && (
+              <Button disabled={!canPay} onClick={() => onPay(lender)}>
+                Record payment
+              </Button>
+            )}
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-function RepayDialog({ loan, onClose }: { loan: Loan | null; onClose: () => void }) {
-  const { repay } = useLoans(null);
+/** A payment to a lender; it clears their oldest loans first. */
+function PayDialog({ lender, onClose }: { lender: Lender | null; onClose: () => void }) {
+  const { pay } = useLenders(null);
   const [principal, setPrincipal] = useState('');
   const [interest, setInterest] = useState('');
   const [date, setDate] = useState(todayISO());
   const [method, setMethod] = useState<FundsAccount>('CASH');
   const [notes, setNotes] = useState('');
-  const tooMuch = !!loan && num(principal) > loan.outstanding + 0.005;
-  const canSave = !!loan && num(principal) + num(interest) > 0 && !tooMuch;
+  const tooMuch = !!lender && num(principal) > lender.outstanding + 0.005;
+  const canSave = !!lender && num(principal) + num(interest) > 0 && !tooMuch;
 
   const save = () => {
-    if (!loan) return;
-    repay.mutate(
-      { id: loan.id, dto: { date, principal: num(principal), interest: num(interest), method, notes: notes.trim() || undefined } },
+    if (!lender) return;
+    pay.mutate(
+      { lender: lender.name, date, principal: num(principal), interest: num(interest), method, notes: notes.trim() || undefined },
       {
         onSuccess: () => {
           setPrincipal('');
@@ -235,38 +373,38 @@ function RepayDialog({ loan, onClose }: { loan: Loan | null; onClose: () => void
   };
 
   return (
-    <Dialog open={!!loan} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={!!lender} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Repay loan{loan ? ` from ${loan.lender}` : ''}</DialogTitle>
+          <DialogTitle>Record payment{lender ? ` to ${lender.name}` : ''}</DialogTitle>
         </DialogHeader>
-        {loan && <p className="text-sm text-muted-foreground">Outstanding: {money(loan.outstanding)}. Principal reduces the loan; interest is an expense.</p>}
+        {lender && <p className="text-sm text-muted-foreground">Remaining: {money(lender.outstanding)}. The payment clears the oldest loans first; interest is an expense.</p>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="repPrincipal">Principal paid</Label>
-            <Input id="repPrincipal" type="number" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
-            {tooMuch && <p className="text-xs text-destructive">More than is outstanding.</p>}
+            <Label htmlFor="payPrincipal">Amount paid</Label>
+            <Input id="payPrincipal" type="number" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+            {tooMuch && <p className="text-xs text-destructive">More than is remaining.</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="repInterest">Interest paid</Label>
-            <Input id="repInterest" type="number" min="0" step="0.01" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} />
+            <Label htmlFor="payInterest">Interest paid</Label>
+            <Input id="payInterest" type="number" min="0" step="0.01" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} />
           </div>
           <FundsSelect label="Paid from" value={method} onChange={setMethod} />
           <div className="space-y-1.5">
-            <Label htmlFor="repDate">Date</Label>
-            <Input id="repDate" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Label htmlFor="payDate">Date</Label>
+            <Input id="payDate" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="repNotes">Notes</Label>
-            <Input id="repNotes" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Label htmlFor="payNotes">Notes</Label>
+            <Input id="payNotes" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={!canSave || repay.isPending} onClick={save}>
-            {repay.isPending ? 'Saving...' : 'Record Repayment'}
+          <Button disabled={!canSave || pay.isPending} onClick={save}>
+            {pay.isPending ? 'Saving...' : 'Record payment'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -277,32 +415,31 @@ function RepayDialog({ loan, onClose }: { loan: Loan | null; onClose: () => void
 export default function LoansPage() {
   const { has } = usePermissions();
   const { branchId } = useBranchFilter();
-  const { loans, isLoading, error } = useLoans(branchId);
-  const shown = useShownRows(loans);
+  const { lenders, isLoading, error } = useLenders(branchId);
+  const shown = useShownRows(lenders);
   const [newOpen, setNewOpen] = useState(false);
-  const [repaying, setRepaying] = useState<Loan | null>(null);
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [paying, setPaying] = useState<Lender | null>(null);
+  const [viewingKey, setViewingKey] = useState<string | null>(null);
   const canCreate = has('acc_loans:create');
 
   const totals = useMemo(
     () => ({
-      borrowed: shown.rows.reduce((n, l) => n + l.principal, 0),
-      repaid: shown.rows.reduce((n, l) => n + l.principalRepaid, 0),
-      outstanding: shown.rows.reduce((n, l) => n + l.outstanding, 0),
+      borrowed: shown.rows.reduce((n, l) => n + l.totalBorrowed, 0),
+      paid: shown.rows.reduce((n, l) => n + l.principalRepaid, 0),
+      remaining: shown.rows.reduce((n, l) => n + l.outstanding, 0),
       interest: shown.rows.reduce((n, l) => n + l.interestPaid, 0),
     }),
     [shown.rows],
   );
 
-  const columns = useMemo<ColumnDef<Loan>[]>(
+  const columns = useMemo<ColumnDef<Lender>[]>(
     () => [
-      { accessorKey: 'loanNumber', header: 'Loan #' },
-      { accessorKey: 'lender', header: 'Lender' },
-      { accessorKey: 'loanDate', header: 'Date', cell: ({ getValue }) => new Date(getValue() as string).toLocaleDateString() },
-      { accessorKey: 'principal', header: 'Borrowed', cell: ({ getValue }) => money(getValue() as number) },
-      { accessorKey: 'principalRepaid', header: 'Repaid', cell: ({ getValue }) => money(getValue() as number) },
+      { accessorKey: 'name', header: 'Lender' },
+      { accessorKey: 'loanCount', header: 'Loans' },
+      { accessorKey: 'totalBorrowed', header: 'Total borrowed', cell: ({ getValue }) => money(getValue() as number) },
+      { accessorKey: 'principalRepaid', header: 'Paid', cell: ({ getValue }) => money(getValue() as number) },
       { accessorKey: 'interestPaid', header: 'Interest paid', cell: ({ getValue }) => money(getValue() as number) },
-      { accessorKey: 'outstanding', header: 'Outstanding', cell: ({ getValue }) => money(getValue() as number) },
+      { accessorKey: 'outstanding', header: 'Remaining', cell: ({ getValue }) => money(getValue() as number) },
       {
         accessorKey: 'status',
         header: 'Status',
@@ -319,10 +456,10 @@ export default function LoansPage() {
               disabled={!canCreate}
               onClick={(e) => {
                 e.stopPropagation();
-                setRepaying(row.original);
+                setPaying(row.original);
               }}
             >
-              Repay
+              Record payment
             </Button>
           ) : null,
       },
@@ -337,28 +474,20 @@ export default function LoansPage() {
         report={
           <ReportButton
             title="Loans"
+            subtitle="By date"
             summary={[
-              ['Loans', shown.rows.length],
+              ['Lenders', shown.rows.length],
               ['Total borrowed', money(totals.borrowed)],
-              ['Principal repaid', money(totals.repaid)],
-              ['Outstanding', money(totals.outstanding)],
+              ['Paid', money(totals.paid)],
+              ['Remaining', money(totals.remaining)],
               ['Interest paid', money(totals.interest)],
             ]}
-            totalColumns={['Borrowed', 'Repaid', 'Interest paid', 'Outstanding']}
-            rows={shown.rows.map((l) => ({
-              'Loan #': l.loanNumber ?? '',
-              Lender: l.lender,
-              Date: new Date(l.loanDate).toLocaleDateString('en-CA'),
-              Borrowed: money(l.principal),
-              Repaid: money(l.principalRepaid),
-              'Interest paid': money(l.interestPaid),
-              Outstanding: money(l.outstanding),
-              Status: l.status,
-            }))}
+            totalColumns={['Borrowed', 'Paid', 'Interest']}
+            rows={dateWiseRows(shown.rows)}
           />
         }
         title="Loans"
-        description="Money you borrowed, what you have repaid, and the interest paid."
+        description="Money you borrowed from each lender, what you have paid back, and what is left."
         actions={
           <Button disabled={!canCreate} onClick={() => setNewOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
@@ -377,10 +506,10 @@ export default function LoansPage() {
       {!isLoading && (
         <StatCards
           items={[
-            { title: 'Loans', value: shown.rows.length, count: true },
+            { title: 'Lenders', value: shown.rows.length, count: true },
             { title: 'Total borrowed', value: totals.borrowed },
-            { title: 'Principal repaid', value: totals.repaid },
-            { title: 'Outstanding', value: totals.outstanding, hint: 'Owed (Loans Payable)' },
+            { title: 'Paid', value: totals.paid },
+            { title: 'Remaining', value: totals.remaining, hint: 'Owed (Loans Payable)' },
             { title: 'Interest paid', value: totals.interest, hint: 'Shown in Profit & Loss' },
           ]}
         />
@@ -394,24 +523,24 @@ export default function LoansPage() {
         <DataTable
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
-          data={loans}
-          onRowClick={(l) => setViewingId(l.id)}
-          searchPlaceholder="Search loans..."
+          data={lenders}
+          onRowClick={(l) => setViewingKey(l.key)}
+          searchPlaceholder="Search lenders..."
           emptyMessage="No loans yet. Use Record Loan."
         />
       )}
 
       <NewLoanDialog open={newOpen} onOpenChange={setNewOpen} />
-      <LoanDetailDialog
-        loan={loans.find((l) => l.id === viewingId) ?? null}
-        onClose={() => setViewingId(null)}
-        canRepay={canCreate}
-        onRepay={(l) => {
-          setViewingId(null);
-          setRepaying(l);
+      <LenderDetailDialog
+        lender={lenders.find((l) => l.key === viewingKey) ?? null}
+        onClose={() => setViewingKey(null)}
+        canPay={canCreate}
+        onPay={(l) => {
+          setViewingKey(null);
+          setPaying(l);
         }}
       />
-      <RepayDialog loan={repaying} onClose={() => setRepaying(null)} />
+      <PayDialog lender={paying} onClose={() => setPaying(null)} />
     </PageAccessGuard>
   );
 }

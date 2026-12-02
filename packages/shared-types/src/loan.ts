@@ -46,3 +46,46 @@ export interface CreateLoanRepaymentRequest {
   method: FundsAccount;
   notes?: string;
 }
+
+/** One payment to a lender. When it was spread over several loans it is still one line here. */
+export interface LenderPayment {
+  id: string;
+  date: string;
+  principal: number;
+  interest: number;
+  method: FundsAccount;
+  notes?: string;
+}
+
+/** Everything borrowed from one lender (all their loans together) and what has been paid back. */
+export interface Lender {
+  /** Lower-cased name; identifies the lender. */
+  key: string;
+  name: string;
+  loanCount: number;
+  totalBorrowed: number;
+  principalRepaid: number;
+  interestPaid: number;
+  /** What is still owed: borrowed minus the principal repaid. */
+  outstanding: number;
+  status: 'ACTIVE' | 'PAID';
+  /** Each time money was borrowed, oldest first. */
+  loans: Loan[];
+  /** Each payment made, oldest first. */
+  payments: LenderPayment[];
+}
+
+export interface CreateLenderRequest {
+  name: string;
+}
+
+/** A payment to a lender; it clears their oldest loans first. */
+export interface CreateLenderPaymentRequest {
+  lender: string;
+  date?: string;
+  /** Reduces what is owed; at most the lender's outstanding. */
+  principal: number;
+  interest?: number;
+  method: FundsAccount;
+  notes?: string;
+}

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { LoansService } from './loans.service';
+import { LendersService } from './lenders.service';
 import { CreateLoanDto, CreateLoanRepaymentDto } from './dto/loan.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -8,7 +9,10 @@ import type { AuthenticatedUser } from '@medicore/shared-types';
 
 @Controller('accounting/loans')
 export class LoansController {
-  constructor(private readonly loansService: LoansService) {}
+  constructor(
+    private readonly loansService: LoansService,
+    private readonly lendersService: LendersService,
+  ) {}
 
   @RequirePermission('acc_loans:read')
   @Get()
@@ -21,7 +25,9 @@ export class LoansController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLoanDto) {
-    const loan = await this.loansService.create(user.tenantId, resolveCreateBranch(user, dto.branchId), user.userId, dto);
+    // Same lender, same spelling, whatever case it was typed in.
+    const lender = await this.lendersService.ensure(user.tenantId, dto.lender);
+    const loan = await this.loansService.create(user.tenantId, resolveCreateBranch(user, dto.branchId), user.userId, { ...dto, lender });
     return this.loansService.toResponse(loan);
   }
 

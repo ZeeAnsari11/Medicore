@@ -19,6 +19,7 @@ import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { CashReceipt, CashReceiptSchema } from '../sales/schemas/cash-receipt.schema';
 import { CashPayment, CashPaymentSchema } from '../purchases/cash-payments/cash-payment.schema';
 import { Loan, LoanSchema } from './schemas/loan.schema';
+import { Lender, LenderSchema } from './schemas/lender.schema';
 import { FixedAsset, FixedAssetSchema } from './schemas/fixed-asset.schema';
 import { SequenceModule } from '../../common/sequence/sequence.module';
 import { AccountingPostingService } from './accounting-posting.service';
@@ -43,6 +44,8 @@ import { LedgerExportService } from './ledger-export.service';
 import { LedgersController } from './ledgers.controller';
 import { LoansService } from './loans.service';
 import { LoansController } from './loans.controller';
+import { LendersService } from './lenders.service';
+import { LendersController } from './lenders.controller';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetsController } from './fixed-assets.controller';
 
@@ -70,6 +73,7 @@ import { RolesModule } from '../roles/roles.module';
       { name: CashReceipt.name, schema: CashReceiptSchema },
       { name: CashPayment.name, schema: CashPaymentSchema },
       { name: Loan.name, schema: LoanSchema },
+      { name: Lender.name, schema: LenderSchema },
       { name: FixedAsset.name, schema: FixedAssetSchema },
     ]),
     SequenceModule,
@@ -89,6 +93,7 @@ import { RolesModule } from '../roles/roles.module';
     LedgersService,
     LedgerExportService,
     LoansService,
+    LendersService,
     FixedAssetsService,
   ],
   controllers: [
@@ -103,6 +108,7 @@ import { RolesModule } from '../roles/roles.module';
     LedgerReportsController,
     LedgersController,
     LoansController,
+    LendersController,
     FixedAssetsController,
   ],
   exports: [

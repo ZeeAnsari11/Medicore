@@ -25,6 +25,10 @@ export class LoanRepaymentEntry {
 
   @Prop({ required: true, type: String })
   journalEntryId: string;
+
+  /** Set when one payment to a lender was spread over several of its loans: those entries share it. */
+  @Prop({ type: String })
+  paymentId?: string;
 }
 
 export const LoanRepaymentEntrySchema = SchemaFactory.createForClass(LoanRepaymentEntry);

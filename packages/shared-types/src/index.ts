@@ -185,6 +185,16 @@ export type {
   SupplySummaryCity,
   SupplySummaryReport,
 } from './supply-report';
-export type { FundsAccount, Loan, LoanRepayment, CreateLoanRequest, CreateLoanRepaymentRequest } from './loan';
+export type {
+  FundsAccount,
+  Loan,
+  LoanRepayment,
+  CreateLoanRequest,
+  CreateLoanRepaymentRequest,
+  Lender,
+  LenderPayment,
+  CreateLenderRequest,
+  CreateLenderPaymentRequest,
+} from './loan';
 export type { AssetSource, FixedAsset, CreateFixedAssetRequest, DisposeFixedAssetRequest } from './fixed-asset';
 export { NO_CITY_FILTER, NO_TERRITORY_FILTER, territoriesOfCities } from './supply-report';
