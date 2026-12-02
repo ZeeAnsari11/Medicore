@@ -381,7 +381,7 @@ function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { le
                 <Input id="loanReportTo" type="date" className="w-40" min={from || undefined} value={to} onChange={(e) => setTo(e.target.value)} />
               </div>
               <ReportButton
-                title={`Loans - ${lender.name}`}
+                title={`Loan - ${lender.name}`}
                 subtitle={ranged ? `${from || 'start'} to ${to || 'today'}` : 'All dates'}
                 summary={
                   ranged

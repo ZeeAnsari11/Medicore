@@ -47,10 +47,13 @@ function totalsRow(rows: Array<Record<string, Cell>>, columns: string[] | undefi
   if (!columns?.length || rows.length === 0) return null;
   const heads = Object.keys(rows[0]);
   const row: Record<string, Cell> = {};
+  const hasDecimals = (h: string) => rows.some((r) => typeof r[h] === 'string' && /\.\d/.test(r[h] as string));
+  // A column left blank throughout (e.g. no interest paid) still totals as 0.00 when its neighbours show cents.
+  const anyDecimals = columns.some(hasDecimals);
   heads.forEach((h, i) => {
     if (columns.includes(h)) {
       const sum = Math.round(rows.reduce((n, r) => n + toNumber(r[h]), 0) * 100) / 100;
-      const decimals = rows.some((r) => typeof r[h] === 'string' && /\.\d/.test(r[h] as string));
+      const decimals = hasDecimals(h) || (anyDecimals && rows.every((r) => r[h] === '' || r[h] === null || r[h] === undefined));
       row[h] = decimals ? sum.toFixed(2) : sum;
     } else row[h] = i === 0 ? 'Total' : '';
   });
@@ -69,6 +72,13 @@ function printReport(
   const printDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-');
   const heads = Object.keys(rows[0] ?? {});
   const numeric = (v: Cell) => typeof v === 'number' || (typeof v === 'string' && /^-?[\d,]+(\.\d+)?$/.test(v.trim()));
+  // A column is right-aligned (header and every cell) when everything filled in it is a number; blank cells don't count.
+  const numericColumns = new Set(
+    heads.filter((h) => {
+      const filled = rows.map((r) => r[h]).filter((v) => v !== '' && v !== null && v !== undefined);
+      return filled.length > 0 && filled.every(numeric);
+    }),
+  );
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     body{font:12px/1.4 system-ui,sans-serif;margin:24px;color:#111}
     .biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:4px 0 14px}
@@ -92,8 +102,8 @@ function printReport(
       <div class="r"><div>${esc(header.period)}</div><div>${esc(header.branch)}</div></div>
     </div>
     ${summary?.length ? `<div class="sum">${summary.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
-    <table><thead><tr>${heads.map((h) => `<th${numeric(rows[0][h]) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r) => `<tr>${heads.map((h) => `<td${numeric(r[h]) ? ' class="n"' : ''}>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody>${total ? `<tfoot><tr>${heads.map((h) => `<td${numeric(total[h]) ? ' class="n"' : ''}>${esc(total[h])}</td>`).join('')}</tr></tfoot>` : ''}</table>
+    <table><thead><tr>${heads.map((h) => `<th${numericColumns.has(h) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${heads.map((h) => `<td${numericColumns.has(h) ? ' class="n"' : ''}>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody>${total ? `<tfoot><tr>${heads.map((h) => `<td${numericColumns.has(h) || numeric(total[h]) ? ' class="n"' : ''}>${esc(total[h])}</td>`).join('')}</tr></tfoot>` : ''}</table>
     <div class="foot">${rows.length} row${rows.length === 1 ? '' : 's'} · Generated ${new Date().toLocaleString()}</div>
     <div class="pf"><span>${header.preparedBy ? `Prepared By: ${esc(header.preparedBy)}` : ''}</span><span>Print Date: ${esc(printDate)}</span><span></span></div>
     <script>window.onload=function(){window.print()}</script>
