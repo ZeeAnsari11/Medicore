@@ -13,6 +13,8 @@ export interface ComboboxOption {
   label: string;
   /** A place shown as a pin chip after the label (e.g. a customer's territory); searched together with the label. */
   place?: string;
+  /** Short detail shown right after the label (e.g. a product's packing); searched together with the label. */
+  detail?: string;
   /** Secondary text shown beside the label (e.g. a product's generic name); searchable when `hintSearchLabel` is on. */
   hint?: string;
 }
@@ -77,7 +79,7 @@ export function ComboboxWithCreate({
   const selected = options.find((option) => option.value === value);
   const needle = search.toLowerCase();
   const filtered = search
-    ? options.filter((option) => (byHint ? (option.hint ?? '') : `${option.label} ${option.place ?? ''}`).toLowerCase().includes(needle))
+    ? options.filter((option) => (byHint ? (option.hint ?? '') : `${option.label} ${option.detail ?? ''} ${option.place ?? ''}`).toLowerCase().includes(needle))
     : options;
 
   // The optional "Create new" row is the last keyboard-reachable row.
@@ -207,7 +209,10 @@ export function ComboboxWithCreate({
               )}
             >
               <Check className={cn('mt-0.5 size-4 shrink-0', option.value === value ? 'opacity-100' : 'opacity-0')} />
-              <span className={cn('min-w-0 flex-1 break-words', option.place ? 'font-medium' : 'truncate')}>{option.label}</span>
+              <span className={cn('min-w-0 flex-1 break-words', option.place ? 'font-medium' : 'truncate')}>
+                {option.label}
+                {option.detail && <span className="ml-2 text-xs text-muted-foreground">{option.detail}</span>}
+              </span>
               {option.place && <PlaceChip className="ml-2 max-w-[45%] shrink-0 self-start">{option.place}</PlaceChip>}
               {option.hint && <span className="ml-2 max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{option.hint}</span>}
             </button>

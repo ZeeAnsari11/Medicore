@@ -221,7 +221,7 @@ export function PurchaseEntryRow({
               e.preventDefault();
               focusId(IDS.batchNumber);
             }}
-            options={products.map((p) => ({ value: p.id, label: p.name, hint: p.genericName }))}
+            options={products.map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName }))}
             hintSearchLabel="Search by generic name"
             placeholder={vendorSelected ? 'Search product' : 'Select a vendor first'}
             disabled={!vendorSelected}
