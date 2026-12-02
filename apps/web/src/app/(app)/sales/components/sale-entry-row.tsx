@@ -275,7 +275,7 @@ export function SaleEntryRow({
               // The effect above moves focus on; don't let the popover hand it back to the trigger.
               if (focusBatchPending.current) e.preventDefault();
             }}
-            options={products.map((p) => ({ value: p.id, label: p.name, hint: p.genericName }))}
+            options={products.map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName }))}
             hintSearchLabel="Search by generic name"
             placeholder="Search product"
             onCreateNew={() => setProductDialogOpen(true)}
