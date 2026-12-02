@@ -253,7 +253,7 @@ export function SaleEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_3.75rem_3.75rem_5rem_3.75rem_3.75rem_4.5rem_auto]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_3.75rem_3.75rem_5rem_3.75rem_3.75rem_4.5rem_2.25rem]">
         <div className="col-span-1 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -470,10 +470,9 @@ export function SaleEntryRow({
 
         <div className="col-span-2 space-y-1 @min-[960px]:col-span-1">
           <Label className="invisible text-xs">Add</Label>
-          <Button type="button" size="sm" className="h-9" onClick={commit}>
-            <Plus className="h-3.5 w-3.5 @min-[1100px]:mr-1" />
-            {/* Just the + while the row is tight; the word returns once there is room. */}
-            <span className="sr-only @min-[1100px]:not-sr-only">{editing ? 'Update' : 'Add'}</span>
+          {/* Just the +, so the room goes to the product name. */}
+          <Button type="button" size="icon" className="size-9" aria-label={editing ? 'Update line' : 'Add line'} title={editing ? 'Update line' : 'Add line'} onClick={commit}>
+            <Plus className="h-4 w-4" />
           </Button>
         </div>
       </div>
