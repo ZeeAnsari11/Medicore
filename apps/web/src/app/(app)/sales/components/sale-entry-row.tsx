@@ -116,6 +116,9 @@ export function SaleEntryRow({
     [batches, restoreByBatch, lines, editing?.groupId],
   );
   const totalAvailable = available.reduce((sum, b) => sum + b.quantity, 0);
+  // Qty and bonus can never be more than what is in stock, so no more digits than that can be typed (and they stay readable).
+  const maxDigits = draft.productId && !batchesLoading ? Math.max(String(totalAvailable).length, 1) : 7;
+  const limitDigits = (typed: string) => typed.replace(/\D/g, '').slice(0, maxDigits);
   // Falls back to the nearest-expiry batch until the user picks one (or the picked one runs out).
   const batchId = available.some((b) => b.id === draft.batchId) ? draft.batchId : (available[0]?.id ?? '');
 
@@ -253,7 +256,7 @@ export function SaleEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_3.75rem_3.75rem_5rem_3.75rem_3.75rem_4.5rem_2.25rem]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_4.5rem_3.75rem_5rem_3.75rem_3.75rem_5rem_2.25rem]">
         <div className="col-span-1 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -383,7 +386,7 @@ export function SaleEntryRow({
             className="h-9 text-sm"
             aria-invalid={invalid('quantity')}
             value={draft.quantity}
-            onChange={(e) => set({ quantity: e.target.value })}
+            onChange={(e) => set({ quantity: limitDigits(e.target.value) })}
             onKeyDown={onEnter(IDS.bonusQuantity)}
           />
           {draft.productId && !batchesLoading && (
@@ -401,7 +404,7 @@ export function SaleEntryRow({
             className="h-9 text-sm"
             aria-invalid={invalid('bonusQuantity')}
             value={draft.bonusQuantity}
-            onChange={(e) => set({ bonusQuantity: e.target.value })}
+            onChange={(e) => set({ bonusQuantity: limitDigits(e.target.value) })}
             onKeyDown={onEnter(IDS.unitPrice)}
           />
           <p className="text-[11px] leading-tight text-muted-foreground">Free units</p>
@@ -465,7 +468,9 @@ export function SaleEntryRow({
 
         <div className="col-span-4 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Total</Label>
-          <div className="flex h-9 items-center text-sm font-medium tabular-nums">{preview.toFixed(2)}</div>
+          <div className="flex h-9 min-w-0 items-center overflow-hidden text-sm font-medium tabular-nums" title={preview.toFixed(2)}>
+            <span className="truncate">{preview.toFixed(2)}</span>
+          </div>
         </div>
 
         <div className="col-span-2 space-y-1 @min-[960px]:col-span-1">
