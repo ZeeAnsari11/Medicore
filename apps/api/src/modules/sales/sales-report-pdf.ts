@@ -30,6 +30,10 @@ const remainingOf = (s: Sale) => {
   return Math.max(round2(net - (s.amountPaid - (s.refundedTotal ?? 0))), 0);
 };
 
+/** An invoice paid (even partly) from the customer's advance says so: "PAID (ADVANCE)". */
+const paymentStatusOf = (s: Sale) =>
+  (s.advanceApplied ?? 0) > 0 ? (s.paymentStatus === 'PAID' ? 'PAID (ADVANCE)' : `${s.paymentStatus} (ADV)`) : s.paymentStatus;
+
 const returnStatusOf = (s: Sale) => (s.returnStatus === 'FULL' ? 'Full return' : s.returnStatus === 'PARTIAL' ? 'Partial return' : '');
 
 interface Column {
@@ -38,27 +42,30 @@ interface Column {
   align: 'left' | 'right';
   /** Left inset for a left-aligned column that follows a right-aligned one, so their text doesn't touch. */
   pad?: number;
+  /** Long text: wraps over up to three lines instead of being cut off (the row grows to fit). */
+  wrap?: boolean;
   value: (s: Sale) => string;
 }
 
 // Landscape A4 with 40pt margins leaves 762pt.
 const COLUMNS: Column[] = [
-  { header: 'Inv #', width: 50, align: 'left', value: (s) => s.invoiceNumber },
-  { header: 'Date', width: 56, align: 'left', value: (s) => day(s.saleDate) },
-  { header: 'Customer', width: 94, align: 'left', value: (s) => s.customerName ?? 'Walk-in' },
-  { header: 'Order Booker', width: 82, align: 'left', value: (s) => s.orderBookerName ?? '' },
-  { header: 'Gross Sale', width: 62, align: 'right', value: (s) => money(s.grandTotal) },
-  { header: 'Sale Return', width: 62, align: 'right', value: (s) => money(s.returnedTotal ?? 0) },
+  { header: 'Inv #', width: 44, align: 'left', value: (s) => s.invoiceNumber },
+  { header: 'Date', width: 52, align: 'left', value: (s) => day(s.saleDate) },
+  { header: 'Customer', width: 76, align: 'left', value: (s) => s.customerName ?? 'Walk-in' },
+  { header: 'Order Booker', width: 66, align: 'left', value: (s) => s.orderBookerName ?? '' },
+  { header: 'Gross Sale', width: 52, align: 'right', value: (s) => money(s.grandTotal) },
+  { header: 'Sale Return', width: 56, align: 'right', value: (s) => money(s.returnedTotal ?? 0) },
   {
     header: 'Net Sale / Payable',
     width: 80,
     align: 'right',
     value: (s) => money(round2(s.grandTotal - (s.returnedTotal ?? 0))),
   },
-  { header: 'Paid', width: 62, align: 'right', value: (s) => money(s.amountPaid) },
-  { header: 'Remaining Bal', width: 72, align: 'right', value: (s) => money(remainingOf(s)) },
-  { header: 'Payment Status', width: 80, align: 'left', pad: 8, value: (s) => s.paymentStatus },
+  { header: 'Paid', width: 52, align: 'right', value: (s) => money(s.amountPaid) },
+  { header: 'Remaining Bal', width: 64, align: 'right', value: (s) => money(remainingOf(s)) },
+  { header: 'Payment Status', width: 80, align: 'left', pad: 8, value: (s) => paymentStatusOf(s) },
   { header: 'Return Status', width: 62, align: 'left', value: (s) => returnStatusOf(s) },
+  { header: 'Remarks', width: 78, align: 'left', wrap: true, value: (s) => s.notes ?? '' },
 ];
 const TABLE_WIDTH = COLUMNS.reduce((w, c) => w + c.width, 0);
 
@@ -136,17 +143,24 @@ export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
       .fillColor('#000')
       .font(bold ? 'Helvetica-Bold' : 'Helvetica')
       .fontSize(8);
+    // A wrapped cell (remarks) makes its row taller: up to three lines.
+    const lineHeight = doc.currentLineHeight();
+    const rowHeight = Math.max(
+      14,
+      ...COLUMNS.map((c, i) =>
+        c.wrap ? Math.min(doc.heightOfString(values[i] ?? '', { width: c.width - 4 }), lineHeight * 3) + 6 : 0,
+      ),
+    );
     let x = left;
     COLUMNS.forEach((c, i) => {
       doc.text(values[i] ?? '', x + 2 + (c.pad ?? 0), y, {
         width: c.width - 4 - (c.pad ?? 0),
         align: c.align,
-        lineBreak: false,
-        ellipsis: true,
+        ...(c.wrap ? { height: lineHeight * 3, ellipsis: true } : { lineBreak: false, ellipsis: true }),
       });
       x += c.width;
     });
-    doc.y = y + 14;
+    doc.y = y + rowHeight;
     doc
       .moveTo(left, doc.y - 2)
       .lineTo(left + TABLE_WIDTH, doc.y - 2)

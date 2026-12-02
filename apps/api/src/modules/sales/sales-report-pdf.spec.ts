@@ -34,6 +34,16 @@ const base = {
 };
 
 describe('buildSalesReportPdf', () => {
+  it('renders an advance-paid invoice and a long remark', async () => {
+    const pdf = await render(
+      buildSalesReportPdf({
+        ...base,
+        rows: [sale(4, { advanceApplied: 360, amountPaid: 360, paymentStatus: 'PAID', notes: 'Deliver on Monday morning, call before arriving at the shop' } as Partial<Sale>)],
+      }),
+    );
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
   it('renders a PDF for the matching sales', async () => {
     const pdf = await render(buildSalesReportPdf({ ...base, rows: [sale(3)] }));
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
