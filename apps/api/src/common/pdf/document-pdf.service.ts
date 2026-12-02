@@ -280,6 +280,11 @@ export class DocumentPdfService {
         doc.addPage();
         y = pageHeader() + 6;
       }
+      // A line with a discount or bonus is highlighted: a soft yellow band behind its row.
+      if (item.discountPercent || item.bonus) {
+        doc.save().rect(50, y - 3, 495, rowHeight).fill('#fff3c4').restore();
+        doc.fillColor('#000000');
+      }
       const cell = (key: string, text: string) => {
         const c = columns[key];
         if (!c) return;

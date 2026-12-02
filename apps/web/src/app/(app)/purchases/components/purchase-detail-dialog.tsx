@@ -203,7 +203,8 @@ export function PurchaseDetailDialog({
               </TableHeader>
               <TableBody>
                 {purchase.items.map((item, i) => (
-                  <TableRow key={i}>
+                  // A line with a discount is highlighted.
+                  <TableRow key={i} className={(item.discountPercent ?? 0) > 0 ? 'bg-amber-100/70 hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20' : undefined}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                     <TableCell className="font-medium">{item.productName ?? item.productId}</TableCell>
                     {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
