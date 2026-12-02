@@ -318,16 +318,14 @@ export default function SalesPage() {
               <SelectItem value={ReturnStatus.FULL}>Fully returned</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={remarksFilter} onValueChange={setRemarksFilter}>
-            <SelectTrigger className={`w-52 ${active(remarksFilter !== ALL)}`} aria-label="Have Remarks">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Have Remarks: All</SelectItem>
-              <SelectItem value="true">Have Remarks: True</SelectItem>
-              <SelectItem value="false">Have Remarks: False</SelectItem>
-            </SelectContent>
-          </Select>
+          <label className={`flex h-10 items-center gap-2 rounded-md border px-3 text-sm ${remarksFilter !== ALL ? 'border-primary' : 'border-input'}`}>
+            <Switch
+              aria-label="Have Remarks"
+              checked={remarksFilter !== ALL}
+              onCheckedChange={(on) => setRemarksFilter(on ? 'true' : ALL)}
+            />
+            Have Remarks
+          </label>
           <label className={`flex h-10 items-center gap-2 rounded-md border px-3 text-sm ${advanceFilter !== ALL ? 'border-primary' : 'border-input'}`}>
             <Switch
               aria-label="Advance"
