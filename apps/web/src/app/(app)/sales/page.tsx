@@ -24,6 +24,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Switch,
   type ColumnDef,
   FilterPanel,
   CollapsibleSection,
@@ -327,15 +328,14 @@ export default function SalesPage() {
               <SelectItem value="false">Have Remarks: False</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={advanceFilter} onValueChange={setAdvanceFilter}>
-            <SelectTrigger className={`w-44 ${active(advanceFilter !== ALL)}`} aria-label="Advance">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Advance: All</SelectItem>
-              <SelectItem value="true">Advance: True</SelectItem>
-            </SelectContent>
-          </Select>
+          <label className={`flex h-10 items-center gap-2 rounded-md border px-3 text-sm ${advanceFilter !== ALL ? 'border-primary' : 'border-input'}`}>
+            <Switch
+              aria-label="Advance"
+              checked={advanceFilter !== ALL}
+              onCheckedChange={(on) => setAdvanceFilter(on ? 'true' : ALL)}
+            />
+            Advance
+          </label>
           {/* From and To stay together: they wrap onto a new line as a pair, never one above the other. */}
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
