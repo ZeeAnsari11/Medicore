@@ -3,7 +3,7 @@ import { LendersService } from './lenders.service';
 import { CreateLenderDto, CreateLenderPaymentDto } from './dto/lender.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
-import { resolveBranchScope } from '../../common/branch/branch-scope.util';
+import { resolveBranchScope, resolveCreateBranch } from '../../common/branch/branch-scope.util';
 import type { AuthenticatedUser } from '@medicore/shared-types';
 
 @Controller('accounting/lenders')
@@ -20,14 +20,14 @@ export class LendersController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLenderDto) {
-    return { name: await this.lendersService.ensure(user.tenantId, dto.name) };
+    return { name: await this.lendersService.ensure(user.tenantId, resolveCreateBranch(user, dto.branchId), dto.name) };
   }
 
   @RequirePermission('acc_loans:create')
   @Post('payments')
   @HttpCode(HttpStatus.CREATED)
-  async pay(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLenderPaymentDto, @Query('branchId') branchId?: string) {
-    await this.lendersService.pay(user.tenantId, resolveBranchScope(user, branchId), user.userId, dto);
+  async pay(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLenderPaymentDto) {
+    await this.lendersService.pay(user.tenantId, resolveCreateBranch(user, dto.branchId), user.userId, dto);
     return { ok: true };
   }
 }

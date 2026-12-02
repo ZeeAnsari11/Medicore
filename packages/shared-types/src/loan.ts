@@ -59,8 +59,10 @@ export interface LenderPayment {
 
 /** Everything borrowed from one lender (all their loans together) and what has been paid back. */
 export interface Lender {
-  /** Lower-cased name; identifies the lender. */
+  /** Identifies the lender: its branch and lower-cased name. */
   key: string;
+  /** A lender belongs to one branch. */
+  branchId: string;
   name: string;
   loanCount: number;
   totalBorrowed: number;
@@ -77,10 +79,13 @@ export interface Lender {
 
 export interface CreateLenderRequest {
   name: string;
+  branchId?: string;
 }
 
 /** A payment to a lender; it clears their oldest loans first. */
 export interface CreateLenderPaymentRequest {
+  /** The branch the lender belongs to. */
+  branchId?: string;
   lender: string;
   date?: string;
   /** Reduces what is owed; at most the lender's outstanding. */

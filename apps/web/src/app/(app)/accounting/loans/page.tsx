@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AlertCircle, Plus } from 'lucide-react';
 import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
@@ -37,6 +37,7 @@ import {
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useBranchFieldValue } from '@/hooks/use-branch-field';
 import { useLoans } from '@/hooks/use-loans';
+import { useBranches } from '@/hooks/use-branches';
 import { useLenders } from '@/hooks/use-lenders';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { FundsAccount, Lender } from '@medicore/shared-types';
@@ -72,6 +73,8 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
   const [loanDate, setLoanDate] = useState(todayISO());
   const [method, setMethod] = useState<FundsAccount>('CASH');
   const [notes, setNotes] = useState('');
+  // A lender belongs to one branch: only the chosen branch's lenders are offered.
+  const branchLenders = lenders.filter((l) => l.branchId === branch.value);
   const canSave = !!branch.value && lender.trim() !== '' && num(principal) > 0;
 
   // The error toast comes from the hook; the dialog stays open so nothing typed is lost.
@@ -96,15 +99,25 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         </DialogHeader>
         <p className="text-sm text-muted-foreground">Money you borrowed. It goes into Cash or Bank and is owed as Loans Payable.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <BranchField field={branch.field} value={branch.value} onChange={branch.setValue} error={branch.error} id="loanBranch" />
+          <BranchField
+            field={branch.field}
+            value={branch.value}
+            onChange={(id) => {
+              branch.setValue(id);
+              setLender('');
+            }}
+            error={branch.error}
+            id="loanBranch"
+          />
           <div className="space-y-1.5">
             <Label htmlFor="lender">Lender</Label>
             <ComboboxWithCreate
               id="lender"
-              options={lenders.map((l) => ({ value: l.name, label: l.name }))}
+              options={branchLenders.map((l) => ({ value: l.name, label: l.name }))}
               value={lender}
               onChange={setLender}
-              placeholder={lenders.length ? 'Select lender' : 'Add one with "New lender"'}
+              disabled={!branch.value}
+              placeholder={!branch.value ? 'Choose a branch first' : branchLenders.length ? 'Select lender' : 'Add one with "New lender"'}
               searchPlaceholder="Search lenders..."
               emptyMessage="No lenders yet."
               onCreateNew={(term) => setNewLender(term)}
@@ -135,6 +148,7 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         </DialogFooter>
       </DialogContent>
       <NewLenderDialog
+        branchId={branch.value}
         initialName={newLender}
         onClose={() => setNewLender(null)}
         onCreated={(name) => {
@@ -147,7 +161,7 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 }
 
 /** Quick-create over the Record Loan form. */
-function NewLenderDialog({ initialName, onClose, onCreated }: { initialName: string | null; onClose: () => void; onCreated: (name: string) => void }) {
+function NewLenderDialog({ branchId, initialName, onClose, onCreated }: { branchId: string; initialName: string | null; onClose: () => void; onCreated: (name: string) => void }) {
   const { createLender } = useLenders(null);
   const [name, setName] = useState('');
   // Start from what was typed in the search box each time it opens.
@@ -157,7 +171,7 @@ function NewLenderDialog({ initialName, onClose, onCreated }: { initialName: str
     setName(initialName ?? '');
   }
   const save = () =>
-    createLender.mutate({ name: name.trim() }, { onSuccess: (created) => onCreated(created.name) });
+    createLender.mutate({ name: name.trim(), branchId }, { onSuccess: (created) => onCreated(created.name) });
 
   return (
     <Dialog open={initialName !== null} onOpenChange={(o) => !o && onClose()}>
@@ -188,53 +202,55 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
 const dateKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
 
 /** Every borrowing and every payment of the given lenders in date order, with each lender's running balance. */
-function dateWiseRows(lenders: Lender[], from?: string, to?: string) {
+function dateWiseRows(lenders: Lender[], branchName: (id: string) => string, from?: string, to?: string) {
   const events = lenders.flatMap((l) => [
-    ...l.loans.map((loan) => ({ at: loan.loanDate, order: 0, name: l.name, type: 'Loan', borrowed: loan.principal, paid: 0, interest: 0, note: loan.notes ?? '' })),
-    ...l.payments.map((p) => ({ at: p.date, order: 1, name: l.name, type: 'Payment', borrowed: 0, paid: p.principal, interest: p.interest, note: p.notes ?? '' })),
+    ...l.loans.map((loan) => ({ lender: l, at: loan.loanDate, order: 0, type: 'Loan', borrowed: loan.principal, paid: 0, interest: 0, note: loan.notes ?? '' })),
+    ...l.payments.map((p) => ({ lender: l, at: p.date, order: 1, type: 'Payment', borrowed: 0, paid: p.principal, interest: p.interest, note: p.notes ?? '' })),
   ]);
-  events.sort((a, b) => dateKey(a.at).localeCompare(dateKey(b.at)) || a.order - b.order || a.name.localeCompare(b.name));
-  const balance = new Map<string, number>();
-  // The running balance runs over everything; only the events inside the dates asked for are listed.
-  const inRange = (e: { at: string }) => (!from || dateKey(e.at) >= from) && (!to || dateKey(e.at) <= to);
-  const opening: Array<Record<string, string>> = [];
-  const listed = events.flatMap((e) => {
-    if (from && dateKey(e.at) < from) {
-      balance.set(e.name, (balance.get(e.name) ?? 0) + e.borrowed - e.paid);
-      return [];
-    }
-    if (!inRange(e)) return [];
-    if (from && !opening.some((o) => o.Lender === e.name) && (balance.get(e.name) ?? 0) !== 0) {
-      opening.push({ Date: from, Lender: e.name, Type: 'Opening balance', Borrowed: '', Paid: '', Interest: '', Balance: money(balance.get(e.name) ?? 0), Notes: '' });
-    }
-    return [e];
+  events.sort((a, b) => dateKey(a.at).localeCompare(dateKey(b.at)) || a.order - b.order || a.lender.name.localeCompare(b.lender.name));
+
+  const row = (l: Lender, type: string, date: string, borrowed: number, paid: number, interest: number, balance: number, note: string) => ({
+    Date: date,
+    Branch: branchName(l.branchId),
+    Lender: l.name,
+    Type: type,
+    Borrowed: borrowed ? money(borrowed) : '',
+    Paid: paid ? money(paid) : '',
+    Interest: interest ? money(interest) : '',
+    Balance: money(balance),
+    Notes: note,
   });
-  // A lender whose only activity before the start date still has a balance to carry in.
-  if (from) {
-    for (const [name, value] of balance) {
-      if (value !== 0 && !opening.some((o) => o.Lender === name)) {
-        opening.push({ Date: from, Lender: name, Type: 'Opening balance', Borrowed: '', Paid: '', Interest: '', Balance: money(value), Notes: '' });
-      }
+
+  // The running balance runs over everything; only the events inside the dates asked for are listed.
+  const balance = new Map<string, number>();
+  const opening = new Map<string, number>();
+  const listed: typeof events = [];
+  for (const e of events) {
+    const date = dateKey(e.at);
+    if (from && date < from) {
+      balance.set(e.lender.key, (balance.get(e.lender.key) ?? 0) + e.borrowed - e.paid);
+    } else if (!to || date <= to) {
+      if (!opening.has(e.lender.key)) opening.set(e.lender.key, balance.get(e.lender.key) ?? 0);
+      listed.push(e);
     }
   }
-  return [...opening, ...listed.map((e) => {
-    const next = (balance.get(e.name) ?? 0) + e.borrowed - e.paid;
-    balance.set(e.name, next);
-    return {
-      Date: dateKey(e.at),
-      Lender: e.name,
-      Type: e.type,
-      Borrowed: e.borrowed ? money(e.borrowed) : '',
-      Paid: e.paid ? money(e.paid) : '',
-      Interest: e.interest ? money(e.interest) : '',
-      Balance: money(next),
-      Notes: e.note,
-    };
-  })];
+  // A lender whose only activity was before the start date still has a balance to carry in.
+  for (const l of lenders) if (!opening.has(l.key) && (balance.get(l.key) ?? 0) !== 0) opening.set(l.key, balance.get(l.key) ?? 0);
+
+  const openingRows = from
+    ? lenders.filter((l) => (opening.get(l.key) ?? 0) !== 0).map((l) => row(l, 'Opening balance', from, 0, 0, 0, opening.get(l.key) ?? 0, ''))
+    : [];
+  const running = new Map(opening);
+  const rows = listed.map((e) => {
+    const next = (running.get(e.lender.key) ?? 0) + e.borrowed - e.paid;
+    running.set(e.lender.key, next);
+    return row(e.lender, e.type, dateKey(e.at), e.borrowed, e.paid, e.interest, next, e.note);
+  });
+  return [...openingRows, ...rows];
 }
 
 /** One lender: every loan taken, every payment made, and what is left. */
-function LenderDetailDialog({ lender, onClose, onPay, canPay }: { lender: Lender | null; onClose: () => void; onPay: (l: Lender) => void; canPay: boolean }) {
+function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { lender: Lender | null; branchName: (id: string) => string; onClose: () => void; onPay: (l: Lender) => void; canPay: boolean }) {
   // The dates the report covers (empty = everything).
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -243,7 +259,7 @@ function LenderDetailDialog({ lender, onClose, onPay, canPay }: { lender: Lender
     setTo('');
     onClose();
   };
-  const reportRows = lender ? dateWiseRows([lender], from || undefined, to || undefined) : [];
+  const reportRows = lender ? dateWiseRows([lender], branchName, from || undefined, to || undefined) : [];
   const period = reportRows.filter((r) => r.Type !== 'Opening balance');
   const sum = (column: 'Borrowed' | 'Paid' | 'Interest') => period.reduce((n, r) => n + (Number(r[column]) || 0), 0);
   const closing = reportRows.length ? reportRows[reportRows.length - 1].Balance : money(lender?.outstanding ?? 0);
@@ -252,7 +268,10 @@ function LenderDetailDialog({ lender, onClose, onPay, canPay }: { lender: Lender
     <Dialog open={!!lender} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{lender?.name}</DialogTitle>
+          <DialogTitle>
+            {lender?.name}
+            {lender && <span className="ml-2 text-sm font-normal text-muted-foreground">{branchName(lender.branchId)}</span>}
+          </DialogTitle>
         </DialogHeader>
         {lender && (
           <div className="space-y-5">
@@ -415,7 +434,7 @@ function PayDialog({ lender, onClose }: { lender: Lender | null; onClose: () => 
   const save = () => {
     if (!lender) return;
     pay.mutate(
-      { lender: lender.name, date, principal: num(principal), interest: num(interest), method, notes: notes.trim() || undefined },
+      { lender: lender.name, branchId: lender.branchId, date, principal: num(principal), interest: num(interest), method, notes: notes.trim() || undefined },
       {
         onSuccess: () => {
           setPrincipal('');
@@ -471,6 +490,8 @@ export default function LoansPage() {
   const { has } = usePermissions();
   const { branchId } = useBranchFilter();
   const { lenders, isLoading, error } = useLenders(branchId);
+  const { branches } = useBranches();
+  const branchName = useCallback((id: string) => branches.find((b) => b.id === id)?.name ?? '', [branches]);
   const shown = useShownRows(lenders);
   const [newOpen, setNewOpen] = useState(false);
   const [paying, setPaying] = useState<Lender | null>(null);
@@ -490,6 +511,7 @@ export default function LoansPage() {
   const columns = useMemo<ColumnDef<Lender>[]>(
     () => [
       { accessorKey: 'name', header: 'Lender' },
+      { id: 'branch', header: 'Branch', accessorFn: (l) => branchName(l.branchId) },
       { accessorKey: 'loanCount', header: 'Loans' },
       { accessorKey: 'totalBorrowed', header: 'Total borrowed', cell: ({ getValue }) => money(getValue() as number) },
       { accessorKey: 'principalRepaid', header: 'Paid', cell: ({ getValue }) => money(getValue() as number) },
@@ -519,7 +541,7 @@ export default function LoansPage() {
           ) : null,
       },
     ],
-    [canCreate],
+    [canCreate, branchName],
   );
 
   return (
@@ -538,7 +560,7 @@ export default function LoansPage() {
               ['Interest paid', money(totals.interest)],
             ]}
             totalColumns={['Borrowed', 'Paid', 'Interest']}
-            rows={dateWiseRows(shown.rows)}
+            rows={dateWiseRows(shown.rows, branchName)}
           />
         }
         title="Loans"
@@ -587,6 +609,7 @@ export default function LoansPage() {
 
       <NewLoanDialog open={newOpen} onOpenChange={setNewOpen} />
       <LenderDetailDialog
+        branchName={branchName}
         lender={lenders.find((l) => l.key === viewingKey) ?? null}
         onClose={() => setViewingKey(null)}
         canPay={canCreate}

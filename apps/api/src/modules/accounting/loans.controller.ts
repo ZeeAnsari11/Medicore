@@ -26,8 +26,9 @@ export class LoansController {
   @HttpCode(HttpStatus.CREATED)
   async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLoanDto) {
     // Same lender, same spelling, whatever case it was typed in.
-    const lender = await this.lendersService.ensure(user.tenantId, dto.lender);
-    const loan = await this.loansService.create(user.tenantId, resolveCreateBranch(user, dto.branchId), user.userId, { ...dto, lender });
+    const branchId = resolveCreateBranch(user, dto.branchId);
+    const lender = await this.lendersService.ensure(user.tenantId, branchId, dto.lender);
+    const loan = await this.loansService.create(user.tenantId, branchId, user.userId, { ...dto, lender });
     return this.loansService.toResponse(loan);
   }
 

@@ -1,12 +1,21 @@
-import { IsDateString, IsIn, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsDateString, IsIn, IsMongoId, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
 
 export class CreateLenderDto {
+  @IsMongoId()
+  @IsOptional()
+  branchId?: string;
+
   @IsString()
   @MinLength(1)
   name: string;
 }
 
 export class CreateLenderPaymentDto {
+  /** The branch the lender belongs to (admins name it; a branch user's own branch is used). */
+  @IsMongoId()
+  @IsOptional()
+  branchId?: string;
+
   @IsString()
   @MinLength(1)
   lender: string;

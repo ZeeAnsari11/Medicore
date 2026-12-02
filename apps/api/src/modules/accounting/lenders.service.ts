@@ -24,17 +24,22 @@ export class LendersService {
     private readonly loansService: LoansService,
   ) {}
 
-  /** Registers the lender if it is new (so it shows in the Lender list); returns the saved name. */
-  async ensure(tenantId: string, name: string): Promise<string> {
+  /** Registers the lender in this branch if it is new (so it shows in the Lender list); returns the saved name. */
+  async ensure(tenantId: string, branchId: string, name: string): Promise<string> {
     const clean = name.trim().replace(/\s+/g, ' ');
     if (!clean) throw new BadRequestException('Enter the lender name');
     const nameKey = lenderKey(clean);
-    const existing = await this.lenderModel.findOneAndUpdate(
-      { tenantId: new Types.ObjectId(tenantId), nameKey },
-      { $setOnInsert: { _id: uuidv7(), tenantId: new Types.ObjectId(tenantId), name: clean, nameKey } },
-      { upsert: true, new: true },
-    );
-    return existing.name;
+    const where = { tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), nameKey };
+    const existing = await this.lenderModel.findOne(where);
+    if (existing) return existing.name;
+    try {
+      const [created] = await this.lenderModel.create([{ ...where, name: clean }]);
+      return created.name;
+    } catch (error) {
+      // Two requests at once: the other one won, use its record.
+      if ((error as { code?: number }).code === 11000) return (await this.lenderModel.findOne(where))?.name ?? clean;
+      throw error;
+    }
   }
 
   private loanFilter(tenantId: string, branchId: string | null) {
@@ -49,11 +54,12 @@ export class LendersService {
       this.loanModel.find(this.loanFilter(tenantId, branchId)).sort({ loanDate: 1, createdAt: 1 }),
       this.lenderModel.find({ tenantId: new Types.ObjectId(tenantId) }),
     ]);
-    const groups = new Map<string, { name: string; loans: LoanDocument[] }>();
-    for (const l of lenders) groups.set(l.nameKey, { name: l.name, loans: [] });
+    // A lender is a name within a branch.
+    const groups = new Map<string, { name: string; branchId: string; loans: LoanDocument[] }>();
+    for (const l of lenders) groups.set(`${l.branchId}:${l.nameKey}`, { name: l.name, branchId: String(l.branchId), loans: [] });
     for (const loan of loans) {
-      const key = lenderKey(loan.lender);
-      const group = groups.get(key) ?? { name: loan.lender.trim(), loans: [] };
+      const key = `${loan.branchId}:${lenderKey(loan.lender)}`;
+      const group = groups.get(key) ?? { name: loan.lender.trim(), branchId: String(loan.branchId), loans: [] };
       group.loans.push(loan);
       groups.set(key, group);
     }
@@ -90,6 +96,7 @@ export class LendersService {
 
         return {
           key,
+          branchId: group.branchId,
           name: group.name,
           loanCount: responses.length,
           totalBorrowed,
@@ -101,11 +108,11 @@ export class LendersService {
           payments: [...payments.values()].sort((a, b) => a.date.localeCompare(b.date)),
         };
       })
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => a.name.localeCompare(b.name) || a.branchId.localeCompare(b.branchId));
   }
 
   /**
-   * A payment to a lender: the principal clears their oldest loans first (each posts its own journal entry, all in one
+   * A payment to a lender (in `branchId`): the principal clears their oldest loans first (each posts its own journal entry, all in one
    * transaction); the interest is recorded with the first of them.
    */
   async pay(tenantId: string, branchId: string | null, userId: string, dto: CreateLenderPaymentDto) {
