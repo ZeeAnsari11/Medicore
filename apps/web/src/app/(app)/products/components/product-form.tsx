@@ -59,7 +59,7 @@ interface ProductFormProps {
 export function ProductForm({ formId, product, showVendor, lockedBranchId, onSubmit }: ProductFormProps) {
   const { manufacturers } = useManufacturers();
   const { categories } = useCategories();
-  const branchField = useBranchField();
+  const branchField = useBranchField({ preselect: true });
   const { has } = usePermissions();
   const { branches } = useBranches();
   // Prices are fixed at creation; changing them later needs the edit_prices action.

@@ -8,12 +8,16 @@ import { useBranchFilter } from './use-branch-filter';
  * never pre-selects it; the form's own value is what gets sent as `branchId`. Branch users and
  * single-branch admins have no choice: the field is pre-filled and locked.
  */
-export function useBranchField() {
+export function useBranchField({ preselect = false }: { preselect?: boolean } = {}) {
   const filter = useBranchFilter();
   const locked = !filter.showDropdown && !!filter.branchId;
+  // With `preselect` an admin starts on the main branch (else the only branch) and can still change it.
+  const auto = preselect
+    ? (filter.branches.find((b) => b.isMain)?.id ?? (filter.branches.length === 1 ? filter.branches[0].id : ''))
+    : '';
   return {
-    /** Initial form value: the locked branch, or '' so admins pick explicitly. */
-    defaultBranchId: locked ? (filter.branchId ?? '') : '',
+    /** Initial form value: the locked branch, else the main branch when `preselect` is on, else '' so admins pick explicitly. */
+    defaultBranchId: locked ? (filter.branchId ?? '') : auto,
     locked,
     branches: filter.branches,
     lockedBranchName: filter.branches.find((b) => b.id === filter.branchId)?.name ?? filter.lockedBranchName ?? '',
