@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { Button, ComboboxWithCreate, Input, Label } from '@medicore/ui';
+import { Button, ComboboxWithCreate, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from '@medicore/ui';
 import { useLastPurchasePrices } from '@/hooks/use-purchases';
 import { LastPriceHint } from '@/components/last-price-hint';
 import type { Product, VendorProduct } from '@medicore/shared-types';
@@ -83,6 +83,8 @@ export function PurchaseEntryRow({
 }: PurchaseEntryRowProps) {
   const [draft, setDraft] = useState<PurchaseEntryDraft>(editing?.draft ?? EMPTY_DRAFT);
   const [attempted, setAttempted] = useState(false);
+  // Asked before adding a line whose CP cannot be calculated (no Disc % and "Calculate CP on %" off).
+  const [confirmNoCp, setConfirmNoCp] = useState(false);
   const focusBatchOnClose = useRef(false);
   const vendorSelected = !!vendorId;
 
@@ -128,9 +130,14 @@ export function PurchaseEntryRow({
     requestAnimationFrame(() => focusId(IDS.product));
   };
 
-  const commit = () => {
+  const commit = (confirmed = false) => {
     setAttempted(true);
     if (Object.keys(errors).length > 0) return;
+    if (!confirmed && !(Number(draft.discountPercent) > 0) && cpDefaultPercent <= 0) {
+      setConfirmNoCp(true);
+      return;
+    }
+    setConfirmNoCp(false);
     onCommit(
       {
         key: `purchase-line-${++lineSeq}`,
@@ -324,7 +331,7 @@ export function PurchaseEntryRow({
 
         <div className="col-span-6 space-y-1 @min-[1040px]:col-span-1">
           <Label className="invisible hidden text-xs @min-[1040px]:block">Add</Label>
-          <Button type="button" size="sm" className="h-9" onClick={commit}>
+          <Button type="button" size="sm" className="h-9" onClick={() => commit()}>
             <Plus className="mr-1 h-3.5 w-3.5" />
             {editing ? 'Update' : 'Add'}
           </Button>
@@ -336,6 +343,26 @@ export function PurchaseEntryRow({
           {messages.join(' · ')}
         </p>
       )}
+
+      <Dialog open={confirmNoCp} onOpenChange={setConfirmNoCp}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>CP can&apos;t be calculated</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This line has no Disc % and Calculate CP on % is not enabled for this branch, so it&apos;s not possible to calculate the
+            CP. Enable that configuration (Configurations menu), or continue and the CP will be the same as the TP ({Number(draft.purchasePrice) || 0}).
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmNoCp(false)}>
+              Go back
+            </Button>
+            <Button type="button" onClick={() => commit(true)}>
+              Continue, CP = TP
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
