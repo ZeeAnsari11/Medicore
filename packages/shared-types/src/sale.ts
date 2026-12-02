@@ -69,6 +69,8 @@ export interface Sale extends BranchOwnedEntity {
   paymentStatus: PaymentStatus;
   amountPaid: number;
   /** The part of `amountPaid` paid from the customer's advance. */
+  /** The customer's outstanding balance when this invoice was created; fixed (absent on older invoices). */
+  previousBalance?: number;
   advanceApplied?: number;
   saleDate: string;
   createdBy: string;

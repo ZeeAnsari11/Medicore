@@ -123,6 +123,10 @@ export class Sale {
   @Prop({ min: 0, default: 0 })
   advanceApplied?: number;
 
+  /** The customer's outstanding balance the moment this invoice was created (before it); never changes afterwards. */
+  @Prop({ min: 0 })
+  previousBalance?: number;
+
   @Prop({ required: true, default: Date.now })
   saleDate: Date;
 

@@ -583,6 +583,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           ));
         }
 
+        // Frozen on the invoice: what the customer owed before this invoice existed.
+        const previousBalance = customer
+          ? Math.max(await this.partyBalance.getCustomerBalance(tenantId, customer.id), 0)
+          : undefined;
+
         const [created] = await this.saleModel.create(
           [
             {
@@ -623,6 +628,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
               paymentStatus,
               amountPaid,
               advanceApplied,
+              previousBalance,
               saleDate: dto.saleDate ? new Date(dto.saleDate) : new Date(),
               notes: dto.notes,
               paymentTerms: dto.paymentTerms,
@@ -1556,13 +1562,13 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     tenantId: string,
     customerId: string | undefined,
     flagged: boolean | undefined,
-    sale: { grandTotal: number; returnedTotal?: number },
+    sale: { grandTotal: number; previousBalance?: number },
   ) {
-    if (!customerId || !flagged) return undefined;
-    // Previous = the customer's total outstanding balance (the figure on the Customers page); accumulative = that plus this invoice's Net Total (whatever was paid on it).
-    const previous = Math.max(await this.partyBalance.getCustomerBalance(tenantId, customerId), 0);
-    const netTotal = Math.max(sale.grandTotal - (sale.returnedTotal ?? 0), 0);
-    return { previous, accumulative: previous + netTotal };
+    // Invoices created before the balance was recorded on them have nothing to show.
+    if (!customerId || !flagged || sale.previousBalance === undefined || sale.previousBalance === null) return undefined;
+    // Both are fixed when the invoice is created: the customer's balance then, and that plus the invoice amount.
+    // Later payments and returns do not move them.
+    return { previous: sale.previousBalance, accumulative: sale.previousBalance + sale.grandTotal };
   }
 
   /** What is left of the customer's advance, for an invoice that was paid from it; undefined for any other invoice. */
@@ -1825,6 +1831,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       paymentStatus: obj.paymentStatus,
       amountPaid: obj.amountPaid,
       advanceApplied: obj.advanceApplied ?? 0,
+      previousBalance: obj.previousBalance,
       returnedTotal: obj.returnedTotal ?? 0,
       refundedTotal: obj.refundedTotal ?? 0,
       returnStatus: obj.returnStatus ?? ReturnStatus.NONE,
