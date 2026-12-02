@@ -69,3 +69,4 @@ export {
 } from './feedback/dialog';
 export { Toaster, toast } from './feedback/toast';
 export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent } from './primitives/popover';
+export { DateInput, type DateInputProps } from './forms/date-input';

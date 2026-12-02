@@ -217,7 +217,13 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="licenseExpiry">License Exp</Label>
-              <Input id="licenseExpiry" type="date" {...register('licenseExpiry')} />
+              <Controller
+                control={control}
+                name="licenseExpiry"
+                render={({ field: { value, onChange } }) => (
+                  <Input id="licenseExpiry" type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+                )}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="city">City</Label>
