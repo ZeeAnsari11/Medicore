@@ -30,6 +30,11 @@ export class ListSalesQueryDto {
   @IsIn(['true', 'false'])
   hasRemarks?: 'true' | 'false';
 
+  /** `true`: only invoices (partly) paid from the customer's advance. */
+  @IsOptional()
+  @IsIn(['true'])
+  hasAdvance?: 'true';
+
   /** Inclusive lower bound on saleDate (yyyy-mm-dd or ISO). */
   @IsOptional()
   @IsDateString()

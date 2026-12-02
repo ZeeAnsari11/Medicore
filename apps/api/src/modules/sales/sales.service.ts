@@ -273,6 +273,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     if (query.paymentStatus) filters.push(`Payment: ${query.paymentStatus}`);
     if (query.returnStatus) filters.push(`Returns: ${query.returnStatus}`);
     if (query.hasRemarks) filters.push(`Have remarks: ${query.hasRemarks === 'true' ? 'True' : 'False'}`);
+    if (query.hasAdvance) filters.push('Advance: True');
     if (query.search?.trim()) filters.push(`Invoice search: ${query.search.trim()}`);
     filters.push(
       query.startDate || query.endDate
@@ -311,6 +312,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     // Remarks are the sale's notes; saved trimmed, so "has remarks" is a non-empty value. `$in` null also matches a missing field.
     if (query.hasRemarks === 'true') f.notes = { $exists: true, $nin: [null, ''] };
     else if (query.hasRemarks === 'false') f.notes = { $in: [null, ''] };
+    if (query.hasAdvance === 'true') f.advanceApplied = { $gt: 0 };
     if (query.startDate || query.endDate) {
       const range: { $gte?: Date; $lte?: Date } = {};
       if (query.startDate) range.$gte = new Date(query.startDate);
