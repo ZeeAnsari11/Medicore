@@ -75,6 +75,8 @@ function printReport(
   // A column is right-aligned (header and every cell) when everything filled in it is a number; blank cells don't count.
   const numericColumns = new Set(
     heads.filter((h) => {
+      // A column that is added up in the Total row is a number column even when every cell in it is blank.
+      if (total && numeric(total[h])) return true;
       const filled = rows.map((r) => r[h]).filter((v) => v !== '' && v !== null && v !== undefined);
       return filled.length > 0 && filled.every(numeric);
     }),
