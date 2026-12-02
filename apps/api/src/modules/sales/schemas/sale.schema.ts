@@ -37,6 +37,13 @@ export class SaleItem {
   @Prop({ required: true, min: 0 })
   unitPrice: number;
 
+  /**
+   * Sold at an unusual price: not the product's TP at the time and not what this customer paid last time. Set when the
+   * invoice is saved; the invoice highlights (screen) / prints bold (PDF) such lines.
+   */
+  @Prop()
+  priceFlagged?: boolean;
+
   @Prop({ min: 0, max: 100 })
   discountPercent?: number;
 

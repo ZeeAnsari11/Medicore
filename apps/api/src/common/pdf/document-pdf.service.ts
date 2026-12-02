@@ -22,6 +22,8 @@ export interface PdfLineItem {
   grossTotal?: number;
   /** Purchase invoices: the sale price (TP) next to the purchase price (CP, `unitPrice`); sale invoices leave it out and show one Rate. */
   sellingPrice?: number;
+  /** Sale invoices: sold at an unusual price (neither the product's TP nor the customer's last price): the row is printed in bold. */
+  priceFlagged?: boolean;
   /** Value (revenue + tax) of the units already returned; Net Amount is `lineTotal` minus this. */
   returnedAmount?: number;
 }
@@ -260,9 +262,9 @@ export class DocumentPdfService {
       return c && text ? doc.heightOfString(text, { width: c.width - 3 }) : 0;
     };
     for (const item of spec.items) {
-      // A line with a discount or bonus is printed in bold (a highlight would print as a black band on a black-and-white printer).
+      // A line with a discount, a bonus or an unusual price is printed in bold (a highlight would print as a black band on a black-and-white printer).
       // Set before the heights are measured: bold text is wider.
-      doc.font(item.discountPercent || item.bonus ? 'Helvetica-Bold' : 'Helvetica').fontSize(fs);
+      doc.font(item.discountPercent || item.bonus || item.priceFlagged ? 'Helvetica-Bold' : 'Helvetica').fontSize(fs);
       const nameHeight = detailed ? wrapHeight('name', item.name) : 0;
       const wrapped = detailed
         ? Math.max(

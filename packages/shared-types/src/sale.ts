@@ -13,6 +13,8 @@ export interface SaleItem {
   productName: string;
   quantity: number;
   unitPrice: number;
+  /** Sold at neither the product's TP (at the time) nor the customer's last price: the invoice highlights it. Absent on older sales. */
+  priceFlagged?: boolean;
   discountPercent?: number;
   taxPercent?: number;
   lineTotal: number;

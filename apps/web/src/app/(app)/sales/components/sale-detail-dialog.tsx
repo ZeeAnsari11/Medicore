@@ -309,8 +309,8 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
               </TableHeader>
               <TableBody>
                 {sale.items.map((item, i) => (
-                  // A line with a discount or bonus is highlighted.
-                  <TableRow key={i} className={(item.discountPercent ?? 0) > 0 || (item.bonusQuantity ?? 0) > 0 ? 'bg-amber-100/70 hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20' : undefined}>
+                  // A line with a discount, a bonus or an unusual price (not TP, not the customer's last price) is highlighted.
+                  <TableRow key={i} className={(item.discountPercent ?? 0) > 0 || (item.bonusQuantity ?? 0) > 0 || item.priceFlagged ? 'bg-amber-100/70 hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20' : undefined}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                     <TableCell className="font-medium">{item.productName}</TableCell>
                     {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}

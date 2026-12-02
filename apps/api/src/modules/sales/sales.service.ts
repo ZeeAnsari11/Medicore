@@ -77,6 +77,10 @@ interface PlannedLine {
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
 
+/** A sale price is usual when it is the product's TP, or what the customer paid for it last time; anything else is unusual. */
+export const isUnusualPrice = (price: number, tp: number, lastPaid?: number) =>
+  round2(price) !== round2(tp) && (lastPaid === undefined || round2(price) !== round2(lastPaid));
+
 @Injectable()
 export class SalesService extends BranchScopedRepository<SaleDocument> {
   constructor(
@@ -503,6 +507,48 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
    * planning doesn't stop a concurrent sale from claiming the same stock
    * before this transaction commits its writes.
    */
+  /**
+   * Which of these lines were sold at an unusual price, for the invoice to highlight. A line is normal when its unit price is
+   * the product's TP now, or what this customer paid for the product the last time; anything else is flagged. Walk-in sales
+   * (no customer) are compared with the TP only. `excludeSaleId`: the sale being edited, so its own old price is not "last time".
+   */
+  private async priceFlags(
+    tenantId: string,
+    branchId: string | null,
+    customerId: string | undefined,
+    lines: Array<{ productId: string; unitPrice: number }>,
+    excludeSaleId?: string,
+  ): Promise<boolean[]> {
+    const ids = [...new Set(lines.map((l) => l.productId))].map((p) => new Types.ObjectId(p));
+    const products = await this.productModel.find({ _id: { $in: ids }, tenantId: new Types.ObjectId(tenantId) }).select('tp');
+    const tp = new Map(products.map((p) => [p.id as string, p.tp]));
+
+    const lastPaid = new Map<string, number>();
+    if (customerId) {
+      const rows = await this.saleModel.aggregate<{ _id: Types.ObjectId; price: number }>([
+        {
+          $match: this.withTenantAndBranch(tenantId, branchId, {
+            deletedAt: null,
+            ...NOT_PENDING,
+            customerId,
+            ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}),
+            'items.productId': { $in: ids },
+          }),
+        },
+        { $unwind: '$items' },
+        { $match: { 'items.productId': { $in: ids } } },
+        { $sort: { saleDate: -1, createdAt: -1 } },
+        { $group: { _id: '$items.productId', price: { $first: '$items.unitPrice' } } },
+      ]);
+      for (const r of rows) lastPaid.set(r._id.toString(), r.price);
+    }
+
+    return lines.map((l) => {
+      const trade = tp.get(l.productId);
+      return trade !== undefined && isUnusualPrice(l.unitPrice, trade, lastPaid.get(l.productId));
+    });
+  }
+
   async createSale(
     tenantId: string,
     branchId: string,
@@ -538,6 +584,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         }
 
         const planned = await this.planItems(tenantId, branchId, dto.items, session);
+        const priceFlags = await this.priceFlags(tenantId, branchId, dto.customerId, planned);
         await this.applyPlan(tenantId, branchId, userId, planned, session);
 
         const subtotal = planned.reduce((sum, l) => sum + l.lineSubtotal, 0);
@@ -599,11 +646,12 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
               invoiceNumber,
               orderNumber,
               status: pending ? SaleStatus.PENDING : SaleStatus.CONFIRMED,
-              items: planned.map((l) => ({
+              items: planned.map((l, i) => ({
                 productId: new Types.ObjectId(l.productId),
                 productName: l.productName,
                 quantity: l.quantity,
                 unitPrice: l.unitPrice,
+                priceFlagged: priceFlags[i],
                 discountPercent: l.discountPercent,
                 taxPercent: l.taxPercent,
                 lineTotal: l.lineTotal,
@@ -780,6 +828,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         }
 
         const planned = await this.planItems(tenantId, saleBranchId, dto.items, session);
+        const priceFlags = await this.priceFlags(tenantId, saleBranchId, sale.customerId?.toString(), planned, sale.id);
         await this.applyPlan(tenantId, saleBranchId, userId, planned, session, sale.id);
 
         const subtotal = planned.reduce((sum, l) => sum + l.lineSubtotal, 0);
@@ -787,11 +836,12 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         const taxTotal = planned.reduce((sum, l) => sum + l.lineTax, 0);
         const grandTotal = planned.reduce((sum, l) => sum + l.lineTotal, 0);
 
-        sale.items = planned.map((l) => ({
+        sale.items = planned.map((l, i) => ({
           productId: new Types.ObjectId(l.productId),
           productName: l.productName,
           quantity: l.quantity,
           unitPrice: l.unitPrice,
+          priceFlagged: priceFlags[i],
           discountPercent: l.discountPercent,
           taxPercent: l.taxPercent,
           lineTotal: l.lineTotal,
@@ -1625,6 +1675,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         packing: productInfo.get(item.productId)?.packing,
         expiry: [...new Set(item.batchAllocations.map((a) => new Date(a.expiryDate).toLocaleDateString('en-GB')))].join(', '),
         grossTotal: item.quantity * item.unitPrice,
+        priceFlagged: item.priceFlagged,
         batchNumber: item.batchAllocations.map((a) => a.batchNumber).join(', '),
         detail:
           item.batchAllocations.length > 1
@@ -1807,6 +1858,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         productName: item.productName,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
+        priceFlagged: item.priceFlagged,
         discountPercent: item.discountPercent,
         taxPercent: item.taxPercent,
         lineTotal: item.lineTotal,
