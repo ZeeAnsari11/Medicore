@@ -291,7 +291,7 @@ export function PurchaseEntryRow({
           />
           {Number(draft.discountPercent) > 0 && Number(draft.purchasePrice) > 0 && (
             <p className="text-xs text-muted-foreground">
-              CP {(Math.round(Number(draft.purchasePrice) * (1 - Number(draft.discountPercent) / 100) * 100) / 100).toFixed(2)}
+              CP {Math.round(Number(draft.purchasePrice) * (1 - Number(draft.discountPercent) / 100))}
             </p>
           )}
         </div>

@@ -65,11 +65,11 @@ interface LineComputation {
 }
 
 /**
- * The unit cost (CP) of a purchase line: the rate (TP) less the line's discount, e.g. rate 425 with 8% off is 391.
- * It is what a batch is valued at, and the product's cost price.
+ * The unit cost (CP) of a purchase line: the rate (TP) less the line's discount, as a whole number (half rounds up), e.g.
+ * rate 425 with 8% off is 391. It is what a batch is valued at, and the product's cost price.
  */
 export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }) =>
-  Math.round(line.purchasePrice * (1 - (line.discountPercent ?? 0) / 100) * 100) / 100;
+  Math.round(line.purchasePrice * (1 - (line.discountPercent ?? 0) / 100));
 
 function computeLine(item: CreatePurchaseDto['items'][number]): LineComputation {
   const lineSubtotal = item.quantity * item.purchasePrice;

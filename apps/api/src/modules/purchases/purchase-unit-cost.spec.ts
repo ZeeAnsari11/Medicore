@@ -10,7 +10,9 @@ describe('lineUnitCost', () => {
     expect(lineUnitCost({ purchasePrice: 425, discountPercent: 0 })).toBe(425);
   });
 
-  it('rounds to two decimals', () => {
-    expect(lineUnitCost({ purchasePrice: 99.99, discountPercent: 7.5 })).toBe(92.49);
+  it('is a whole number, rounding half up: 8% off 430 is 395.6, so 396', () => {
+    expect(lineUnitCost({ purchasePrice: 430, discountPercent: 8 })).toBe(396);
+    expect(lineUnitCost({ purchasePrice: 99.99, discountPercent: 7.5 })).toBe(92);
+    expect(lineUnitCost({ purchasePrice: 100, discountPercent: 12.5 })).toBe(88);
   });
 });
