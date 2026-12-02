@@ -253,7 +253,7 @@ export function SaleEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_3.75rem_3.75rem_5rem_3.75rem_3.75rem_4.5rem_auto]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_3.75rem_3.75rem_5rem_3.75rem_3.75rem_4.5rem_auto]">
         <div className="col-span-1 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -287,6 +287,19 @@ export function SaleEntryRow({
               TP {product.tp.toFixed(2)} · CP {product.cp.toFixed(2)}{product.rp !== undefined ? ` · RP ${product.rp.toFixed(2)}` : ''}
             </p>
           )}
+        </div>
+
+        <div className="col-span-3 space-y-1 @min-[960px]:col-span-1">
+          <Label htmlFor="sale-entry-packing" className="text-xs text-muted-foreground">Packing</Label>
+          {/* Filled in from the product; not editable. */}
+          <Input
+            id="sale-entry-packing"
+            readOnly
+            tabIndex={-1}
+            className="h-9 cursor-default bg-muted/50 text-sm"
+            value={product?.packing ?? ''}
+            placeholder="—"
+          />
         </div>
 
         <div className="col-span-6 space-y-1 @min-[960px]:col-span-1">
