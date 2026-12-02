@@ -6,13 +6,14 @@ import { cn } from '@/lib/utils';
 import { lineTotal, type PurchaseLine } from './purchase-line-utils';
 
 interface PurchaseLinesListProps {
+  rateBasis?: 'TP' | 'CP';
   lines: PurchaseLine[];
   editingKey: string | null;
   onEdit: (line: PurchaseLine) => void;
   onRemove: (key: string) => void;
 }
 
-export function PurchaseLinesList({ lines, editingKey, onEdit, onRemove }: PurchaseLinesListProps) {
+export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit, onRemove }: PurchaseLinesListProps) {
   if (lines.length === 0) {
     return (
       <p className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -31,7 +32,7 @@ export function PurchaseLinesList({ lines, editingKey, onEdit, onRemove }: Purch
             <TableHead className="h-9 px-2 text-xs">Batch #</TableHead>
             <TableHead className="h-9 px-2 text-xs">Expiry</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Qty</TableHead>
-            <TableHead className="h-9 px-2 text-right text-xs">Rate (TP)</TableHead>
+            <TableHead className="h-9 px-2 text-right text-xs">Rate ({rateBasis})</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Disc %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Tax %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Total</TableHead>

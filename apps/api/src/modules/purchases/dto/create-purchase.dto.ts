@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsMongoId,
   IsNumber,
   IsOptional,
@@ -72,6 +73,11 @@ export class CreatePurchaseDto {
 
   @IsMongoId()
   vendorId: string;
+
+  /** What the lines' rate is: TP (default) or CP. */
+  @IsIn(['TP', 'CP'])
+  @IsOptional()
+  rateBasis?: 'TP' | 'CP';
 
   @IsString()
   @IsOptional()

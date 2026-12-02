@@ -55,6 +55,8 @@ let lineSeq = 0;
 type EntryErrors = Partial<Record<keyof PurchaseEntryDraft, string>>;
 
 interface PurchaseEntryRowProps {
+  /** What the rate is: the trade price (TP) or the cost price (CP). */
+  rateBasis?: 'TP' | 'CP';
   /** The branch's "Calculate CP on %": taken off the rate for the CP of a line with no Disc % (0 when switched off). */
   cpDefaultPercent?: number;
   /** Only the selected vendor's products. */
@@ -75,6 +77,7 @@ export function PurchaseEntryRow({
   vendorProducts,
   vendorId,
   branchId,
+  rateBasis = 'TP',
   cpDefaultPercent = 0,
   serial,
   editing,
@@ -99,8 +102,8 @@ export function PurchaseEntryRow({
     const product = products.find((p) => p.id === productId);
     set({
       productId,
-      // The one price on a purchase line is the trade price (TP); the product's cost price is no longer used.
-      purchasePrice: String(product?.tp ?? 0),
+      // The one price on a purchase line is the product's TP or CP, by what the purchase's rate is.
+      purchasePrice: String((rateBasis === 'CP' ? product?.cp : product?.tp) ?? 0),
       sellingPrice: String(product?.tp ?? 0),
     });
     focusBatchOnClose.current = true;
@@ -133,7 +136,7 @@ export function PurchaseEntryRow({
   const commit = (confirmed = false) => {
     setAttempted(true);
     if (Object.keys(errors).length > 0) return;
-    if (!confirmed && !(Number(draft.discountPercent) > 0) && cpDefaultPercent <= 0) {
+    if (!confirmed && cpPercent <= 0) {
       setConfirmNoCp(true);
       return;
     }
@@ -167,8 +170,9 @@ export function PurchaseEntryRow({
     else focusId(next);
   };
 
-  // CP follows the line's Disc % when it has one, else the branch's "Calculate CP on %".
-  const cpPercent = Number(draft.discountPercent) > 0 ? Number(draft.discountPercent) : cpDefaultPercent;
+  // Rate is TP: CP follows the line's Disc % when it has one, else the branch's "Calculate CP on %".
+  // Rate is CP: the TP follows the branch's percentage only (the Disc % is not involved).
+  const cpPercent = rateBasis === 'CP' ? cpDefaultPercent : Number(draft.discountPercent) > 0 ? Number(draft.discountPercent) : cpDefaultPercent;
 
   const preview = lineTotal({
     quantity: Number(draft.quantity) || 0,
@@ -267,7 +271,7 @@ export function PurchaseEntryRow({
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
-          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">Rate (TP)</Label>
+          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">Rate ({rateBasis})</Label>
           <Input
             id={IDS.purchasePrice}
             type="number"
@@ -287,6 +291,13 @@ export function PurchaseEntryRow({
             emptyText="First purchase"
             showNow
           />
+          {Number(draft.purchasePrice) > 0 && cpPercent > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {rateBasis === 'CP'
+                ? `TP ${Math.round(Number(draft.purchasePrice) / (1 - cpPercent / 100))}`
+                : `CP ${Math.round(Number(draft.purchasePrice) * (1 - cpPercent / 100))}`}
+            </p>
+          )}
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
@@ -302,11 +313,7 @@ export function PurchaseEntryRow({
             onChange={(e) => set({ discountPercent: e.target.value })}
             onKeyDown={onEnter(IDS.taxPercent)}
           />
-          {Number(draft.purchasePrice) > 0 && cpPercent > 0 && (
-            <p className="text-xs text-muted-foreground">
-              CP {Math.round(Number(draft.purchasePrice) * (1 - cpPercent / 100))}
-            </p>
-          )}
+
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
@@ -347,18 +354,19 @@ export function PurchaseEntryRow({
       <Dialog open={confirmNoCp} onOpenChange={setConfirmNoCp}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>CP can&apos;t be calculated</DialogTitle>
+            <DialogTitle>{rateBasis === 'CP' ? "TP can't be calculated" : "CP can't be calculated"}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            This line has no Disc % and Calculate CP on % is not enabled for this branch, so it&apos;s not possible to calculate the
-            CP. Enable that configuration (Configurations menu), or continue and the CP will be the same as the TP ({Number(draft.purchasePrice) || 0}).
+            {rateBasis === 'CP'
+              ? `Calculate CP on % is not enabled for this branch, so it's not possible to calculate the TP. Enable that configuration (Configurations menu), or continue and the TP will be the same as the CP (${Number(draft.purchasePrice) || 0}).`
+              : `This line has no Disc % and Calculate CP on % is not enabled for this branch, so it's not possible to calculate the CP. Enable that configuration (Configurations menu), or continue and the CP will be the same as the TP (${Number(draft.purchasePrice) || 0}).`}
           </p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setConfirmNoCp(false)}>
               Go back
             </Button>
             <Button type="button" onClick={() => commit(true)}>
-              Continue, CP = TP
+              {rateBasis === 'CP' ? 'Continue, TP = CP' : 'Continue, CP = TP'}
             </Button>
           </DialogFooter>
         </DialogContent>

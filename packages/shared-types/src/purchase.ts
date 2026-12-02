@@ -28,12 +28,20 @@ export interface PurchaseItem {
  * atomically. DRAFT/CANCELLED are modeled now so a later two-step
  * create-then-receive workflow doesn't require a schema migration.
  */
+/**
+ * What the rate on a purchase's lines is: the trade price (TP, the CP is worked out from the line's Disc % or the branch's
+ * "Calculate CP on %") or the cost price (CP, the TP is worked out from the branch's percentage only).
+ */
+export type PurchaseRateBasis = 'TP' | 'CP';
+
 export interface Purchase extends BranchOwnedEntity {
   vendorId: string;
   vendorName?: string;
   purchaseNumber: string;
   vendorInvoiceNumber?: string;
   status: PurchaseStatus;
+  /** What the lines' rate is (absent on older purchases: TP). */
+  rateBasis?: PurchaseRateBasis;
   items: PurchaseItem[];
   subtotal: number;
   discountTotal: number;
@@ -90,6 +98,7 @@ export interface CreatePurchaseRequest {
   paymentTerms?: string;
   branchId?: string;
   vendorId: string;
+  rateBasis?: PurchaseRateBasis;
   vendorInvoiceNumber?: string;
   purchaseDate?: string;
   paymentStatus?: PaymentStatus;
@@ -148,6 +157,7 @@ export interface PaginatedPurchases {
 /** Editable fields of an unpaid purchase; the purchase number never changes. */
 export interface UpdatePurchaseRequest {
   vendorId?: string;
+  rateBasis?: PurchaseRateBasis;
   vendorInvoiceNumber?: string;
   purchaseDate?: string;
   notes?: string;

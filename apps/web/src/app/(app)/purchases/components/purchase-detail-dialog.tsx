@@ -193,7 +193,7 @@ export function PurchaseDetailDialog({
                   <TableHead>Expiry</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
                   {showReturn && <TableHead className="text-right">Return</TableHead>}
-                  <TableHead className="text-right">Rate (TP)</TableHead>
+                  <TableHead className="text-right">Rate ({purchase.rateBasis ?? 'TP'})</TableHead>
                   {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
                   <TableHead className="text-right">Gross Amount</TableHead>
                   <TableHead className="text-right">Net Amount</TableHead>

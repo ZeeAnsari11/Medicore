@@ -33,7 +33,7 @@ import { formatRs } from '@/components/last-price-hint';
 import { useBranchField } from '@/hooks/use-branch-field';
 import { useBranches } from '@/hooks/use-branches';
 import { ApiError } from '@/lib/api-client';
-import { PaymentStatus, type Purchase, type PurchasePriceUpdateRequest } from '@medicore/shared-types';
+import { PaymentStatus, type Purchase, type PurchasePriceUpdateRequest, type PurchaseRateBasis } from '@medicore/shared-types';
 import { PriceChangeDialog, type PriceChangeRow } from './price-change-dialog';
 import { PurchaseEntryRow, type PurchaseEditTarget } from './purchase-entry-row';
 import { PurchaseLinesList } from './purchase-lines-list';
@@ -75,6 +75,8 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
   const branchField = useBranchField();
   // The purchase's branch is this form's own field (defaults to the main branch, locked for branch users), never the top bar.
   const [pickedBranch, setPickedBranch] = useState(editPurchase?.branchId ?? '');
+  // What the rate on the lines is: TP (CP worked out from Disc % or the branch percentage) or CP (TP worked out from the branch percentage).
+  const [rateBasis, setRateBasis] = useState<PurchaseRateBasis>(editPurchase?.rateBasis ?? 'TP');
   const mainBranchId = (branches.find((b) => b.isMain) ?? branches[0])?.id;
   const branchId = editPurchase?.branchId ?? (pickedBranch || branchField.defaultBranchId || mainBranchId || null);
   // Products are per branch: the picker lists the purchase's own branch, not the top-bar one.
@@ -269,6 +271,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     {
       try {
         await update(editPurchase.id, {
+          rateBasis,
           vendorId: values.vendorId,
           vendorInvoiceNumber: values.vendorInvoiceNumber || undefined,
           purchaseDate: values.purchaseDate,
@@ -305,6 +308,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     try {
       created = await create({
         branchId,
+        rateBasis,
         vendorId: values.vendorId,
         vendorInvoiceNumber: values.vendorInvoiceNumber || undefined,
         purchaseDate: values.purchaseDate,
@@ -485,7 +489,28 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         </CollapsibleSection>
 
         <div className="space-y-3">
-          <Label>Line items</Label>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Label>Line items</Label>
+            <div role="radiogroup" aria-label="Rate basis" className="flex items-center gap-4 text-sm">
+              {(['TP', 'CP'] as const).map((basis) => (
+                <label
+                  key={basis}
+                  className={`flex items-center gap-1.5 ${lines.length > 0 ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                >
+                  <input
+                    type="radio"
+                    name="rateBasis"
+                    className="size-4 accent-primary"
+                    checked={rateBasis === basis}
+                    disabled={lines.length > 0}
+                    onChange={() => setRateBasis(basis)}
+                  />
+                  Rate ({basis})
+                </label>
+              ))}
+              {lines.length > 0 && <span className="text-xs text-muted-foreground">Remove the lines to change it.</span>}
+            </div>
+          </div>
 
           <div className="overflow-hidden rounded-lg border">
             <PurchaseEntryRow
@@ -494,6 +519,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
               vendorProducts={activeVendorProducts}
               vendorId={vendorId}
               branchId={branchId}
+              rateBasis={rateBasis}
               cpDefaultPercent={(() => {
                 const b = branches.find((x) => x.id === branchId);
                 return (b?.cpPercentEnabled ?? true) ? (b?.cpPercent ?? 15) : 0;
@@ -504,6 +530,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
               onCancelEdit={() => setEditing(null)}
             />
             <PurchaseLinesList
+              rateBasis={rateBasis}
               lines={lines}
               editingKey={editing?.key ?? null}
               onEdit={handleEdit}

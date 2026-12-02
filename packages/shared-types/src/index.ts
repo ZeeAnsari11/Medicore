@@ -36,6 +36,7 @@ export type { Batch, CreateBatchAdjustmentRequest, InventoryRollup } from './bat
 export type { StockMovement } from './stock-movement';
 export type {
   Purchase,
+  PurchaseRateBasis,
   PurchaseItem,
   CreatePurchaseRequest,
   CreatePurchaseItemRequest,

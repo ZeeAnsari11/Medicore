@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsDateString, IsMongoId, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDateString, IsIn, IsMongoId, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { CreatePurchaseItemDto } from './create-purchase.dto';
 
 /** Editable fields of an unpaid purchase. The purchase number, branch and payment fields never change. */
@@ -7,6 +7,10 @@ export class UpdatePurchaseDto {
   @IsMongoId()
   @IsOptional()
   vendorId?: string;
+
+  @IsIn(['TP', 'CP'])
+  @IsOptional()
+  rateBasis?: 'TP' | 'CP';
 
   @IsString()
   @IsOptional()

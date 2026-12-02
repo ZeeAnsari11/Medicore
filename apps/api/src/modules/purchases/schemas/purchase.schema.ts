@@ -69,6 +69,10 @@ export class Purchase {
   @Prop({ required: true, enum: PurchaseStatus, default: PurchaseStatus.RECEIVED })
   status: PurchaseStatus;
 
+  /** What the lines' rate is: the trade price (TP) or the cost price (CP). Older purchases are TP. */
+  @Prop({ enum: ['TP', 'CP'], default: 'TP' })
+  rateBasis?: 'TP' | 'CP';
+
   @Prop({ type: [PurchaseItemSchema], required: true })
   items: PurchaseItem[];
 

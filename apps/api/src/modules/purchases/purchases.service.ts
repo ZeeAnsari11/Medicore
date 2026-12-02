@@ -62,6 +62,8 @@ interface LineComputation {
   lineDiscount: number;
   lineTax: number;
   lineTotal: number;
+  /** The product/batch cost price (CP) this line works out to, a whole number. */
+  unitCost: number;
 }
 
 /**
@@ -72,13 +74,28 @@ interface LineComputation {
 export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }, defaultPercent = 0) =>
   Math.round(line.purchasePrice * (1 - ((line.discountPercent ?? 0) > 0 ? (line.discountPercent ?? 0) : defaultPercent) / 100));
 
-function computeLine(item: CreatePurchaseDto['items'][number]): LineComputation {
+/** The TP that goes with a CP when the branch's "Calculate CP on %" is p: CP = TP less p%, so TP = CP / (1 - p%). Whole number. */
+export const tpFromCp = (cp: number, percent: number) =>
+  percent > 0 && percent < 100 ? Math.round(cp / (1 - percent / 100)) : cp;
+
+/**
+ * One line with its prices settled. When the rate is the TP (default), CP comes from the line's Disc % or the branch's
+ * percentage; when the rate is the CP, the TP comes from the branch's percentage only (the Disc % only reduces the line total).
+ */
+function computeLine(
+  item: CreatePurchaseDto['items'][number],
+  rateBasis: 'TP' | 'CP',
+  cpPercent: number,
+): LineComputation {
   const lineSubtotal = item.quantity * item.purchasePrice;
   const lineDiscount = lineSubtotal * ((item.discountPercent ?? 0) / 100);
   const taxable = lineSubtotal - lineDiscount;
   const lineTax = taxable * ((item.taxPercent ?? 0) / 100);
+  const unitCost = rateBasis === 'CP' ? Math.round(item.purchasePrice) : lineUnitCost(item, cpPercent);
   return {
     ...item,
+    sellingPrice: rateBasis === 'CP' ? tpFromCp(unitCost, cpPercent) : item.sellingPrice,
+    unitCost,
     lineSubtotal,
     lineDiscount,
     lineTax,
@@ -271,10 +288,10 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
   }
 
   /** Sets the product's trade price (the line's rate) and cost price (the rate less the line's discount). */
-  private async setProductPrices(product: ProductDocument, line: LineComputation, cpPercent: number, session: ClientSession) {
+  private async setProductPrices(product: ProductDocument, line: LineComputation, session: ClientSession) {
     await this.productModel.updateOne(
       { _id: product._id },
-      { $set: { tp: line.sellingPrice, cp: lineUnitCost(line, cpPercent) } },
+      { $set: { tp: line.sellingPrice, cp: line.unitCost } },
       { session },
     );
   }
@@ -317,15 +334,13 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       );
     }
 
-    const cpPercent = await this.defaultCpPercent(tenantId, branchId, session);
-
     let batch: BatchDocument;
     if (existing) {
       const updated = await this.batchModel.findOneAndUpdate(
         { _id: existing._id },
         {
           $inc: { quantity: line.quantity },
-          $set: { purchasePrice: lineUnitCost(line, cpPercent), sellingPrice: line.sellingPrice },
+          $set: { purchasePrice: line.unitCost, sellingPrice: line.sellingPrice },
         },
         { new: true, session },
       );
@@ -341,7 +356,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             batchNumber: line.batchNumber,
             expiryDate: new Date(line.expiryDate),
             quantity: line.quantity,
-            purchasePrice: lineUnitCost(line, cpPercent),
+            purchasePrice: line.unitCost,
             sellingPrice: line.sellingPrice,
             receivedAt: new Date(),
           },
@@ -352,7 +367,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     }
 
     // The product follows what was just received: TP is the rate, CP is the rate less the discount.
-    await this.setProductPrices(product, line, cpPercent, session);
+    await this.setProductPrices(product, line, session);
 
     await this.stockMovementModel.create(
       [
@@ -470,7 +485,9 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           }
         }
 
-        const lines = dto.items.map(computeLine);
+        const rateBasis = dto.rateBasis ?? 'TP';
+        const cpPercent = await this.defaultCpPercent(tenantId, branchId, session);
+        const lines = dto.items.map((item) => computeLine(item, rateBasis, cpPercent));
 
         const subtotal = lines.reduce((sum, l) => sum + l.lineSubtotal, 0);
         const discountTotal = lines.reduce((sum, l) => sum + l.lineDiscount, 0);
@@ -566,6 +583,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
               amountPaid,
               advanceApplied,
               purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : new Date(),
+              rateBasis,
               notes: dto.notes,
               paymentTerms: dto.paymentTerms,
               createdBy: new Types.ObjectId(userId),
@@ -732,10 +750,13 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         };
 
         // A changed batch number on a partly sold batch moves only the units still in stock (two rows result).
+        // "Calculate CP on %" of this purchase's branch, and what the lines' rate is (the purchase keeps its basis unless changed).
+        const editCpPercent = (branch.cpPercentEnabled ?? true) ? (branch.cpPercent ?? 15) : 0;
+        const editRateBasis = dto.rateBasis ?? purchase.rateBasis ?? 'TP';
         const lines = splitMovedLines(
           dto.items,
           new Map([...oldByBatch].map(([batchId, old]) => [batchId, { ...old, sold: soldOf(batchId) }])),
-        ).map(computeLine);
+        ).map((item) => computeLine(item, editRateBasis, editCpPercent));
 
         if (vendorChanged) {
           for (const [batchId, old] of oldByBatch) {
@@ -799,9 +820,6 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           await move(old.productId, batchId, StockMovementType.ADJUSTMENT_SUBTRACT, old.qty, reason);
         }
 
-        // "Calculate CP on %" of this purchase's branch, for lines that have no discount of their own.
-        const editCpPercent = (branch.cpPercentEnabled ?? true) ? (branch.cpPercent ?? 15) : 0;
-
         // 2. Batches kept: apply the net delta.
         const batchIdByKey = new Map<string, unknown>();
         for (const [k, next] of newByKey) {
@@ -844,7 +862,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             {
               $set: {
                 expiryDate: new Date(line.expiryDate),
-                purchasePrice: lineUnitCost(line, editCpPercent),
+                purchasePrice: line.unitCost,
                 sellingPrice: line.sellingPrice,
               },
             },
@@ -852,7 +870,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           );
           await this.productModel.updateOne(
             { _id: new Types.ObjectId(line.productId), tenantId: new Types.ObjectId(tenantId) },
-            { $set: { tp: line.sellingPrice, cp: lineUnitCost(line, editCpPercent) } },
+            { $set: { tp: line.sellingPrice, cp: line.unitCost } },
             { session },
           );
           batchIdByKey.set(k, batchId);
@@ -909,6 +927,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         purchase.paymentStatus = PaymentStatus.UNPAID;
         if (dto.vendorInvoiceNumber !== undefined) purchase.vendorInvoiceNumber = dto.vendorInvoiceNumber;
         if (dto.purchaseDate) purchase.purchaseDate = new Date(dto.purchaseDate);
+        purchase.rateBasis = editRateBasis;
         if (dto.notes !== undefined) purchase.notes = dto.notes;
         if (dto.paymentTerms !== undefined) purchase.paymentTerms = dto.paymentTerms;
         await purchase.save({ session });
@@ -1334,7 +1353,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       preparedBy,
       detailedItems: true,
       totalsStrip: true,
-      rateTp: true,
+      rateBasis: response.rateBasis ?? 'TP',
       documentTypeLabel: 'PURCHASE INVOICE',
       documentNumber: response.purchaseNumber,
       date: new Date(response.purchaseDate),
@@ -1420,6 +1439,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       purchaseNumber: obj.purchaseNumber,
       vendorInvoiceNumber: obj.vendorInvoiceNumber,
       status: obj.status,
+      rateBasis: obj.rateBasis ?? 'TP',
       items: obj.items.map((item: any) => {
         const productId =
           typeof item.productId === 'object'
