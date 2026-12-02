@@ -297,14 +297,17 @@ export default function PurchasesPage() {
               ))}
             </SelectContent>
           </Select>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            From
-            <Input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setDateTo(toAfterFrom(e.target.value, dateTo)); }} className="w-40" />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            To
-            <Input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
-          </label>
+          {/* From and To stay together: they wrap onto a new line as a pair, never one above the other. */}
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              From
+              <Input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setDateTo(toAfterFrom(e.target.value, dateTo)); }} className="w-40" />
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              To
+              <Input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
+            </label>
+          </div>
           <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
             Rows per page
             <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>

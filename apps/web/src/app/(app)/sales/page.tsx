@@ -336,14 +336,17 @@ export default function SalesPage() {
               <SelectItem value="true">Advance: True</SelectItem>
             </SelectContent>
           </Select>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            From
-            <Input type="date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); setEndDate(toAfterFrom(e.target.value, endDate)); }} className={`w-40 ${active(!!startDate)}`} />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            To
-            <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className={`w-40 ${active(!!endDate)}`} />
-          </label>
+          {/* From and To stay together: they wrap onto a new line as a pair, never one above the other. */}
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              From
+              <Input type="date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); setEndDate(toAfterFrom(e.target.value, endDate)); }} className={`w-40 ${active(!!startDate)}`} />
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              To
+              <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className={`w-40 ${active(!!endDate)}`} />
+            </label>
+          </div>
           <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
             Rows per page
             <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>
