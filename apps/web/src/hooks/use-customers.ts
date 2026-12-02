@@ -52,6 +52,8 @@ export function useCustomers(search?: string, branchId?: string | null) {
     mutationFn: ({ id, dto }: { id: string; dto: UpdateCustomerRequest }) => updateCustomer(id, dto),
     onSuccess: () => {
       invalidate();
+      // Invoices carry customer details (e.g. the previous-balance setting), so refresh the cached sales too.
+      queryClient.invalidateQueries({ queryKey: ['sales'] });
       toast.success('Customer updated successfully');
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update customer'),
