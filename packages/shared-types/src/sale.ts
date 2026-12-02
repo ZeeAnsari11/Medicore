@@ -47,7 +47,7 @@ export interface Sale extends BranchOwnedEntity {
    * when the customer has "show outstanding balance on invoice" switched on; absent otherwise.
    */
   customerOutstandingBalance?: number;
-  /** What the customer owed before this invoice (outstanding minus this invoice's own due); present together with `customerOutstandingBalance`. */
+  /** The customer's total outstanding balance (as on the Customers page); `customerOutstandingBalance` is that plus this invoice's own due; present together with `customerOutstandingBalance`. */
   customerPreviousBalance?: number;
   /**
    * The customer's advance balance now (never below 0). Only on the detail response, and only when this invoice was paid

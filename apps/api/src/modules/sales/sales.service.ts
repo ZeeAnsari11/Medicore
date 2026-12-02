@@ -1559,10 +1559,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     sale: { grandTotal: number; returnedTotal?: number; amountPaid: number; refundedTotal?: number },
   ) {
     if (!customerId || !flagged) return undefined;
-    // The customer's balance includes this invoice's own due: what came before it is the rest, and the two add up to the balance.
-    const balance = Math.max(await this.partyBalance.getCustomerBalance(tenantId, customerId), 0);
+    // Previous = the customer's total outstanding balance (the figure on the Customers page); accumulative = that plus this invoice's own due.
+    const previous = Math.max(await this.partyBalance.getCustomerBalance(tenantId, customerId), 0);
     const due = Math.max(sale.grandTotal - (sale.returnedTotal ?? 0) - (sale.amountPaid - (sale.refundedTotal ?? 0)), 0);
-    const previous = Math.max(balance - due, 0);
     return { previous, accumulative: previous + due };
   }
 
