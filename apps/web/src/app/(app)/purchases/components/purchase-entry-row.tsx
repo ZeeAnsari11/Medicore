@@ -94,7 +94,8 @@ export function PurchaseEntryRow({
     const product = products.find((p) => p.id === productId);
     set({
       productId,
-      purchasePrice: String(product?.cp ?? 0),
+      // The one price on a purchase line is the trade price (TP); the product's cost price is no longer used.
+      purchasePrice: String(product?.tp ?? 0),
       sellingPrice: String(product?.tp ?? 0),
     });
     focusBatchOnClose.current = true;
@@ -107,11 +108,7 @@ export function PurchaseEntryRow({
     if (!draft.expiryDate) e.expiryDate = 'Expiry is required';
     else if (draft.expiryDate < todayIso()) e.expiryDate = 'Expiry cannot be in the past';
     if (!(Number(draft.quantity) > 0)) e.quantity = 'Qty must be greater than 0';
-    for (const field of ['purchasePrice', 'sellingPrice'] as const) {
-      if (draft[field] === '' || !(Number(draft[field]) >= 0)) {
-        e[field] = `${field === 'purchasePrice' ? 'Price' : 'Sale price'} must be 0 or more`;
-      }
-    }
+    if (draft.purchasePrice === '' || !(Number(draft.purchasePrice) >= 0)) e.purchasePrice = 'Rate must be 0 or more';
     for (const field of ['discountPercent', 'taxPercent'] as const) {
       const n = Number(draft[field]);
       if (draft[field] !== '' && !(n >= 0 && n <= 100)) {
@@ -140,7 +137,8 @@ export function PurchaseEntryRow({
         expiryDate: draft.expiryDate,
         quantity: Number(draft.quantity),
         purchasePrice: Number(draft.purchasePrice),
-        sellingPrice: Number(draft.sellingPrice),
+        // There is no separate sale price any more: the batch's selling price is the rate (TP) entered.
+        sellingPrice: Number(draft.purchasePrice),
         discountPercent: draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
         taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
       },
@@ -186,7 +184,7 @@ export function PurchaseEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_8.5rem_4.5rem_5.5rem_5.5rem_4rem_4rem_5rem_auto]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_8.5rem_4.5rem_5.5rem_4rem_4rem_5rem_auto]">
         <div className="col-span-1 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -256,7 +254,7 @@ export function PurchaseEntryRow({
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
-          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">Price (CP)</Label>
+          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">Rate (TP)</Label>
           <Input
             id={IDS.purchasePrice}
             type="number"
@@ -266,7 +264,7 @@ export function PurchaseEntryRow({
             aria-invalid={invalid('purchasePrice')}
             value={draft.purchasePrice}
             onChange={(e) => set({ purchasePrice: e.target.value })}
-            onKeyDown={onEnter(IDS.sellingPrice)}
+            onKeyDown={onEnter(IDS.discountPercent)}
           />
           <LastPriceHint
             label="Last price"
@@ -275,21 +273,6 @@ export function PurchaseEntryRow({
             higherIsGood={false}
             emptyText="First purchase"
             showNow
-          />
-        </div>
-
-        <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
-          <Label htmlFor={IDS.sellingPrice} className="text-xs text-muted-foreground">Sale (TP)</Label>
-          <Input
-            id={IDS.sellingPrice}
-            type="number"
-            step="0.01"
-            min={0}
-            className="h-9 text-sm"
-            aria-invalid={invalid('sellingPrice')}
-            value={draft.sellingPrice}
-            onChange={(e) => set({ sellingPrice: e.target.value })}
-            onKeyDown={onEnter(IDS.discountPercent)}
           />
         </div>
 

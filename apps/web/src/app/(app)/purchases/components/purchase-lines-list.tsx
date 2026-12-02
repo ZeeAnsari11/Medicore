@@ -31,8 +31,7 @@ export function PurchaseLinesList({ lines, editingKey, onEdit, onRemove }: Purch
             <TableHead className="h-9 px-2 text-xs">Batch #</TableHead>
             <TableHead className="h-9 px-2 text-xs">Expiry</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Qty</TableHead>
-            <TableHead className="h-9 px-2 text-right text-xs">Price (CP)</TableHead>
-            <TableHead className="h-9 px-2 text-right text-xs">Sale (TP)</TableHead>
+            <TableHead className="h-9 px-2 text-right text-xs">Rate (TP)</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Disc %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Tax %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Total</TableHead>
@@ -57,7 +56,6 @@ export function PurchaseLinesList({ lines, editingKey, onEdit, onRemove }: Purch
               <TableCell className="px-2 text-sm">{new Date(line.expiryDate).toLocaleDateString()}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.quantity}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.purchasePrice.toFixed(2)}</TableCell>
-              <TableCell className="px-2 text-right text-sm tabular-nums">{line.sellingPrice.toFixed(2)}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.discountPercent ?? 0}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.taxPercent ?? 0}</TableCell>
               <TableCell className="px-2 text-right text-sm font-medium tabular-nums">

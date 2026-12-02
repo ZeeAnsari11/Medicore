@@ -53,6 +53,8 @@ export interface PdfDocumentSpec {
   items: PdfLineItem[];
   /** Sale invoices: SR#, Item, Description, Packing, Batch #, Expiry, Qty, Bonus, Return, Rate, Disc %, Gross Amount, Net Amount. */
   detailedItems?: boolean;
+  /** Purchase invoices: the rate column is headed "Rate (TP)". */
+  rateTp?: boolean;
   /** Sale invoices: totals as one horizontal strip instead of the totals box. */
   totalsStrip?: boolean;
   subtotal: number;
@@ -197,7 +199,7 @@ export class DocumentPdfService {
               { key: 'rate', title: 'Price', title2: '(CP)', width: 38, align: 'right' as const },
               { key: 'sale', title: 'Sale', title2: '(TP)', width: 38, align: 'right' as const },
             ]
-          : [{ key: 'rate', title: 'Rate', width: 36, align: 'right' as const }]),
+          : [{ key: 'rate', title: 'Rate', ...(spec.rateTp ? { title2: '(TP)' } : {}), width: 36, align: 'right' as const }]),
         ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 26, align: 'right' as const }] : []),
         { key: 'gross', title: 'Gross', title2: 'Amount', width: 46, align: 'right' },
         { key: 'net', title: 'Net', title2: 'Amount', width: 46, align: 'right' },

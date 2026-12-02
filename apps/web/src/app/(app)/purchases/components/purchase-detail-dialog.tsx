@@ -193,8 +193,7 @@ export function PurchaseDetailDialog({
                   <TableHead>Expiry</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
                   {showReturn && <TableHead className="text-right">Return</TableHead>}
-                  <TableHead className="text-right">Price (CP)</TableHead>
-                  <TableHead className="text-right">Sale (TP)</TableHead>
+                  <TableHead className="text-right">Rate (TP)</TableHead>
                   {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
                   <TableHead className="text-right">Gross Amount</TableHead>
                   <TableHead className="text-right">Net Amount</TableHead>
@@ -212,7 +211,6 @@ export function PurchaseDetailDialog({
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     {showReturn && <TableCell className="text-right">{returnedQty(item.batchId) || '—'}</TableCell>}
                     <TableCell className="text-right">{item.purchasePrice.toFixed(2)}</TableCell>
-                    <TableCell className="text-right">{item.sellingPrice.toFixed(2)}</TableCell>
                     {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     <TableCell className="text-right">{wholeAmount(item.quantity * item.purchasePrice)}</TableCell>
                     <TableCell className="text-right font-medium">{wholeAmount(item.lineTotal - returnedAmount(item.batchId))}</TableCell>

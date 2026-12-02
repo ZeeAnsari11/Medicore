@@ -1295,6 +1295,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       preparedBy,
       detailedItems: true,
       totalsStrip: true,
+      rateTp: true,
       documentTypeLabel: 'PURCHASE INVOICE',
       documentNumber: response.purchaseNumber,
       date: new Date(response.purchaseDate),
@@ -1312,7 +1313,6 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         packing: info.get(item.productId)?.packing,
         expiry: new Date(item.expiryDate).toLocaleDateString('en-GB'),
         grossTotal: item.quantity * item.purchasePrice,
-        sellingPrice: item.sellingPrice,
         returnedAmount: returns.reduce(
           (sum, r) => sum + r.items.filter((i) => i.batchId === item.batchId).reduce((s, i) => s + (i.total ?? 0), 0),
           0,
