@@ -36,9 +36,14 @@ export function ProductDialog({ open, mode, product, onOpenChange, onCreated, de
     const payload = {
       ...productValues,
       barcode: values.barcode?.trim() || undefined,
-      tp: Number(values.tp),
-      cp: Number(values.cp),
-      rp: values.rp === undefined || Number.isNaN(Number(values.rp)) ? undefined : Number(values.rp),
+      // Prices are not asked for when a product is created; they are set from Edit.
+      ...(mode === 'edit'
+        ? {
+            tp: Number(values.tp),
+            cp: Number(values.cp),
+            rp: values.rp === undefined || Number.isNaN(Number(values.rp)) ? undefined : Number(values.rp),
+          }
+        : { tp: undefined, cp: undefined, rp: undefined }),
       minStockLevel: values.minStockLevel !== undefined ? Number(values.minStockLevel) : undefined,
     };
 

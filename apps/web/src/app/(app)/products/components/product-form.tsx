@@ -251,38 +251,41 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
           <Input id="description" maxLength={500} placeholder="Shown on sale invoices" {...register('description')} />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {PRICE_FIELDS.map(({ name, label, hint }) => (
-            <div key={name} className="space-y-1.5">
-              <Label htmlFor={name}>
-                {label} <span className="text-xs text-muted-foreground">({hint})</span>
-              </Label>
-              <Input
-                id={name}
-                type="number"
-                step="0.01"
-                placeholder={name === 'rp' ? 'Optional' : '0.00'}
-                disabled={priceLocked}
-                aria-invalid={!!errors[name]}
-                {...register(name, {
-                  required: name === 'rp' ? false : 'Required',
-                  valueAsNumber: true,
-                  min: { value: 0, message: 'Must be ≥ 0' },
-                  // TP depends on CP and RP on TP, so editing one re-checks its neighbours.
-                  onChange: () => void trigger(['tp', 'rp']),
-                  validate: (v) => {
-                    const { tp, cp } = getValues();
-                    if (v === undefined || Number.isNaN(v)) return name === 'rp' ? true : 'Required';
-                    if (name === 'tp' && v < cp) return `Must be ≥ CP (${cp})`;
-                    if (name === 'rp' && v < tp) return `Must be ≥ TP (${tp})`;
-                    return true;
-                  },
-                })}
-              />
-              {errors[name] && <p className="text-xs text-destructive">{errors[name]?.message}</p>}
-            </div>
-          ))}
-        </div>
+        {/* TP / CP / RP are not asked for when a product is created; they are set later from Edit. */}
+        {product && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {PRICE_FIELDS.map(({ name, label, hint }) => (
+              <div key={name} className="space-y-1.5">
+                <Label htmlFor={name}>
+                  {label} <span className="text-xs text-muted-foreground">({hint})</span>
+                </Label>
+                <Input
+                  id={name}
+                  type="number"
+                  step="0.01"
+                  placeholder={name === 'rp' ? 'Optional' : '0.00'}
+                  disabled={priceLocked}
+                  aria-invalid={!!errors[name]}
+                  {...register(name, {
+                    required: name === 'rp' ? false : 'Required',
+                    valueAsNumber: true,
+                    min: { value: 0, message: 'Must be ≥ 0' },
+                    // TP depends on CP and RP on TP, so editing one re-checks its neighbours.
+                    onChange: () => void trigger(['tp', 'rp']),
+                    validate: (v) => {
+                      const { tp, cp } = getValues();
+                      if (v === undefined || Number.isNaN(v)) return name === 'rp' ? true : 'Required';
+                      if (name === 'tp' && v < cp) return `Must be ≥ CP (${cp})`;
+                      if (name === 'rp' && v < tp) return `Must be ≥ TP (${tp})`;
+                      return true;
+                    },
+                  })}
+                />
+                {errors[name] && <p className="text-xs text-destructive">{errors[name]?.message}</p>}
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">

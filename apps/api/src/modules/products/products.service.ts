@@ -69,7 +69,9 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       await this.assertBarcodeAvailable(tenantId, dto.branchId, dto.barcode);
     }
 
-    this.assertPriceRules(dto);
+    const tp = dto.tp ?? 0;
+    const cp = dto.cp ?? 0;
+    this.assertPriceRules({ tp, cp, rp: dto.rp });
 
     return this.productModel.create({
       tenantId: new Types.ObjectId(tenantId),
@@ -82,8 +84,8 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       unit: dto.unit,
       packing: dto.packing,
       description: dto.description || undefined,
-      tp: dto.tp,
-      cp: dto.cp,
+      tp,
+      cp,
       rp: dto.rp,
       minStockLevel: dto.minStockLevel,
       status: ProductStatus.ACTIVE,

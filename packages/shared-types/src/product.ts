@@ -34,10 +34,10 @@ export interface CreateProductRequest {
   unit: string;
   packing?: string;
   description?: string;
-  /** Trade price: default sale price. */
-  tp: number;
-  /** Cost price: purchase price and the floor for sale prices. */
-  cp: number;
+  /** Trade price: default sale price. Optional when creating (stored as 0 until set). */
+  tp?: number;
+  /** Cost price: purchase price and the floor for sale prices. Optional when creating (stored as 0 until set). */
+  cp?: number;
   /** Retail price printed on the pack (reference only, optional). */
   rp?: number;
   minStockLevel?: number;

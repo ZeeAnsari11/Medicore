@@ -38,13 +38,16 @@ export class CreateProductDto {
   @MaxLength(500)
   description?: string;
 
+  /** Prices are optional when a product is created (they default to 0 and are set later from Edit). */
   @IsNumber()
   @Min(0)
-  tp: number;
+  @IsOptional()
+  tp?: number;
 
   @IsNumber()
   @Min(0)
-  cp: number;
+  @IsOptional()
+  cp?: number;
 
   @IsNumber()
   @Min(0)
