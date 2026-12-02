@@ -289,6 +289,11 @@ export function PurchaseEntryRow({
             onChange={(e) => set({ discountPercent: e.target.value })}
             onKeyDown={onEnter(IDS.taxPercent)}
           />
+          {Number(draft.discountPercent) > 0 && Number(draft.purchasePrice) > 0 && (
+            <p className="text-xs text-muted-foreground">
+              CP {(Math.round(Number(draft.purchasePrice) * (1 - Number(draft.discountPercent) / 100) * 100) / 100).toFixed(2)}
+            </p>
+          )}
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">

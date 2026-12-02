@@ -64,6 +64,13 @@ interface LineComputation {
   lineTotal: number;
 }
 
+/**
+ * The unit cost (CP) of a purchase line: the rate (TP) less the line's discount, e.g. rate 425 with 8% off is 391.
+ * It is what a batch is valued at, and the product's cost price.
+ */
+export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }) =>
+  Math.round(line.purchasePrice * (1 - (line.discountPercent ?? 0) / 100) * 100) / 100;
+
 function computeLine(item: CreatePurchaseDto['items'][number]): LineComputation {
   const lineSubtotal = item.quantity * item.purchasePrice;
   const lineDiscount = lineSubtotal * ((item.discountPercent ?? 0) / 100);
@@ -253,6 +260,15 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     return changes;
   }
 
+  /** Sets the product's trade price (the line's rate) and cost price (the rate less the line's discount). */
+  private async setProductPrices(product: ProductDocument, line: LineComputation, session: ClientSession) {
+    await this.productModel.updateOne(
+      { _id: product._id },
+      { $set: { tp: line.sellingPrice, cp: lineUnitCost(line) } },
+      { session },
+    );
+  }
+
   /** Upserts the line's batch (merging into an existing batch number) and writes its PURCHASE_IN movement. */
   private async receiveBatch(
     tenantId: string,
@@ -297,7 +313,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         { _id: existing._id },
         {
           $inc: { quantity: line.quantity },
-          $set: { purchasePrice: line.purchasePrice, sellingPrice: line.sellingPrice },
+          $set: { purchasePrice: lineUnitCost(line), sellingPrice: line.sellingPrice },
         },
         { new: true, session },
       );
@@ -313,7 +329,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             batchNumber: line.batchNumber,
             expiryDate: new Date(line.expiryDate),
             quantity: line.quantity,
-            purchasePrice: line.purchasePrice,
+            purchasePrice: lineUnitCost(line),
             sellingPrice: line.sellingPrice,
             receivedAt: new Date(),
           },
@@ -322,6 +338,9 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       );
       batch = created;
     }
+
+    // The product follows what was just received: TP is the rate, CP is the rate less the discount.
+    await this.setProductPrices(product, line, session);
 
     await this.stockMovementModel.create(
       [
@@ -810,10 +829,15 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             {
               $set: {
                 expiryDate: new Date(line.expiryDate),
-                purchasePrice: line.purchasePrice,
+                purchasePrice: lineUnitCost(line),
                 sellingPrice: line.sellingPrice,
               },
             },
+            { session },
+          );
+          await this.productModel.updateOne(
+            { _id: new Types.ObjectId(line.productId), tenantId: new Types.ObjectId(tenantId) },
+            { $set: { tp: line.sellingPrice, cp: lineUnitCost(line) } },
             { session },
           );
           batchIdByKey.set(k, batchId);
