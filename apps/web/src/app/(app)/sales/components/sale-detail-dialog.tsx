@@ -140,6 +140,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
   const showBonus = sale.items.some((i) => (i.bonusQuantity ?? 0) > 0);
   const showReturn = sale.items.some((i) => returnedText(i) !== '');
   const showDiscount = sale.items.some((i) => (i.discountPercent ?? 0) > 0);
+  const showTax = sale.items.some((i) => (i.taxPercent ?? 0) > 0);
   const showDescription = sale.items.some((i) => !!i.productDescription);
   const showPacking = sale.items.some((i) => !!i.packing);
   const router = useRouter();
@@ -300,8 +301,9 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                   {showBonus && <TableHead className="text-right">Bonus</TableHead>}
                   {showReturn && <TableHead className="text-right">Return</TableHead>}
                   <TableHead className="text-right">Rate</TableHead>
-                  {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
                   <TableHead className="text-right">Gross Amount</TableHead>
+                  {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
+                  {showTax && <TableHead className="text-right">Tax %</TableHead>}
                   <TableHead className="text-right">Net Amount</TableHead>
                 </TableRow>
               </TableHeader>
@@ -326,8 +328,9 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                     {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
                     {showReturn && <TableCell className="text-right">{returnedText(item) || '—'}</TableCell>}
                     <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
-                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     <TableCell className="text-right">{wholeAmount(item.quantity * item.unitPrice)}</TableCell>
+                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
+                    {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
                     <TableCell className="text-right font-medium">{wholeAmount(item.lineTotal - returnedAmount(item))}</TableCell>
                   </TableRow>
                 ))}

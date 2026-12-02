@@ -200,8 +200,10 @@ export class DocumentPdfService {
               { key: 'sale', title: 'Sale', title2: '(TP)', width: 38, align: 'right' as const },
             ]
           : [{ key: 'rate', title: 'Rate', ...(spec.rateBasis ? { title2: `(${spec.rateBasis})` } : {}), width: 36, align: 'right' as const }]),
-        ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 26, align: 'right' as const }] : []),
+        // After the rate: Gross Amount, Disc %, Tax % (when any line has tax), Net Amount.
         { key: 'gross', title: 'Gross', title2: 'Amount', width: 46, align: 'right' },
+        ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 26, align: 'right' as const }] : []),
+        ...(any((i) => i.taxPercent) ? [{ key: 'tax', title: 'Tax', title2: '%', width: 24, align: 'right' as const }] : []),
         { key: 'net', title: 'Net', title2: 'Amount', width: 46, align: 'right' },
       ];
     } else {
@@ -303,6 +305,7 @@ export class DocumentPdfService {
       cell('returned', item.returnedQuantity ? String(item.returnedQuantity) : dash);
       cell('pct', `${item.discountPercent ?? 0}/${item.taxPercent ?? 0}`);
       cell('disc', item.discountPercent ? String(item.discountPercent) : dash);
+      cell('tax', item.taxPercent ? String(item.taxPercent) : dash);
       cell('rate', CURRENCY(item.unitPrice));
       cell('sale', CURRENCY(item.sellingPrice ?? 0));
       cell('gross', money(item.grossTotal ?? item.quantity * item.unitPrice));

@@ -126,6 +126,7 @@ export function PurchaseDetailDialog({
   // Optional columns appear only when some line has something to show in them (purchases have no bonus units).
   const showReturn = purchase.items.some((i) => returnedQty(i.batchId) > 0);
   const showDiscount = purchase.items.some((i) => (i.discountPercent ?? 0) > 0);
+  const showTax = purchase.items.some((i) => (i.taxPercent ?? 0) > 0);
   const showDescription = purchase.items.some((i) => !!i.productDescription);
   const showPacking = purchase.items.some((i) => !!i.packing);
   const router = useRouter();
@@ -194,8 +195,9 @@ export function PurchaseDetailDialog({
                   <TableHead className="text-right">Qty</TableHead>
                   {showReturn && <TableHead className="text-right">Return</TableHead>}
                   <TableHead className="text-right">Rate ({purchase.rateBasis ?? 'TP'})</TableHead>
-                  {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
                   <TableHead className="text-right">Gross Amount</TableHead>
+                  {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
+                  {showTax && <TableHead className="text-right">Tax %</TableHead>}
                   <TableHead className="text-right">Net Amount</TableHead>
                 </TableRow>
               </TableHeader>
@@ -211,8 +213,9 @@ export function PurchaseDetailDialog({
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     {showReturn && <TableCell className="text-right">{returnedQty(item.batchId) || '—'}</TableCell>}
                     <TableCell className="text-right">{item.purchasePrice.toFixed(2)}</TableCell>
-                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     <TableCell className="text-right">{wholeAmount(item.quantity * item.purchasePrice)}</TableCell>
+                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
+                    {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
                     <TableCell className="text-right font-medium">{wholeAmount(item.lineTotal - returnedAmount(item.batchId))}</TableCell>
                   </TableRow>
                 ))}
