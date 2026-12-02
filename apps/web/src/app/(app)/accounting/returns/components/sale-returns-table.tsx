@@ -62,6 +62,7 @@ export function SaleReturnsTable({ returns, onFilteredRowsChange }: { returns: S
       { accessorKey: 'total', header: 'Amount', cell: ({ row }) => money(row.original.total ?? 0) },
       { id: 'settlement', header: 'Settlement', accessorFn: settlementLabel },
       { id: 'invoice', header: 'Invoice', accessorFn: (r) => r.invoiceNumber ?? '', cell: ({ row }) => invoiceLink(row.original) },
+      { id: 'type', header: 'Type', accessorFn: (r) => (r.kind === 'CANCELLATION' ? 'Cancelled by void' : 'Return') },
       { accessorKey: 'reason', header: 'Reason', cell: ({ getValue }) => (getValue() as string | undefined) || <span className="text-muted-foreground">—</span> },
     ],
     [],
@@ -69,7 +70,7 @@ export function SaleReturnsTable({ returns, onFilteredRowsChange }: { returns: S
 
   return (
     <>
-      <DataTable columns={columns} data={returns} onFilteredRowsChange={onFilteredRowsChange} searchPlaceholder="Search returns..." onRowClick={(row) => setDetail(row)} />
+      <DataTable defaultHiddenColumns={['type']} columns={columns} data={returns} onFilteredRowsChange={onFilteredRowsChange} searchPlaceholder="Search returns..." onRowClick={(row) => setDetail(row)} />
       <Suspense fallback={null}>
         <OpenFromUrl onOpen={(id) => setDetail(returns.find((r) => r.id === id) ?? null)} />
       </Suspense>

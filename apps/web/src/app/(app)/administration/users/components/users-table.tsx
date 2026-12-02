@@ -55,6 +55,8 @@ export function UsersTable({ users, onEdit, onFilteredRowsChange }: UsersTablePr
       { id: 'phone', header: 'Phone', accessorFn: (u) => u.phone ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
       { accessorKey: 'tenantRole', header: 'Tenant Role', cell: ({ row }) => <Badge variant="secondary">{row.original.tenantRole}</Badge> },
       { id: 'role', header: 'Assigned Role', accessorFn: (u) => u.role?.name ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
+      { id: 'territory', header: 'Territory', accessorFn: (u) => u.territory ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
+      { id: 'city', header: 'City', accessorFn: (u) => u.city ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
       { accessorKey: 'status', header: 'Status', cell: ({ row }) => <Badge variant={statusVariants[row.original.status]}>{row.original.status}</Badge> },
       {
         id: 'active',
@@ -83,6 +85,7 @@ export function UsersTable({ users, onEdit, onFilteredRowsChange }: UsersTablePr
 
   return (
     <DataTable
+      defaultHiddenColumns={['territory', 'city']}
       columns={columns}
       data={users}
       searchPlaceholder="Search users..."

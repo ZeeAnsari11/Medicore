@@ -82,7 +82,10 @@ export default function ProductsPage() {
         header: 'Branch',
         cell: ({ row }) => branches.find((b) => b.id === row.original.branchId)?.name ?? '—',
       },
+      { id: 'category', header: 'Category', accessorFn: (p) => p.category?.name ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
+      { id: 'barcode', header: 'Barcode', accessorFn: (p) => p.barcode ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       { accessorKey: 'unit', header: 'Unit' },
+      { id: 'minStock', header: 'Min stock', accessorFn: (p) => p.minStockLevel ?? 0, cell: ({ getValue }) => (getValue() as number) || '—' },
       {
         id: 'vendors',
         header: 'Vendors',
@@ -192,6 +195,7 @@ export default function ProductsPage() {
         <EmptyState icon={Pill} title="No products yet" description="Add your first product to the catalog" />
       ) : (
         <DataTable
+          defaultHiddenColumns={['category', 'barcode', 'minStock']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={visibleProducts}

@@ -65,6 +65,11 @@ export interface DataTableProps<TData, TValue> {
    * what the person searched for. Pass a stable function (e.g. from useShownRows).
    */
   onFilteredRowsChange?: (rows: TData[]) => void;
+  /**
+   * Ids of columns that start switched off but can be switched on from the Columns menu (a column's id is its `id`, or its
+   * `accessorKey`). Lets a table offer every field its report has without crowding the default view.
+   */
+  defaultHiddenColumns?: string[];
 }
 
 export function DataTable<TData, TValue>({
@@ -82,10 +87,13 @@ export function DataTable<TData, TValue>({
   onClearFilters,
   hideClearFilters,
   onFilteredRowsChange,
+  defaultHiddenColumns,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(() =>
+    Object.fromEntries((defaultHiddenColumns ?? []).map((id) => [id, false])),
+  );
 
   // A table's own starting size is always one of the choices.
   const pageSizeOptions = pageSizeChoices.includes(pageSize) ? pageSizeChoices : [...pageSizeChoices, pageSize].sort((a, b) => a - b);

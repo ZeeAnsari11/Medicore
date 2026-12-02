@@ -143,19 +143,47 @@ export default function PurchasesPage() {
         cell: ({ getValue }) => (getValue() as number).toFixed(2),
       },
       {
+        id: 'purchaseReturn',
+        header: 'Purchase Return',
+        accessorFn: (p) => p.returnedTotal ?? 0,
+        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+      },
+      {
+        accessorKey: 'amountPaid',
+        header: 'Paid',
+        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+      },
+      {
+        id: 'balance',
+        header: 'Balance',
+        // What is still owed on this purchase after its returns.
+        accessorFn: (p) => p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid,
+        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+      },
+      {
         accessorKey: 'paymentStatus',
-        header: 'Payment',
-        cell: ({ row, getValue }) => {
+        header: 'Payment Status',
+        cell: ({ getValue }) => {
           const status = getValue() as PaymentStatus;
-          return (
-            <div className="flex items-center gap-1.5">
-              <Badge variant={paymentVariant[status]}>{status}</Badge>
-              {(row.original.advanceApplied ?? 0) > 0 && <Badge variant="secondary">Advance</Badge>}
-              {row.original.returnStatus === ReturnStatus.PARTIAL && <Badge variant="warning">Partially returned</Badge>}
-              {row.original.returnStatus === ReturnStatus.FULL && <Badge variant="secondary">Fully returned</Badge>}
-            </div>
-          );
+          return <Badge variant={paymentVariant[status]}>{status}</Badge>;
         },
+      },
+      {
+        id: 'advance',
+        header: 'Advance',
+        accessorFn: (p) => ((p.advanceApplied ?? 0) > 0 ? 'Advance' : ''),
+        cell: ({ getValue }) => ((getValue() as string) ? <Badge variant="secondary">Advance</Badge> : '—'),
+      },
+      {
+        accessorKey: 'returnStatus',
+        header: 'Return Status',
+        cell: ({ row }) => (
+          <div className="flex items-center gap-1.5">
+            {row.original.returnStatus === ReturnStatus.PARTIAL && <Badge variant="warning">Partially returned</Badge>}
+            {row.original.returnStatus === ReturnStatus.FULL && <Badge variant="secondary">Fully returned</Badge>}
+            {row.original.returnStatus !== ReturnStatus.PARTIAL && row.original.returnStatus !== ReturnStatus.FULL && '—'}
+          </div>
+        ),
       },
       {
         accessorKey: 'status',

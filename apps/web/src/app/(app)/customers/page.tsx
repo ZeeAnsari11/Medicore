@@ -90,6 +90,7 @@ export default function CustomersPage() {
     () => [
       { id: 'customerNumber', header: 'ID', accessorFn: (c) => c.customerNumber ?? 0, cell: ({ getValue }) => (getValue() as number) || '—' },
       { accessorKey: 'name', header: 'Name' },
+      { id: 'code', header: 'Code', accessorFn: (c) => c.code ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       {
         id: 'contact',
         header: 'Contact',
@@ -191,6 +192,7 @@ export default function CustomersPage() {
         <EmptyState icon={Users} title="No customers yet" description="Add a customer to start recording sales" />
       ) : (
         <DataTable
+          defaultHiddenColumns={['code']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={visible}

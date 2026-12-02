@@ -67,6 +67,8 @@ export function BranchesTable({ branches, onEdit, onFilteredRowsChange }: Branch
         ),
       },
       { accessorKey: 'code', header: 'Code' },
+      { id: 'phone', header: 'Phone', accessorFn: (b) => b.phone ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
+      { id: 'main', header: 'Main', accessorFn: (b) => (b.isMain ? 'Yes' : ''), cell: ({ getValue }) => (getValue() as string) || '—' },
       { id: 'address', header: 'Address', accessorFn: (b) => b.address ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
       {
         id: 'status',
@@ -109,6 +111,7 @@ export function BranchesTable({ branches, onEdit, onFilteredRowsChange }: Branch
 
   return (
     <DataTable
+      defaultHiddenColumns={['phone', 'main']}
       columns={columns}
       data={branches}
       searchPlaceholder="Search branches..."

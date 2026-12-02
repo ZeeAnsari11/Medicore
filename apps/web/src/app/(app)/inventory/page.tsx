@@ -98,6 +98,7 @@ export default function InventoryPage() {
   const columns = useMemo<ColumnDef<InventoryRollup>[]>(
     () => [
       { accessorKey: 'productName', header: 'Product' },
+      { id: 'barcode', header: 'Barcode', accessorFn: (r) => r.barcode ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       { accessorKey: 'unit', header: 'Unit' },
       {
         id: 'vendors',
@@ -125,10 +126,13 @@ export default function InventoryPage() {
           </span>
         ),
       },
+      { id: 'minStock', header: 'Min stock', accessorFn: (r) => r.minStockLevel ?? 0, cell: ({ getValue }) => (getValue() as number) || '—' },
+      { id: 'lowStock', header: 'Low stock', accessorFn: (r) => (r.isLowStock ? 'Yes' : ''), cell: ({ getValue }) => (getValue() as string) || '—' },
       // Expiry only exists for today's batches.
       ...(dated
         ? []
         : ([
+            { id: 'expiredUnits', header: 'Expired units', accessorFn: (r) => r.expiredQuantity ?? 0, cell: ({ getValue }) => (getValue() as number) || '—' },
             {
               accessorKey: 'nearestExpiryDate',
               header: 'Nearest expiry',
@@ -245,6 +249,7 @@ export default function InventoryPage() {
         <EmptyState icon={Boxes} title="No stock yet" description="Receive a purchase or adjust stock to get started" />
       ) : (
         <DataTable
+          defaultHiddenColumns={['barcode', 'minStock', 'lowStock', 'expiredUnits']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={filteredRollup}

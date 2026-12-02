@@ -72,6 +72,7 @@ export default function VendorsPage() {
         header: 'Contact',
         cell: ({ row }) => row.original.contactPhone || '—',
       },
+      { id: 'address', header: 'Address', accessorFn: (v) => v.address ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       {
         accessorKey: 'isActive',
         header: 'Status',
@@ -166,6 +167,7 @@ export default function VendorsPage() {
         <EmptyState icon={Truck} title="No vendors yet" description="Add a vendor to start recording purchases" />
       ) : (
         <DataTable
+          defaultHiddenColumns={['address']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={vendors}

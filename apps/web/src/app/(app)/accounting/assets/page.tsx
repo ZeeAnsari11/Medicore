@@ -248,6 +248,7 @@ export default function FixedAssetsPage() {
       { accessorKey: 'name', header: 'Asset' },
       { accessorKey: 'purchaseDate', header: 'Purchased', cell: ({ getValue }) => new Date(getValue() as string).toLocaleDateString() },
       { accessorKey: 'cost', header: 'Cost', cell: ({ getValue }) => money(getValue() as number) },
+      { id: 'gainLoss', header: 'Gain / (loss) on sale', accessorFn: (a) => (a.disposal ? money(a.disposal.gainLoss) : ''), cell: ({ getValue }) => (getValue() as string) || '—' },
       {
         accessorKey: 'status',
         header: 'Status',
@@ -330,6 +331,7 @@ export default function FixedAssetsPage() {
         </div>
       ) : (
         <DataTable
+          defaultHiddenColumns={['gainLoss']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={assets}

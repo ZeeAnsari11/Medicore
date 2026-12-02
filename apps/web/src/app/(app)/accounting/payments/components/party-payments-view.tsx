@@ -171,6 +171,7 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
           return text ? <span className="text-sm">{text}</span> : <span className="text-muted-foreground">—</span>;
         },
       },
+      { id: 'status', header: 'Status', accessorFn: (p) => (p.deletedAt ? 'Voided' : 'Active') },
       {
         id: 'void',
         header: '',
@@ -247,6 +248,7 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
         </div>
       ) : (
         <DataTable
+          defaultHiddenColumns={['status']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={payments}

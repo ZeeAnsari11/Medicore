@@ -195,17 +195,34 @@ export default function SalesPage() {
       {
         accessorKey: 'paymentStatus',
         header: 'Payment Status',
-        cell: ({ row, getValue }) => {
+        cell: ({ getValue }) => {
           const status = getValue() as PaymentStatus;
-          return (
-            <div className="flex items-center gap-1.5">
-              <Badge variant={paymentVariant[status]}>{status}</Badge>
-              {(row.original.advanceApplied ?? 0) > 0 && <Badge variant="secondary">Advance</Badge>}
-              {row.original.returnStatus === ReturnStatus.PARTIAL && <Badge variant="warning">Partially returned</Badge>}
-              {row.original.returnStatus === ReturnStatus.FULL && <Badge variant="secondary">Fully returned</Badge>}
-            </div>
-          );
+          return <Badge variant={paymentVariant[status]}>{status}</Badge>;
         },
+      },
+      {
+        id: 'advance',
+        header: 'Advance',
+        accessorFn: (s) => ((s.advanceApplied ?? 0) > 0 ? 'Advance' : ''),
+        cell: ({ getValue }) => ((getValue() as string) ? <Badge variant="secondary">Advance</Badge> : '—'),
+      },
+      {
+        accessorKey: 'returnStatus',
+        header: 'Return Status',
+        cell: ({ row }) =>
+          row.original.returnStatus === ReturnStatus.PARTIAL ? (
+            <Badge variant="warning">Partially returned</Badge>
+          ) : row.original.returnStatus === ReturnStatus.FULL ? (
+            <Badge variant="secondary">Fully returned</Badge>
+          ) : (
+            '—'
+          ),
+      },
+      {
+        id: 'remarks',
+        header: 'Remarks',
+        accessorFn: (s) => s.notes ?? '',
+        cell: ({ getValue }) => <span className="line-clamp-2 max-w-48 whitespace-normal">{(getValue() as string) || '—'}</span>,
       },
     ],
     [canSeeAll],
@@ -407,6 +424,7 @@ export default function SalesPage() {
         <EmptyState icon={Receipt} title="No sales yet" description="Create your first invoice to a customer" />
       ) : (
         <DataTable
+          defaultHiddenColumns={['remarks']}
           columns={columns}
           data={sales}
           searchPlaceholder="Search by Invoice #..."

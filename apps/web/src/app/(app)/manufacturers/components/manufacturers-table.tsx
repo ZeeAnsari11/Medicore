@@ -49,6 +49,7 @@ export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange
       { accessorKey: 'name', header: 'Name', cell: ({ row }) => <span className="font-medium">{row.original.name}</span> },
       { id: 'branch', header: 'Branch', accessorFn: (m) => branchName(m.branchId), cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{getValue() as string}</span> },
       { id: 'country', header: 'Country', accessorFn: (m) => m.country ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
+      { id: 'website', header: 'Website', accessorFn: (m) => m.website ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
       { id: 'contact', header: 'Contact', accessorFn: (m) => m.contactPhone ?? '', cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{(getValue() as string) || '—'}</span> },
       {
         id: 'status',
@@ -83,6 +84,7 @@ export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange
 
   return (
     <DataTable
+      defaultHiddenColumns={['website']}
       columns={columns}
       data={manufacturers}
       searchPlaceholder="Search manufacturers..."
