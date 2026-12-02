@@ -16,6 +16,29 @@ export interface SaleLine {
   taxPercent?: number;
 }
 
+/** Identical sale lines: the same product, batch, price, discount and tax (quantity and bonus are what get added). */
+const sameSaleLine = (a: SaleLine, b: SaleLine) =>
+  a.productId === b.productId &&
+  a.batchId === b.batchId &&
+  a.unitPrice === b.unitPrice &&
+  (a.discountPercent ?? 0) === (b.discountPercent ?? 0) &&
+  (a.taxPercent ?? 0) === (b.taxPercent ?? 0);
+
+/** Identical lines become one: the first keeps its place and takes the others' quantity and bonus. */
+export function mergeIdenticalSaleLines(lines: SaleLine[]): SaleLine[] {
+  const merged: SaleLine[] = [];
+  for (const line of lines) {
+    const twin = merged.find((m) => sameSaleLine(m, line));
+    if (!twin) {
+      merged.push(line);
+      continue;
+    }
+    twin.quantity += line.quantity;
+    twin.bonus += line.bonus;
+  }
+  return merged;
+}
+
 /** Batches that can still be sold: stock left and not expired, nearest expiry first. */
 export function eligibleBatches(batches: Batch[]): Batch[] {
   const today = new Date();

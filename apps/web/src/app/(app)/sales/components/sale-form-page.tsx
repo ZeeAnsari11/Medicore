@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
   CollapsibleSection,
+  toast,
 } from '@medicore/ui';
 import { TopbarContent } from '@/components/layout/topbar-slot';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
@@ -32,7 +33,7 @@ import { PaymentMethod, PaymentStatus } from '@medicore/shared-types';
 import { CustomerDialog } from '../../customers/components/customer-dialog';
 import { SaleEntryRow, type EditTarget } from './sale-entry-row';
 import { SaleLinesList } from './sale-lines-list';
-import { lineTotal, usedByBatch, type SaleLine } from './sale-line-utils';
+import { lineTotal, mergeIdenticalSaleLines, usedByBatch, type SaleLine } from './sale-line-utils';
 import type { Customer, Sale } from '@medicore/shared-types';
 
 interface SaleFormValues {
@@ -173,13 +174,18 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   };
 
   const handleCommit = (newLines: SaleLine[], replaceGroupId: string | null) => {
-    setLines((prev) => {
+    const withNew = (prev: SaleLine[]) => {
       const at = replaceGroupId ? prev.findIndex((l) => l.groupId === replaceGroupId) : -1;
       if (at < 0) return [...prev, ...newLines];
       const rest = prev.filter((l) => l.groupId !== replaceGroupId);
       rest.splice(at, 0, ...newLines);
       return rest;
-    });
+    };
+    // The same product, batch, price, discount and tax twice is one line: their quantities (and bonus) are added.
+    const combined = withNew(lines);
+    const next = mergeIdenticalSaleLines(combined.map((l) => ({ ...l })));
+    if (next.length < combined.length) toast.success('Added to the identical line already in the list');
+    setLines(next);
     setEditing(null);
   };
 
