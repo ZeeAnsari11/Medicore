@@ -19,7 +19,7 @@ import {
   CollapsibleSection,
   toast,
 } from '@medicore/ui';
-import { TopbarContent } from '@/components/layout/topbar-slot';
+import { TopbarContent, useTopbarRoom } from '@/components/layout/topbar-slot';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { useCustomerAdvance, useOrderBookers, useSales } from '@/hooks/use-sales';
 import { useAuth } from '@/hooks/use-auth';
@@ -273,6 +273,9 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     setEditing(null);
   };
 
+  // The fields sit in the top bar only while it has room for them; otherwise above the line items.
+  const headerFits = useTopbarRoom(840);
+
   const renderCustomerAndMethod = (inHeader: boolean) => {
     const labelClass = inHeader
       ? 'text-[10px] font-medium uppercase tracking-wide text-muted-foreground'
@@ -402,7 +405,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="min-w-0 max-w-[24rem] shrink">
+        <div className="min-w-[8rem] max-w-[24rem] shrink">
           <h1 className="truncate text-lg font-bold leading-tight tracking-tight">
             {isEdit ? `Edit Invoice ${editSale.invoiceNumber}` : 'New Sale'}
           </h1>
@@ -410,7 +413,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             {isEdit ? 'Payments and returns are blocked once money is recorded' : branchName ? `Selling from ${branchName}` : 'Selling'}
           </p>
         </div>
-        <div className="ml-4 hidden min-w-0 flex-1 items-end gap-3 xl:flex">{renderCustomerAndMethod(true)}</div>
+        {headerFits && <div className="ml-4 flex min-w-0 flex-1 items-end gap-3">{renderCustomerAndMethod(true)}</div>}
       </TopbarContent>
 
       {saveError && (
@@ -431,9 +434,9 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         })}
         className="space-y-4 sm:space-y-6"
       >
-        {/* Below xl the top bar has no room for these, so they sit above the line items instead. */}
+        {/* When the top bar has no room for these, so they sit above the line items instead. */}
         <CollapsibleSection
-          className="rounded-lg border p-2 sm:p-3 xl:hidden"
+          className={`rounded-lg border p-2 sm:p-3 ${headerFits ? 'hidden' : ''}`}
           contentClassName="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end sm:gap-3"
           forceOpen={!branchId}
           summary={

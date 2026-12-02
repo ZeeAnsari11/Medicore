@@ -62,7 +62,7 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
               <PanelLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
             </button>
           )}
-          <TopbarSlotTarget className="peer flex min-w-0 items-center gap-3" />
+          <TopbarSlotTarget className="peer flex min-w-0 items-center gap-3 overflow-x-clip" />
           <h2 className="text-xl font-bold bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 dark:from-white dark:via-slate-100 dark:to-slate-200 bg-clip-text text-transparent peer-[:not(:empty)]:hidden">
             {defaultTitle}
           </h2>

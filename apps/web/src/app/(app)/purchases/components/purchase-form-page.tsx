@@ -23,7 +23,7 @@ import {
   toast,
   CollapsibleSection,
 } from '@medicore/ui';
-import { TopbarContent } from '@/components/layout/topbar-slot';
+import { TopbarContent, useTopbarRoom } from '@/components/layout/topbar-slot';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { usePurchases, useVendorAdvance } from '@/hooks/use-purchases';
 import { useVendors } from '@/hooks/use-vendors';
@@ -362,6 +362,9 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     });
   };
 
+  // The fields sit in the top bar only while it has room for them; otherwise above the line items.
+  const headerFits = useTopbarRoom(880);
+
   const renderPurchaseFields = (inHeader: boolean) => {
     const suffix = inHeader ? 'header' : 'body';
     const labelClass = inHeader
@@ -445,7 +448,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="min-w-0 max-w-[24rem] shrink">
+        <div className="min-w-[8rem] max-w-[24rem] shrink">
           <h1 className="truncate text-lg font-bold leading-tight tracking-tight">
             {isEdit ? `Edit Purchase ${editPurchase.purchaseNumber}` : 'New Purchase'}
           </h1>
@@ -453,7 +456,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             {isEdit ? 'Stock is adjusted; changing the batch of a partly sold line moves only the units still in stock' : branchName ? `Receiving stock at ${branchName}` : 'Receiving stock'}
           </p>
         </div>
-        <div className="ml-4 hidden min-w-0 flex-1 items-end gap-3 xl:flex">{renderPurchaseFields(true)}</div>
+        {headerFits && <div className="ml-4 flex min-w-0 flex-1 items-end gap-3">{renderPurchaseFields(true)}</div>}
       </TopbarContent>
 
       {saveError && (
@@ -473,7 +476,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6">
         {/* Below xl the top bar has no room for these, so they sit above the line items instead. */}
         <CollapsibleSection
-          className="rounded-lg border p-2 sm:p-3 xl:hidden"
+          className={`rounded-lg border p-2 sm:p-3 ${headerFits ? 'hidden' : ''}`}
           contentClassName="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end sm:gap-3"
           forceOpen={!vendorId}
           defaultOpen={!isEdit}
