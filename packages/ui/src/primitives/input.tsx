@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { cn } from '../lib/cn';
-import { DateInput } from '../forms/date-input';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   /** Whole numbers only (quantities, counts): no decimal point, exponent or sign can be typed or pasted. */
@@ -11,23 +10,6 @@ const BLOCKED_INTEGER_KEYS = new Set(['.', ',', 'e', 'E', '+', '-']);
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, integer, onWheel, onKeyDown, onPaste, step, ...props }, ref) => {
-    // Dates use the app's own calendar (same value, min and max as the browser's date box).
-    if (type === 'date') {
-      const { value, defaultValue, min, max, onChange, ...rest } = props;
-      return (
-        <DateInput
-          ref={ref}
-          className={className}
-          value={value === undefined ? undefined : String(value)}
-          defaultValue={defaultValue === undefined ? undefined : String(defaultValue)}
-          min={min === undefined ? undefined : String(min)}
-          max={max === undefined ? undefined : String(max)}
-          onChange={onChange}
-          onKeyDown={onKeyDown}
-          {...rest}
-        />
-      );
-    }
     const isNumber = type === 'number';
     return (
       <input
