@@ -201,7 +201,7 @@ export function PurchaseEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_8.5rem_4.5rem_5.5rem_4rem_4rem_5rem_auto]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_4.5rem_5.5rem_4rem_4rem_5rem_auto]">
         <div className="col-span-1 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -247,7 +247,7 @@ export function PurchaseEntryRow({
             id={IDS.expiryDate}
             type="date"
             min={todayIso()}
-            className="h-9 text-sm"
+            className="h-9 pr-3 text-sm"
             aria-invalid={invalid('expiryDate')}
             value={draft.expiryDate}
             onChange={(e) => set({ expiryDate: e.target.value })}
