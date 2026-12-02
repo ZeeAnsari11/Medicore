@@ -188,14 +188,36 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
 const dateKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
 
 /** Every borrowing and every payment of the given lenders in date order, with each lender's running balance. */
-function dateWiseRows(lenders: Lender[]) {
+function dateWiseRows(lenders: Lender[], from?: string, to?: string) {
   const events = lenders.flatMap((l) => [
     ...l.loans.map((loan) => ({ at: loan.loanDate, order: 0, name: l.name, type: 'Loan', borrowed: loan.principal, paid: 0, interest: 0, note: loan.notes ?? '' })),
     ...l.payments.map((p) => ({ at: p.date, order: 1, name: l.name, type: 'Payment', borrowed: 0, paid: p.principal, interest: p.interest, note: p.notes ?? '' })),
   ]);
   events.sort((a, b) => dateKey(a.at).localeCompare(dateKey(b.at)) || a.order - b.order || a.name.localeCompare(b.name));
   const balance = new Map<string, number>();
-  return events.map((e) => {
+  // The running balance runs over everything; only the events inside the dates asked for are listed.
+  const inRange = (e: { at: string }) => (!from || dateKey(e.at) >= from) && (!to || dateKey(e.at) <= to);
+  const opening: Array<Record<string, string>> = [];
+  const listed = events.flatMap((e) => {
+    if (from && dateKey(e.at) < from) {
+      balance.set(e.name, (balance.get(e.name) ?? 0) + e.borrowed - e.paid);
+      return [];
+    }
+    if (!inRange(e)) return [];
+    if (from && !opening.some((o) => o.Lender === e.name) && (balance.get(e.name) ?? 0) !== 0) {
+      opening.push({ Date: from, Lender: e.name, Type: 'Opening balance', Borrowed: '', Paid: '', Interest: '', Balance: money(balance.get(e.name) ?? 0), Notes: '' });
+    }
+    return [e];
+  });
+  // A lender whose only activity before the start date still has a balance to carry in.
+  if (from) {
+    for (const [name, value] of balance) {
+      if (value !== 0 && !opening.some((o) => o.Lender === name)) {
+        opening.push({ Date: from, Lender: name, Type: 'Opening balance', Borrowed: '', Paid: '', Interest: '', Balance: money(value), Notes: '' });
+      }
+    }
+  }
+  return [...opening, ...listed.map((e) => {
     const next = (balance.get(e.name) ?? 0) + e.borrowed - e.paid;
     balance.set(e.name, next);
     return {
@@ -208,13 +230,26 @@ function dateWiseRows(lenders: Lender[]) {
       Balance: money(next),
       Notes: e.note,
     };
-  });
+  })];
 }
 
 /** One lender: every loan taken, every payment made, and what is left. */
 function LenderDetailDialog({ lender, onClose, onPay, canPay }: { lender: Lender | null; onClose: () => void; onPay: (l: Lender) => void; canPay: boolean }) {
+  // The dates the report covers (empty = everything).
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const close = () => {
+    setFrom('');
+    setTo('');
+    onClose();
+  };
+  const reportRows = lender ? dateWiseRows([lender], from || undefined, to || undefined) : [];
+  const period = reportRows.filter((r) => r.Type !== 'Opening balance');
+  const sum = (column: 'Borrowed' | 'Paid' | 'Interest') => period.reduce((n, r) => n + (Number(r[column]) || 0), 0);
+  const closing = reportRows.length ? reportRows[reportRows.length - 1].Balance : money(lender?.outstanding ?? 0);
+  const ranged = !!(from || to);
   return (
-    <Dialog open={!!lender} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={!!lender} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{lender?.name}</DialogTitle>
@@ -315,23 +350,43 @@ function LenderDetailDialog({ lender, onClose, onPay, canPay }: { lender: Lender
             </section>
           </div>
         )}
-        <DialogFooter className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
+        <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:space-x-0">
           {lender && (
-            <ReportButton
-              title={`Loans - ${lender.name}`}
-              summary={[
-                ['Total borrowed', money(lender.totalBorrowed)],
-                ['Paid', money(lender.principalRepaid)],
-                ['Interest paid', money(lender.interestPaid)],
-                ['Remaining', money(lender.outstanding)],
-              ]}
-              info={[`Lender: ${lender.name}`]}
-              totalColumns={['Borrowed', 'Paid', 'Interest']}
-              rows={dateWiseRows([lender])}
-            />
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="loanReportFrom" className="text-xs text-muted-foreground">From</Label>
+                <Input id="loanReportFrom" type="date" className="w-40" max={to || undefined} value={from} onChange={(e) => setFrom(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="loanReportTo" className="text-xs text-muted-foreground">To</Label>
+                <Input id="loanReportTo" type="date" className="w-40" min={from || undefined} value={to} onChange={(e) => setTo(e.target.value)} />
+              </div>
+              <ReportButton
+                title={`Loans - ${lender.name}`}
+                subtitle={ranged ? `${from || 'start'} to ${to || 'today'}` : 'All dates'}
+                summary={
+                  ranged
+                    ? [
+                        ['Borrowed', money(sum('Borrowed'))],
+                        ['Paid', money(sum('Paid'))],
+                        ['Interest paid', money(sum('Interest'))],
+                        ['Balance at end', closing],
+                      ]
+                    : [
+                        ['Total borrowed', money(lender.totalBorrowed)],
+                        ['Paid', money(lender.principalRepaid)],
+                        ['Interest paid', money(lender.interestPaid)],
+                        ['Remaining', money(lender.outstanding)],
+                      ]
+                }
+                info={[`Lender: ${lender.name}`]}
+                totalColumns={['Borrowed', 'Paid', 'Interest']}
+                rows={reportRows}
+              />
+            </div>
           )}
           <div className="flex items-center justify-end gap-2 sm:ml-auto">
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="outline" onClick={close}>
               Close
             </Button>
             {lender && lender.outstanding > 0.005 && (
