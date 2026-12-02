@@ -54,6 +54,7 @@ export default function ConfigurationsPage() {
     onSuccess: (result, enabled) => {
       queryClient.setQueryData(key, result);
       queryClient.invalidateQueries({ queryKey: CUSTOMERS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['sales'] }); // open invoices carry the setting too
       toast.success(enabled ? 'Turned on for every customer of this branch' : 'Turned off for every customer of this branch');
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
