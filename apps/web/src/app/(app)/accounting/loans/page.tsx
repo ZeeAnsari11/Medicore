@@ -1,5 +1,6 @@
 'use client';
 
+import { wholeAmount } from '@/lib/whole-amount';
 import { useCallback, useMemo, useState } from 'react';
 import { AlertCircle, Plus } from 'lucide-react';
 import { useShownRows } from '@/hooks/use-shown-rows';
@@ -43,7 +44,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import type { FundsAccount, Lender } from '@medicore/shared-types';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
-const money = (n: number) => n.toFixed(2);
+const money = (n: number) => wholeAmount(n);
 const num = (v: string) => (v === '' ? 0 : Number(v));
 
 function FundsSelect({ value, onChange, label }: { value: FundsAccount; onChange: (v: FundsAccount) => void; label: string }) {

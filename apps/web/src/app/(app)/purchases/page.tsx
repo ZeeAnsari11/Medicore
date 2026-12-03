@@ -1,6 +1,7 @@
 'use client';
 
 import { toAfterFrom } from '@/lib/date-range';
+import { wholeAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Plus, Receipt } from 'lucide-react';
@@ -140,25 +141,25 @@ export default function PurchasesPage() {
       {
         accessorKey: 'grandTotal',
         header: 'Total',
-        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
       {
         id: 'purchaseReturn',
         header: 'Purchase Return',
         accessorFn: (p) => p.returnedTotal ?? 0,
-        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
       {
         accessorKey: 'amountPaid',
         header: 'Paid',
-        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
       {
         id: 'balance',
         header: 'Balance',
         // What is still owed on this purchase after its returns.
         accessorFn: (p) => p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid,
-        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
       {
         accessorKey: 'paymentStatus',
@@ -210,10 +211,10 @@ export default function PurchasesPage() {
             const paid = sum('Paid');
             return [
               ['Purchases', printed.length],
-              ['Total purchased', billed.toFixed(2)],
-              ['Total paid', paid.toFixed(2)],
-              ['Purchase returns', returned.toFixed(2)],
-              ['Outstanding', (billed - returned - paid).toFixed(2)],
+              ['Total purchased', wholeAmount(billed)],
+              ['Total paid', wholeAmount(paid)],
+              ['Purchase returns', wholeAmount(returned)],
+              ['Outstanding', wholeAmount(billed - returned - paid)],
             ];
           }}
           subtitle={dateFrom || dateTo ? `${dateFrom || 'start'} to ${dateTo || 'today'}` : 'All dates'}
@@ -242,11 +243,11 @@ export default function PurchasesPage() {
               Branch: branches.find((b) => b.id === p.branchId)?.name ?? '',
               Date: new Date(p.purchaseDate).toLocaleDateString('en-CA'),
               Items: p.items.length,
-              Total: p.grandTotal.toFixed(2),
-              'Purchase Return': (p.returnedTotal ?? 0).toFixed(2),
-              Paid: p.amountPaid.toFixed(2),
+              Total: wholeAmount(p.grandTotal),
+              'Purchase Return': wholeAmount(p.returnedTotal ?? 0),
+              Paid: wholeAmount(p.amountPaid),
               // What is still owed on this purchase after its returns.
-              Balance: (p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid).toFixed(2),
+              Balance: wholeAmount(p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid),
               'Payment Status': p.paymentStatus,
               'Return Status': p.returnStatus === ReturnStatus.PARTIAL ? 'Partial' : p.returnStatus === ReturnStatus.FULL ? 'Full' : 'None',
               Status: p.status,

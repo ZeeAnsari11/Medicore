@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { wholeAmount } from '@/lib/whole-amount';
 import { toAfterFrom } from '@/lib/date-range';
 import { Button, Input, cn } from '@medicore/ui';
 
@@ -26,7 +27,7 @@ export function StatBox({ item }: { item: StatCardItem }) {
           item.title
         )}
       </p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{typeof item.value === 'number' && !item.count ? item.value.toFixed(2) : item.value}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{typeof item.value === 'number' && !item.count ? wholeAmount(item.value) : item.value}</p>
       {item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { wholeAmount } from '@/lib/whole-amount';
 import { useCallback, useMemo, useState } from 'react';
 import { AlertCircle, MoreHorizontal, Plus, Trash2, Users } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -109,7 +110,7 @@ export default function CustomersPage() {
         header: 'Outstanding',
         cell: ({ getValue }) => {
           const due = (getValue() as number | undefined) ?? 0;
-          return due > 0.01 ? <Badge variant="warning">{due.toFixed(2)}</Badge> : due.toFixed(2);
+          return due > 0.01 ? <Badge variant="warning">{wholeAmount(due)}</Badge> : wholeAmount(due);
         },
       },
       {
@@ -164,7 +165,7 @@ export default function CustomersPage() {
             City: c.city ?? '',
             Address: c.address ?? '',
             Type: c.isDealer ? 'Dealer' : 'Retail',
-            Outstanding: (c.outstandingBalance ?? 0).toFixed(2),
+            Outstanding: wholeAmount(c.outstandingBalance ?? 0),
           }))}
         />}
         title="Customers"

@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { Sale, SalesSummary } from '@medicore/shared-types';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
+import { wholeAmount } from '../../common/money/whole-amount';
 
 export interface SalesReportSpec {
   companyName: string;
@@ -21,7 +22,8 @@ export interface SalesReportSpec {
   truncatedNote?: string;
 }
 
-const money = (n: number) => n.toFixed(2);
+// Whole amounts, like the invoices and the lists.
+const money = (n: number) => wholeAmount(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
