@@ -191,9 +191,10 @@ export class DocumentPdfService {
         { key: 'name', title: 'Item', width: 0, align: 'left' },
         ...(any((i) => i.description) ? [{ key: 'desc', title: 'Description', width: 52, align: 'left' as const }] : []),
         ...(any((i) => i.packing) ? [{ key: 'pack', title: 'Packing', width: 44, align: 'left' as const }] : []),
-        { key: 'batch', title: 'Batch #', width: 40, align: 'left' },
-        { key: 'expiry', title: 'Expiry', width: 48, align: 'left' },
-        { key: 'qty', title: 'Qty', width: 22, align: 'right' },
+        // Widths leave an even gap between the columns, bold lines included (a bold batch or date is wider).
+        { key: 'batch', title: 'Batch #', width: 50, align: 'left' },
+        { key: 'expiry', title: 'Expiry', width: 54, align: 'left' },
+        { key: 'qty', title: 'Qty', width: 26, align: 'right' },
         ...(any((i) => i.bonus) ? [{ key: 'bonus', title: 'Bonus', width: 28, align: 'right' as const }] : []),
         ...(any((i) => i.returnedQuantity) ? [{ key: 'returned', title: 'Return', width: 30, align: 'right' as const }] : []),
         ...(any((i) => i.sellingPrice !== undefined)
@@ -201,12 +202,12 @@ export class DocumentPdfService {
               { key: 'rate', title: 'Price', title2: '(CP)', width: 38, align: 'right' as const },
               { key: 'sale', title: 'Sale', title2: '(TP)', width: 38, align: 'right' as const },
             ]
-          : [{ key: 'rate', title: 'Rate', ...(spec.rateBasis ? { title2: `(${spec.rateBasis})` } : {}), width: 36, align: 'right' as const }]),
+          : [{ key: 'rate', title: 'Rate', ...(spec.rateBasis ? { title2: `(${spec.rateBasis})` } : {}), width: 42, align: 'right' as const }]),
         // After the rate: Gross Amount, Disc %, Tax % (when any line has tax), Net Amount.
-        { key: 'gross', title: 'Gross', title2: 'Amount', width: 46, align: 'right' },
-        ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 26, align: 'right' as const }] : []),
-        ...(any((i) => i.taxPercent) ? [{ key: 'tax', title: 'Tax', title2: '%', width: 24, align: 'right' as const }] : []),
-        { key: 'net', title: 'Net', title2: 'Amount', width: 46, align: 'right' },
+        { key: 'gross', title: 'Gross', title2: 'Amount', width: 50, align: 'right' },
+        ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 30, align: 'right' as const }] : []),
+        ...(any((i) => i.taxPercent) ? [{ key: 'tax', title: 'Tax', title2: '%', width: 30, align: 'right' as const }] : []),
+        { key: 'net', title: 'Net', title2: 'Amount', width: 48, align: 'right' },
       ];
     } else {
       const hasBatch = spec.items.some((item) => item.batchNumber);
