@@ -130,9 +130,9 @@ function ClaimBonusContent() {
         }
       />
 
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <FilterPanel activeCount={[from !== def.from || to !== def.to, !!manufacturerId, status !== 'unclaimed'].filter(Boolean).length}>
-          <div className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1" role="group" aria-label="Period">
+          <div className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1 md:mr-1" role="group" aria-label="Period">
             {PRESETS.map((p) => (
               <Button key={p.key} size="sm" variant={activePreset === p.key ? 'default' : 'outline'} onClick={() => url.set({ ...p.range() })}>
                 {p.label}
