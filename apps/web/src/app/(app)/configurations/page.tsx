@@ -36,8 +36,8 @@ export default function ConfigurationsPage() {
   const { branches } = useBranches();
   const queryClient = useTenantQueryClient();
   const [picked, setPicked] = useState<string | null>(null);
-  // Branch users are locked to their own branch; admins pick one (the first by default).
-  const branchId = isAdmin ? (picked ?? branches[0]?.id ?? null) : (user?.branchId ?? null);
+  // Branch users are locked to their own branch; admins pick one (the main branch by default).
+  const branchId = isAdmin ? (picked ?? (branches.find((b) => b.isMain) ?? branches[0])?.id ?? null) : (user?.branchId ?? null);
   const canEdit = has('configurations:update');
 
   const key = ['configurations', 'invoice-balance', branchId];
