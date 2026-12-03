@@ -6,12 +6,12 @@ import { useBranchFilter } from './use-branch-filter';
 /**
  * The branch a NEW record is created in, as a form field. The top-bar branch is a read filter only and
  * never pre-selects it; the form's own value is what gets sent as `branchId`. Branch users and
- * single-branch admins have no choice: the field is pre-filled and locked.
+ * single-branch admins have no choice: the field is pre-filled and locked. Other admins start on the main branch.
  */
-export function useBranchField({ preselect = false }: { preselect?: boolean } = {}) {
+export function useBranchField({ preselect = true }: { preselect?: boolean } = {}) {
   const filter = useBranchFilter();
   const locked = !filter.showDropdown && !!filter.branchId;
-  // With `preselect` an admin starts on the main branch (else the only branch) and can still change it.
+  // An admin starts on the main branch (else the only branch) and can still change it; `preselect: false` makes them pick.
   const auto = preselect
     ? (filter.branches.find((b) => b.isMain)?.id ?? (filter.branches.length === 1 ? filter.branches[0].id : ''))
     : '';
