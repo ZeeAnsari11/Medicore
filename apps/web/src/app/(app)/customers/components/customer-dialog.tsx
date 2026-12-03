@@ -268,18 +268,21 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
             </div>
           </div>
 
-          <Controller
-            control={control}
-            name="isDealer"
-            render={({ field: { value, onChange } }) => (
-              <div className="flex items-center space-x-2">
-                <Checkbox id="isDealer" checked={value} onCheckedChange={onChange} />
-                <label htmlFor="isDealer" className="text-sm cursor-pointer">
-                  Dealer (gets wholesale pricing)
-                </label>
-              </div>
-            )}
-          />
+          {/* Not asked for when a customer is created (a new customer is retail); an existing customer can still be marked a dealer. */}
+          {mode !== 'create' && (
+            <Controller
+              control={control}
+              name="isDealer"
+              render={({ field: { value, onChange } }) => (
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="isDealer" checked={value} onCheckedChange={onChange} />
+                  <label htmlFor="isDealer" className="text-sm cursor-pointer">
+                    Dealer (gets wholesale pricing)
+                  </label>
+                </div>
+              )}
+            />
+          )}
 
           <Controller
             control={control}
