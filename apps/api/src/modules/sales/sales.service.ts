@@ -1615,13 +1615,21 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     tenantId: string,
     customerId: string | undefined,
     flagged: boolean | undefined,
-    sale: { grandTotal: number; previousBalance?: number },
+    sale: { id: string; createdAt: unknown; grandTotal: number; previousBalance?: number },
   ) {
-    // Invoices created before the balance was recorded on them have nothing to show.
-    if (!customerId || !flagged || sale.previousBalance === undefined || sale.previousBalance === null) return undefined;
+    if (!customerId || !flagged) return undefined;
+    let previous = sale.previousBalance;
+    if (previous === undefined || previous === null) {
+      // An invoice saved before the balance was recorded on it: work out what the customer owed just before it from the ledger,
+      // and keep that on the invoice from now on, so it is fixed like every other invoice's.
+      previous = await this.partyBalance.getCustomerBalanceBefore(tenantId, customerId, new Date(String(sale.createdAt)), sale.id);
+      await this.saleModel
+        .updateOne({ _id: sale.id, tenantId: new Types.ObjectId(tenantId) }, { $set: { previousBalance: previous } })
+        .catch(() => undefined);
+    }
     // Both are fixed when the invoice is created: the customer's balance then, and that plus the invoice amount.
     // Later payments and returns do not move them.
-    return { previous: sale.previousBalance, accumulative: sale.previousBalance + sale.grandTotal };
+    return { previous, accumulative: previous + sale.grandTotal };
   }
 
   /** What is left of the customer's advance, for an invoice that was paid from it; undefined for any other invoice. */

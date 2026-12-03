@@ -30,6 +30,31 @@ export class PartyBalanceService {
     );
   }
 
+  /**
+   * What the customer owed (never below 0) just before a sale was made: the ledger entries created before `before`, leaving
+   * out the sale's own (`excludeSourceId`: its postings and any reversal of an edit). For invoices saved before the balance
+   * was recorded on them.
+   */
+  async getCustomerBalanceBefore(tenantId: string, customerId: string, before: Date, excludeSourceId: string): Promise<number> {
+    const account = await this.accountModel.findOne({ tenantId: new Types.ObjectId(tenantId), systemKey: 'ACCOUNTS_RECEIVABLE' });
+    if (!account) return 0;
+    const [result] = await this.journalEntryModel.aggregate<{ debit: number; credit: number }>([
+      {
+        $match: {
+          tenantId: new Types.ObjectId(tenantId),
+          status: { $in: LEDGER_VISIBLE_STATUSES },
+          deletedAt: null,
+          createdAt: { $lt: before },
+          sourceId: { $ne: excludeSourceId },
+        },
+      },
+      { $unwind: '$lines' },
+      { $match: { 'lines.accountId': account.id, 'lines.partyId': customerId } },
+      { $group: { _id: null, debit: { $sum: '$lines.debit' }, credit: { $sum: '$lines.credit' } } },
+    ]);
+    return result ? Math.max(round2(result.debit - result.credit), 0) : 0;
+  }
+
   /** Positive = customer has unapplied credit/advance available. */
   async getCustomerAdvanceBalance(
     tenantId: string,

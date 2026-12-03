@@ -3,6 +3,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Customer, CustomerDocument } from './schemas/customer.schema';
+import { Branch, BranchDocument } from '../branches/schemas/branch.schema';
 import { TenantScopedRepository } from '../../common/database/tenant-scoped.repository';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -15,6 +16,7 @@ import type { Customer as CustomerType } from '@medicore/shared-types';
 export class CustomersService extends TenantScopedRepository<CustomerDocument> {
   constructor(
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
+    @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
     private readonly partyBalanceService: PartyBalanceService,
     private readonly locations: LocationsService,
     private readonly sequence: SequenceService,
@@ -34,6 +36,8 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
         ...dto,
         code: dto.code?.trim() || undefined,
         branchId: new Types.ObjectId(dto.branchId),
+        // A new customer follows the branch's "Show previous balance on customer invoice" switch.
+        showOutstandingOnInvoice: dto.showOutstandingOnInvoice || (await this.branchShowsPreviousBalance(tenantId, dto.branchId as string)),
         totalDue: 0,
       });
       // Checked first (branch, fields) so a refused customer leaves nothing behind in the lists.
@@ -82,11 +86,18 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
       this.customerModel.countDocuments(filter),
       this.customerModel.countDocuments({ ...filter, showOutstandingOnInvoice: true }),
     ]);
-    return { total, enabled, allEnabled: total > 0 && enabled === total };
+    return { total, enabled, allEnabled: total > 0 && enabled === total, branchEnabled: await this.branchShowsPreviousBalance(tenantId, branchId) };
+  }
+
+  /** The branch's switch (Configurations > Show previous balance on customer invoice). */
+  private async branchShowsPreviousBalance(tenantId: string, branchId: string): Promise<boolean> {
+    const branch = await this.branchModel.findOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) }).select('showPreviousBalance');
+    return !!branch?.showPreviousBalance;
   }
 
   /** Switches "show outstanding balance on invoice" on or off for every customer of the branch. */
   async setInvoiceBalanceForBranch(tenantId: string, branchId: string, enabled: boolean) {
+    await this.branchModel.updateOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) }, { $set: { showPreviousBalance: enabled } });
     await this.customerModel.updateMany(
       { tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), deletedAt: null },
       { $set: { showOutstandingOnInvoice: enabled } },

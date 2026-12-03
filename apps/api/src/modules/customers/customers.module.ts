@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Customer, CustomerSchema } from './schemas/customer.schema';
+import { Branch, BranchSchema } from '../branches/schemas/branch.schema';
 import { CustomersService } from './customers.service';
 import { CustomersController } from './customers.controller';
 import { AccountingModule } from '../accounting/accounting.module';
@@ -9,7 +10,10 @@ import { LocationsModule } from '../locations/locations.module';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: Customer.name, schema: CustomerSchema }]),
+    MongooseModule.forFeature([
+      { name: Customer.name, schema: CustomerSchema },
+      { name: Branch.name, schema: BranchSchema },
+    ]),
     AccountingModule,
     LocationsModule,
     SequenceModule,

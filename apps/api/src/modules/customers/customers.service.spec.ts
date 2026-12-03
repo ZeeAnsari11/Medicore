@@ -9,6 +9,9 @@ jest.mock('../accounting/party-balance.service', () => ({ PartyBalanceService: c
 jest.mock('../locations/locations.service', () => ({ LocationsService: class {} }));
 
 /** What ValidationPipe hands the controller: a DTO instance carrying only the fields in the request body. */
+// A branch with the "show previous balance" switch off.
+const branches = { findOne: () => ({ select: () => Promise.resolve({ showPreviousBalance: false }) }) };
+
 const dto = (body: Partial<UpdateCustomerDto>) => Object.assign(new UpdateCustomerDto(), body);
 
 describe('CustomersService.updateCustomer', () => {
@@ -19,7 +22,7 @@ describe('CustomersService.updateCustomer', () => {
   const locations = { ensure: jest.fn(async (_t: string, _b: string, city: string, territory?: string) => ({ city: city.toUpperCase(), territory: territory?.toUpperCase() })) };
 
   const build = (found: unknown) =>
-    new CustomersService({ findOne: jest.fn().mockResolvedValue(found) } as never, {} as never, locations as never, sequence as never);
+    new CustomersService({ findOne: jest.fn().mockResolvedValue(found) } as never, branches as never, {} as never, locations as never, sequence as never);
 
   beforeEach(() => {
     locations.ensure.mockClear();
@@ -101,7 +104,7 @@ describe('CustomersService.createCustomer replay (clientOpId)', () => {
     return model;
   };
   beforeEach(() => locations.ensure.mockClear())
-  const service = (model: unknown) => new CustomersService(model as never, {} as never, locations as never, sequence as never);
+  const service = (model: unknown) => new CustomersService(model as never, branches as never, {} as never, locations as never, sequence as never);
   const create = (extra: Record<string, unknown> = {}) => Object.assign(new (require('./dto/create-customer.dto').CreateCustomerDto)(), body, extra);
 
   it('without clientOpId it creates as before and never looks for a replay', async () => {

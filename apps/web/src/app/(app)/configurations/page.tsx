@@ -28,6 +28,8 @@ interface InvoiceBalanceConfig {
   total: number;
   enabled: number;
   allEnabled: boolean;
+  /** The branch's own switch: on stays on while single customers are turned off. */
+  branchEnabled: boolean;
 }
 
 export default function ConfigurationsPage() {
@@ -109,15 +111,15 @@ export default function ConfigurationsPage() {
             <p className="text-sm text-muted-foreground">
               Turns &ldquo;Show outstanding balance on invoice&rdquo; on or off for every customer of the selected branch.
               Each invoice then shows the customer&apos;s Previous Balance and the Accumulative Balance next to its totals.
-              {data && data.total > 0 && !data.allEnabled && data.enabled > 0 && (
-                <> Currently on for {data.enabled} of {data.total} customers.</>
+              {data && data.total > 0 && data.branchEnabled && !data.allEnabled && (
+                <> On for {data.enabled} of {data.total} customers; the others were turned off one by one.</>
               )}
             </p>
           </div>
           <Switch
             aria-label="Show previous balance on customer invoice"
-            checked={!!data?.allEnabled}
-            disabled={!canEdit || isLoading || isPending || !branchId || !data?.total}
+            checked={!!data?.branchEnabled}
+            disabled={!canEdit || isLoading || isPending || !branchId}
             onCheckedChange={(v) => mutate(v)}
           />
         </CardContent>
