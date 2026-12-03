@@ -25,6 +25,10 @@ import { ProfitStatementController } from './profit/profit-statement.controller'
 import { ProfitStatementService } from './profit/profit-statement.service';
 import { SupplyReportsController } from './supply/supply-reports.controller';
 import { SupplyReportsService } from './supply/supply-reports.service';
+import { BonusClaim, BonusClaimSchema } from './claim-bonus/bonus-claim.schema';
+import { ClaimBonusController } from './claim-bonus/claim-bonus.controller';
+import { ClaimBonusService } from './claim-bonus/claim-bonus.service';
+import { SequenceModule } from '../../common/sequence/sequence.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { RolesModule } from '../roles/roles.module';
@@ -33,6 +37,7 @@ import { RolesModule } from '../roles/roles.module';
   imports: [
     RolesModule,
     TenantsModule,
+    SequenceModule,
     MongooseModule.forFeature([
       { name: Sale.name, schema: SaleSchema },
       { name: SaleReturn.name, schema: SaleReturnSchema },
@@ -47,10 +52,11 @@ import { RolesModule } from '../roles/roles.module';
       { name: User.name, schema: UserSchema },
       { name: Account.name, schema: AccountSchema },
       { name: JournalEntry.name, schema: JournalEntrySchema },
+      { name: BonusClaim.name, schema: BonusClaimSchema },
     ]),
     InventoryModule,
   ],
-  providers: [ReportsService, DashboardService, SsrService, SsrExportService, SupplyReportsService, ProfitBreakdownService, ProfitStatementService],
-  controllers: [ReportsController, SsrController, SupplyReportsController, ProfitBreakdownController, ProfitStatementController],
+  providers: [ReportsService, DashboardService, SsrService, SsrExportService, SupplyReportsService, ClaimBonusService, ProfitBreakdownService, ProfitStatementService],
+  controllers: [ReportsController, SsrController, SupplyReportsController, ClaimBonusController, ProfitBreakdownController, ProfitStatementController],
 })
 export class ReportsModule {}

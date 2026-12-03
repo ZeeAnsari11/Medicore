@@ -275,6 +275,30 @@ export const SYSTEM_PERMISSION_SEED: Array<{
     module: 'Reports',
   },
   {
+    key: 'claim_bonus:read',
+    name: 'View Claim Bonus',
+    description: 'See the bonus given to customers that can be claimed from manufacturers',
+    module: 'Reports',
+  },
+  {
+    key: 'claim_bonus:export',
+    name: 'Export Claim Bonus',
+    description: 'Download the Claim Bonus report as PDF or Excel',
+    module: 'Reports',
+  },
+  {
+    key: 'claim_bonus:update',
+    name: 'Mark bonus as claimed',
+    description: 'Mark bonus lines as claimed from a manufacturer',
+    module: 'Reports',
+  },
+  {
+    key: 'claim_bonus:view_cost',
+    name: 'View Claim Bonus CP/TP values',
+    description: 'See cost and trade price values in the Claim Bonus report',
+    module: 'Reports',
+  },
+  {
     key: 'accounting:read',
     name: 'View accounting',
     description: 'View ledgers, journal entries, and financial statements',

@@ -103,6 +103,12 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
     group: INSIGHTS,
     actions: [VIEW, EXPORT, { key: 'view_cost', label: 'View cost/profit' }],
   },
+  {
+    key: 'claim_bonus',
+    label: 'Claim Bonus',
+    group: INSIGHTS,
+    actions: [VIEW, EXPORT, { key: 'update', label: 'Mark as claimed' }, { key: 'view_cost', label: 'View CP/TP values' }],
+  },
   { key: 'acc_customer_ledger', label: 'Customer Ledger', group: FINANCE, actions: [VIEW, EXPORT] },
   { key: 'acc_vendor_ledger', label: 'Vendor Ledger', group: FINANCE, actions: [VIEW, EXPORT] },
   {
@@ -201,6 +207,10 @@ export const ROLE_TEMPLATES: Array<{ key: string; label: string; permissions: st
       'ssr:read',
       'ssr:export',
       'ssr:view_cost',
+      'claim_bonus:read',
+      'claim_bonus:export',
+      'claim_bonus:update',
+      'claim_bonus:view_cost',
       'sales:read',
       'sales:view_all',
       'process_orders:read',

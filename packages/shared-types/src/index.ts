@@ -205,3 +205,14 @@ export type {
 } from './loan';
 export type { AssetSource, FixedAsset, CreateFixedAssetRequest, DisposeFixedAssetRequest } from './fixed-asset';
 export { NO_CITY_FILTER, NO_TERRITORY_FILTER, territoriesOfCities } from './supply-report';
+export type {
+  ClaimBonusStatus,
+  ClaimBonusQuery,
+  ClaimBonusRow,
+  ClaimBonusProductTotal,
+  ClaimBonusManufacturerGroup,
+  ClaimBonusReport,
+  ClaimBonusFilters,
+  CreateBonusClaimRequest,
+  BonusClaimCreated,
+} from './claim-bonus';

@@ -22,6 +22,7 @@ import {
   FileText,
   Scale,
   LineChart,
+  Gift,
   HandCoins,
   BarChart3,
   ClipboardCheck,
@@ -65,6 +66,7 @@ export const navSections: NavSection[] = [
     title: 'Reports & Insights',
     items: [
       { label: 'SSR', href: '/reports/ssr', icon: BarChart3, requires: { anyOf: ['ssr:read'] } },
+      { label: 'Claim Bonus', href: '/reports/claim-bonus', icon: Gift, requires: { anyOf: ['claim_bonus:read'] } },
     ],
   },
   {
