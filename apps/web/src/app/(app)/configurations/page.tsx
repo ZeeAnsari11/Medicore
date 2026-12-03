@@ -129,9 +129,10 @@ export default function ConfigurationsPage() {
             <div className="space-y-1">
               <p className="text-sm font-medium">Calculate CP / TP on %</p>
               <p className="text-sm text-muted-foreground">
-                On a purchase, the price you don&apos;t enter is worked out from this percentage. When the rate is entered as
-                TP, CP = TP less this percentage (a line with its own Disc % uses that instead). When the rate is entered as CP,
-                TP = CP ÷ (1 − this percentage). Applies to the selected branch.
+                Used on purchases to work out the product&apos;s CP and TP. Rate (TP) selected: CP = TP less this percentage; the
+                line&apos;s Disc % is applied only to the line total, not to the CP. If this setting is off, CP is worked out from
+                the line&apos;s Disc % instead. Rate (CP) selected: TP is worked out from this percentage, with or without a Disc %.
+                Applies to the selected branch.
               </p>
             </div>
             <Switch

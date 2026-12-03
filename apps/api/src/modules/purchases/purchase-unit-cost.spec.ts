@@ -10,10 +10,14 @@ describe('lineUnitCost', () => {
     expect(lineUnitCost({ purchasePrice: 425, discountPercent: 0 })).toBe(425);
   });
 
-  it('uses the branch percentage for a line with no discount, and the line discount when it has one', () => {
+  it('uses the branch percentage when the setting is on, with or without a line discount', () => {
     expect(lineUnitCost({ purchasePrice: 400 }, 15)).toBe(340);
     expect(lineUnitCost({ purchasePrice: 400, discountPercent: 0 }, 15)).toBe(340);
-    expect(lineUnitCost({ purchasePrice: 425, discountPercent: 8 }, 15)).toBe(391);
+    expect(lineUnitCost({ purchasePrice: 425, discountPercent: 8 }, 15)).toBe(361);
+  });
+
+  it('uses the line discount when the setting is off, and the rate itself with neither', () => {
+    expect(lineUnitCost({ purchasePrice: 425, discountPercent: 8 }, 0)).toBe(391);
     expect(lineUnitCost({ purchasePrice: 400 }, 0)).toBe(400);
   });
 
