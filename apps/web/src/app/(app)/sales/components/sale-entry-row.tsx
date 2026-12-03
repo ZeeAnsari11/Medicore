@@ -144,8 +144,8 @@ export function SaleEntryRow({
   const belowFloor = !!product && unitPrice !== '' && Math.round(netPrice * 100) < Math.round(minPrice * 100);
   // Only users who may see CP are told what it is.
   const floorMessage = canViewPrices
-    ? `Price after discount (${netPrice.toFixed(2)}) is below the cost price ${minPrice.toFixed(2)}`
-    : `Price after discount (${netPrice.toFixed(2)}) is below the minimum allowed price`;
+    ? `Below cost (${minPrice.toFixed(2)})`
+    : 'Below minimum price';
 
 
   const errors = useMemo<EntryErrors>(() => {
@@ -429,7 +429,7 @@ export function SaleEntryRow({
             last={lastPrice}
             current={Number(unitPrice) || 0}
             higherIsGood
-            showDifference={false}
+            compact
           />
         </div>
 

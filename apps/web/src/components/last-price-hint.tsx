@@ -22,11 +22,13 @@ interface LastPriceHintProps {
   emptyText?: string;
   /** Purchases: spell out the entered price ("Now Rs. 30, Rs. 10 higher"). */
   showNow?: boolean;
-  /** False: only the "Last sold … Rs. 30 (19/11/2026)" line, no comparison with the current price (sales). Default true. */
+  /** False: only the "Last sold … Rs. 30 (19/11/2026)" line, no comparison with the current price. Default true. */
   showDifference?: boolean;
+  /** Short comparison: an arrow and "Rs. 9 higher" / "Rs. 3 lower" (sales, where the box is narrow). */
+  compact?: boolean;
 }
 
-export function LastPriceHint({ label, last, current, higherIsGood, emptyText, showNow, showDifference = true }: LastPriceHintProps) {
+export function LastPriceHint({ label, last, current, higherIsGood, emptyText, showNow, showDifference = true, compact }: LastPriceHintProps) {
   if (!last) return null;
   if (last.price === null) {
     return emptyText ? <p className="mt-1 text-[11px] text-muted-foreground">{emptyText}</p> : null;
@@ -45,7 +47,11 @@ export function LastPriceHint({ label, last, current, higherIsGood, emptyText, s
         {diff > 0 && <ArrowUp className="h-3 w-3" />}
         {diff < 0 && <ArrowDown className="h-3 w-3" />}
         {diff === 0
-          ? 'Same as last price'
+          ? compact
+            ? 'Same price'
+            : 'Same as last price'
+          : compact
+            ? `${formatRs(Math.abs(Number(diff.toFixed(2))))} ${diff > 0 ? 'higher' : 'lower'}`
           : showNow
             ? `Now ${formatRs(Number(current) || 0)}, ${formatRs(Math.abs(Number(diff.toFixed(2))))} ${diff > 0 ? 'higher' : 'lower'}`
             : `${formatRs(Math.abs(Number(diff.toFixed(2))))} ${diff > 0 ? 'higher' : 'lower'} than last price`}
