@@ -52,6 +52,8 @@ interface CustomerFormValues {
 export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }: CustomerDialogProps) {
   const { create, update, isCreating, isUpdating, createError } = useCustomers();
   const branchField = useBranchField();
+  // A new customer starts with the branch's "Show previous balance on customer invoice" switch (on unless it was turned off).
+  const branchShows = (id?: string) => branchField.branches.find((b) => b.id === id)?.showPreviousBalance ?? true;
   const { has } = usePermissions();
   const [cityDialogOpen, setCityDialogOpen] = React.useState(false);
   const [territoryDialogOpen, setTerritoryDialogOpen] = React.useState(false);
@@ -78,7 +80,7 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
       territory: customer?.territory ?? '',
       city: customer?.city ?? '',
       isDealer: customer?.isDealer ?? false,
-      showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? false,
+      showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? branchShows(customer?.branchId ?? branchField.defaultBranchId),
     },
   });
 
@@ -99,10 +101,16 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
         territory: customer?.territory ?? '',
         city: customer?.city ?? '',
         isDealer: customer?.isDealer ?? false,
-        showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? false,
+        showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? branchShows(customer?.branchId ?? branchField.defaultBranchId),
       });
     }
   }, [open, customer, reset, branchField.defaultBranchId]);
+
+  // Picking another branch for a new customer re-sets the box to that branch's switch.
+  const defaultShow = branchShows(formBranchId);
+  React.useEffect(() => {
+    if (open && !customer) setValue('showOutstandingOnInvoice', defaultShow);
+  }, [open, customer, formBranchId, defaultShow, setValue]);
 
   const cityValue = watch('city');
   const sameName = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();

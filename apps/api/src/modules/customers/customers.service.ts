@@ -1,5 +1,5 @@
 import { escapeRegex } from '../../common/utils/escape-regex';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Customer, CustomerDocument } from './schemas/customer.schema';
@@ -13,7 +13,9 @@ import { LocationsService } from '../locations/locations.service';
 import type { Customer as CustomerType } from '@medicore/shared-types';
 
 @Injectable()
-export class CustomersService extends TenantScopedRepository<CustomerDocument> {
+export class CustomersService extends TenantScopedRepository<CustomerDocument> implements OnModuleInit {
+  private readonly logger = new Logger(CustomersService.name);
+
   constructor(
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
     @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
@@ -22,6 +24,26 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
     private readonly sequence: SequenceService,
   ) {
     super(customerModel);
+  }
+
+  /**
+   * "Show previous balance on customer invoice" is on by default. A branch that has never had the switch set starts with it on
+   * for every one of its customers; once the branch has a value (set here or from Configurations) this never touches it again.
+   */
+  async onModuleInit() {
+    try {
+      const branches = this.branchModel.collection;
+      const unset = await branches.find({ showPreviousBalance: { $exists: false } }, { projection: { _id: 1, tenantId: 1 } }).toArray();
+      for (const b of unset) {
+        await this.customerModel.collection.updateMany(
+          { tenantId: b.tenantId, branchId: b._id, deletedAt: null },
+          { $set: { showOutstandingOnInvoice: true } },
+        );
+        await branches.updateOne({ _id: b._id }, { $set: { showPreviousBalance: true } });
+      }
+    } catch (error) {
+      this.logger.warn(`Could not apply the default for "Show previous balance on invoice": ${(error as Error).message}`);
+    }
   }
 
   async createCustomer(tenantId: string, dto: CreateCustomerDto) {
@@ -36,8 +58,8 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
         ...dto,
         code: dto.code?.trim() || undefined,
         branchId: new Types.ObjectId(dto.branchId),
-        // A new customer follows the branch's "Show previous balance on customer invoice" switch.
-        showOutstandingOnInvoice: dto.showOutstandingOnInvoice || (await this.branchShowsPreviousBalance(tenantId, dto.branchId as string)),
+        // A new customer follows the branch's "Show previous balance on customer invoice" switch (on by default).
+        showOutstandingOnInvoice: dto.showOutstandingOnInvoice ?? (await this.branchShowsPreviousBalance(tenantId, dto.branchId as string)),
         totalDue: 0,
       });
       // Checked first (branch, fields) so a refused customer leaves nothing behind in the lists.
@@ -92,7 +114,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> {
   /** The branch's switch (Configurations > Show previous balance on customer invoice). */
   private async branchShowsPreviousBalance(tenantId: string, branchId: string): Promise<boolean> {
     const branch = await this.branchModel.findOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) }).select('showPreviousBalance');
-    return !!branch?.showPreviousBalance;
+    return branch ? branch.showPreviousBalance !== false : false;
   }
 
   /** Switches "show outstanding balance on invoice" on or off for every customer of the branch. */

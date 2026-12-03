@@ -164,6 +164,7 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       phone: obj.phone,
       isMain: obj.isMain,
       isActive: obj.isActive,
+      showPreviousBalance: obj.showPreviousBalance ?? true,
       cpPercentEnabled: obj.cpPercentEnabled ?? true,
       cpPercent: obj.cpPercent ?? 15,
       createdAt: obj.createdAt,

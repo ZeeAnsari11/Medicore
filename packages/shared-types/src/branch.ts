@@ -7,6 +7,8 @@ export interface Branch extends TenantOwnedEntity {
   phone?: string;
   isMain: boolean;
   isActive: boolean;
+  /** Configurations > "Show previous balance on customer invoice": on by default; a new customer of the branch starts with it. */
+  showPreviousBalance?: boolean;
   /**
    * Configurations > "Calculate CP / TP on %": when on, a purchase line with no Disc % gets cost price = rate (TP) less `cpPercent`.
    * On with 15 by default (absent from older servers).

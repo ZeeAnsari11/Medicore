@@ -26,8 +26,8 @@ export class Branch {
   @Prop({ required: true, default: true })
   isActive: boolean;
 
-  /** Configurations > "Show previous balance on customer invoice": the branch's switch; new customers start with it, and switching it sets every customer. */
-  @Prop({ default: false })
+  /** Configurations > "Show previous balance on customer invoice": the branch's switch (on by default); new customers start with it, and switching it sets every customer. */
+  @Prop({ default: true })
   showPreviousBalance?: boolean;
 
   /** Configurations > "Calculate CP / TP on %": on by default, 15%. */
