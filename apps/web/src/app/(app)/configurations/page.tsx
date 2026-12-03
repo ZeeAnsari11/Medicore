@@ -105,7 +105,7 @@ export default function ConfigurationsPage() {
       )}
 
       <Card className="lg:max-w-2xl">
-        <CardContent className="flex items-center justify-between gap-6 pt-6">
+        <CardContent className="flex items-center justify-between gap-6 pt-4 sm:pt-6">
           <div className="space-y-1">
             <p className="text-sm font-medium">Show previous balance on customer invoice</p>
             <p className="text-sm text-muted-foreground">
@@ -126,7 +126,7 @@ export default function ConfigurationsPage() {
       </Card>
 
       <Card className="mt-4 lg:max-w-2xl">
-        <CardContent className="space-y-4 pt-6">
+        <CardContent className="space-y-4 pt-4 sm:pt-6">
           <div className="flex items-center justify-between gap-6">
             <div className="space-y-1">
               <p className="text-sm font-medium">Calculate CP / TP on %</p>
