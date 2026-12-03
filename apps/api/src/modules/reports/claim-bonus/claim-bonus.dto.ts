@@ -9,6 +9,7 @@ export class ClaimBonusQueryDto {
 
   @IsOptional() @IsMongoId() branchId?: string;
   @IsOptional() @IsMongoId() manufacturerId?: string;
+  @IsOptional() @IsMongoId() productId?: string;
   @IsOptional() @IsIn(['unclaimed', 'claimed', 'all']) status?: 'unclaimed' | 'claimed' | 'all';
 }
 

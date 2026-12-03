@@ -10,6 +10,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  ComboboxWithCreate,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -74,12 +75,13 @@ function ClaimBonusContent() {
   const branchFilter = useBranchFilter(url.get('branch'));
   const exportReport = useClaimBonusExport();
   const markClaimed = useMarkClaimed(branchFilter.branchId);
-  const manufacturers = useClaimBonusFilters(branchFilter.branchId);
+  const { manufacturers, products } = useClaimBonusFilters(branchFilter.branchId);
 
   const def = PRESETS[3].range();
   const from = url.get('from') || def.from;
   const to = url.get('to') || def.to;
   const manufacturerId = url.get('manufacturer') || '';
+  const productId = url.get('product') || '';
   const status = (url.get('status') || 'unclaimed') as ClaimBonusStatus;
   const rangeInvalid = from > to;
 
@@ -88,6 +90,7 @@ function ClaimBonusContent() {
     to,
     branchId: branchFilter.branchId || undefined,
     manufacturerId: manufacturerId || undefined,
+    productId: productId || undefined,
     status,
   };
   const { report, isLoading, isFetching, error } = useClaimBonus(query, !rangeInvalid);
@@ -131,7 +134,7 @@ function ClaimBonusContent() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <FilterPanel activeCount={[from !== def.from || to !== def.to, !!manufacturerId, status !== 'unclaimed'].filter(Boolean).length}>
+        <FilterPanel activeCount={[from !== def.from || to !== def.to, !!manufacturerId, !!productId, status !== 'unclaimed'].filter(Boolean).length}>
           <div className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1 md:mr-1" role="group" aria-label="Period">
             {PRESETS.map((p) => (
               <Button key={p.key} size="sm" variant={activePreset === p.key ? 'default' : 'outline'} onClick={() => url.set({ ...p.range() })}>
@@ -148,7 +151,7 @@ function ClaimBonusContent() {
             <Input type="date" value={to} min={from} onChange={(e) => url.set({ from, to: e.target.value })} className="w-40" />
           </label>
           <BranchFilter filter={branchFilter} />
-          <Select value={manufacturerId || ALL} onValueChange={(v) => url.set({ manufacturer: v === ALL ? null : v })}>
+          <Select value={manufacturerId || ALL} onValueChange={(v) => url.set({ manufacturer: v === ALL ? null : v, product: null })}>
             <SelectTrigger className="w-52" aria-label="Manufacturer">
               <SelectValue />
             </SelectTrigger>
@@ -161,6 +164,21 @@ function ClaimBonusContent() {
               ))}
             </SelectContent>
           </Select>
+          <div className="w-64">
+            <ComboboxWithCreate
+              options={[
+                { value: ALL, label: 'All products' },
+                ...products
+                  .filter((p) => !manufacturerId || p.manufacturerId === manufacturerId)
+                  .map((p) => ({ value: p.id, label: p.name, detail: p.packing })),
+              ]}
+              value={productId || ALL}
+              onChange={(v) => url.set({ product: v === ALL ? null : v })}
+              placeholder="All products"
+              searchPlaceholder="Search products..."
+              emptyMessage="No products."
+            />
+          </div>
           <Select value={status} onValueChange={(v) => url.set({ status: v === 'unclaimed' ? null : v })}>
             <SelectTrigger className="w-44" aria-label="Status">
               <SelectValue />
@@ -171,7 +189,7 @@ function ClaimBonusContent() {
               <SelectItem value="all">All</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" onClick={() => url.set({ from: null, to: null, manufacturer: null, status: null })}>
+          <Button variant="outline" size="sm" onClick={() => url.set({ from: null, to: null, manufacturer: null, product: null, status: null })}>
             Clear filters
           </Button>
         </FilterPanel>

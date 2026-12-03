@@ -9,6 +9,8 @@ export interface ClaimBonusQuery {
   /** Admins only; branch users are always their own branch. */
   branchId?: string;
   manufacturerId?: string;
+  /** Only this product. */
+  productId?: string;
   /** Default: unclaimed. */
   status?: ClaimBonusStatus;
 }
@@ -70,6 +72,7 @@ export interface ClaimBonusReport {
     printedBy: string;
     printedAt: string;
     manufacturer?: string;
+    product?: string;
     status: ClaimBonusStatus;
   };
   /** False when the person lacks the permission: CP/TP and values are left out. */
@@ -81,6 +84,7 @@ export interface ClaimBonusReport {
 
 export interface ClaimBonusFilters {
   manufacturers: Array<{ id: string; name: string }>;
+  products: Array<{ id: string; name: string; packing?: string; manufacturerId?: string }>;
 }
 
 /** Marks these rows as claimed: one claim (with its own number) is made per manufacturer. */

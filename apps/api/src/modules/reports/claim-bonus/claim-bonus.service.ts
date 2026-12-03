@@ -65,7 +65,20 @@ export class ClaimBonusService {
       .select('name')
       .sort({ name: 1 })
       .lean();
-    return { manufacturers: manufacturers.map((m) => ({ id: String(m._id), name: m.name })) };
+    const products = await this.productModel
+      .find({ tenantId: new Types.ObjectId(tenantId), ...(branchId ? { branchId: new Types.ObjectId(branchId) } : {}) })
+      .select('name packing manufacturerId')
+      .sort({ name: 1 })
+      .lean();
+    return {
+      manufacturers: manufacturers.map((m) => ({ id: String(m._id), name: m.name })),
+      products: products.map((p) => ({
+        id: String(p._id),
+        name: p.name,
+        packing: p.packing || undefined,
+        manufacturerId: p.manufacturerId ? String(p.manufacturerId) : undefined,
+      })),
+    };
   }
 
   /**
@@ -225,14 +238,15 @@ export class ClaimBonusService {
 
     const all = await this.collect(scope, { saleDate: { $gte: range.from, $lte: range.to } }, canViewCost);
     const rows = all.filter(
-      (r) => (!q.manufacturerId || r.manufacturerId === q.manufacturerId) && (status === 'all' || (status === 'claimed') === r.claimed),
+      (r) => (!q.manufacturerId || r.manufacturerId === q.manufacturerId) && (!q.productId || r.productId === q.productId) && (status === 'all' || (status === 'claimed') === r.claimed),
     );
     const { groups, totals } = groupByManufacturer(rows, canViewCost);
 
-    const [tenant, branch, manufacturer] = await Promise.all([
+    const [tenant, branch, manufacturer, product] = await Promise.all([
       this.tenantsService.findById(tenantId),
       branchId ? this.branchModel.findOne({ _id: new Types.ObjectId(branchId), tenantId: scope.tenantOid }).select('name').lean() : null,
       q.manufacturerId ? this.manufacturerModel.findOne({ _id: new Types.ObjectId(q.manufacturerId), tenantId: scope.tenantOid }).select('name').lean() : null,
+      q.productId ? this.productModel.findOne({ _id: new Types.ObjectId(q.productId), tenantId: scope.tenantOid }).select('name').lean() : null,
     ]);
     return {
       header: {
@@ -243,6 +257,7 @@ export class ClaimBonusService {
         printedBy,
         printedAt: new Date().toISOString(),
         manufacturer: manufacturer?.name,
+        product: product?.name,
         status,
       },
       canViewCost,
@@ -306,7 +321,7 @@ export class ClaimBonusService {
     const ws = wb.addWorksheet('Claim Bonus');
     const heads = ['Date', 'Invoice #', 'Customer', 'Manufacturer', 'Product', 'Packing', 'Batch #', 'Expiry', 'Bonus qty', ...(report.canViewCost ? ['CP', 'Value at CP', 'TP', 'Value at TP'] : []), 'Vendor', 'Claim #'];
     ws.addRow([report.header.companyName]).font = { bold: true, size: 14 };
-    ws.addRow([`Claim Bonus · ${report.header.from} to ${report.header.to} · ${report.header.branchName}${report.header.manufacturer ? ` · ${report.header.manufacturer}` : ''}`]);
+    ws.addRow([`Claim Bonus · ${report.header.from} to ${report.header.to} · ${report.header.branchName}${report.header.manufacturer ? ` · ${report.header.manufacturer}` : ''}${report.header.product ? ` · ${report.header.product}` : ''}`]);
     ws.addRow([]);
     ws.addRow(heads).font = { bold: true };
     const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });

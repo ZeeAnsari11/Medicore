@@ -66,7 +66,7 @@ export function buildClaimBonusPdf(report: ClaimBonusReport): PDFKit.PDFDocument
     const top = drawReportHeader(doc, {
       businessName: h.companyName,
       title: 'Claim Bonus',
-      left: [h.branchName, h.manufacturer ? `Manufacturer: ${h.manufacturer}` : 'All manufacturers', status],
+      left: [h.branchName, h.manufacturer ? `Manufacturer: ${h.manufacturer}` : 'All manufacturers', h.product ? `Product: ${h.product}` : undefined, status],
       dateRange: { from: new Date(`${h.from}T00:00:00+05:00`).toISOString(), to: new Date(`${h.to}T00:00:00+05:00`).toISOString() },
     });
     return heads(top + 4);

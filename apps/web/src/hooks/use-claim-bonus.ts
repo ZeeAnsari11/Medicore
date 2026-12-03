@@ -26,7 +26,7 @@ export function useClaimBonusFilters(branchId: string | null) {
     queryFn: () => apiFetch<ClaimBonusFilters>(`/reports/claim-bonus/filters${branchId ? `?branchId=${branchId}` : ''}`),
     staleTime: 60_000,
   });
-  return result.data?.manufacturers ?? [];
+  return { manufacturers: result.data?.manufacturers ?? [], products: result.data?.products ?? [] };
 }
 
 export function useClaimBonus(q: ClaimBonusQuery, enabled: boolean) {
