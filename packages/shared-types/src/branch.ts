@@ -8,7 +8,7 @@ export interface Branch extends TenantOwnedEntity {
   isMain: boolean;
   isActive: boolean;
   /**
-   * Configurations > "Calculate CP on %": when on, a purchase line with no Disc % gets cost price = rate (TP) less `cpPercent`.
+   * Configurations > "Calculate CP / TP on %": when on, a purchase line with no Disc % gets cost price = rate (TP) less `cpPercent`.
    * On with 15 by default (absent from older servers).
    */
   cpPercentEnabled?: boolean;

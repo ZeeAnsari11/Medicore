@@ -57,7 +57,7 @@ type EntryErrors = Partial<Record<keyof PurchaseEntryDraft, string>>;
 interface PurchaseEntryRowProps {
   /** What the rate is: the trade price (TP) or the cost price (CP). */
   rateBasis?: 'TP' | 'CP';
-  /** The branch's "Calculate CP on %": taken off the rate for the CP of a line with no Disc % (0 when switched off). */
+  /** The branch's "Calculate CP / TP on %": taken off the rate for the CP of a line with no Disc % (0 when switched off). */
   cpDefaultPercent?: number;
   /** Only the selected vendor's products. */
   products: Product[];
@@ -86,7 +86,7 @@ export function PurchaseEntryRow({
 }: PurchaseEntryRowProps) {
   const [draft, setDraft] = useState<PurchaseEntryDraft>(editing?.draft ?? EMPTY_DRAFT);
   const [attempted, setAttempted] = useState(false);
-  // Asked before adding a line whose CP cannot be calculated (no Disc % and "Calculate CP on %" off).
+  // Asked before adding a line whose CP cannot be calculated (no Disc % and "Calculate CP / TP on %" off).
   const [confirmNoCp, setConfirmNoCp] = useState(false);
   const focusBatchOnClose = useRef(false);
   const vendorSelected = !!vendorId;
@@ -170,7 +170,7 @@ export function PurchaseEntryRow({
     else focusId(next);
   };
 
-  // Rate is TP: CP follows the line's Disc % when it has one, else the branch's "Calculate CP on %".
+  // Rate is TP: CP follows the line's Disc % when it has one, else the branch's "Calculate CP / TP on %".
   // Rate is CP: the TP follows the branch's percentage only (the Disc % is not involved).
   const cpPercent = rateBasis === 'CP' ? cpDefaultPercent : Number(draft.discountPercent) > 0 ? Number(draft.discountPercent) : cpDefaultPercent;
 
@@ -358,8 +358,8 @@ export function PurchaseEntryRow({
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             {rateBasis === 'CP'
-              ? `Calculate CP on % is not enabled for this branch, so it's not possible to calculate the TP. Enable that configuration (Configurations menu), or continue and the TP will be the same as the CP (${Number(draft.purchasePrice) || 0}).`
-              : `This line has no Disc % and Calculate CP on % is not enabled for this branch, so it's not possible to calculate the CP. Enable that configuration (Configurations menu), or continue and the CP will be the same as the TP (${Number(draft.purchasePrice) || 0}).`}
+              ? `Calculate CP / TP on % is not enabled for this branch, so it's not possible to calculate the TP. Enable that configuration (Configurations menu), or continue and the TP will be the same as the CP (${Number(draft.purchasePrice) || 0}).`
+              : `This line has no Disc % and Calculate CP / TP on % is not enabled for this branch, so it's not possible to calculate the CP. Enable that configuration (Configurations menu), or continue and the CP will be the same as the TP (${Number(draft.purchasePrice) || 0}).`}
           </p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setConfirmNoCp(false)}>

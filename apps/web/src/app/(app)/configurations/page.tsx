@@ -62,7 +62,7 @@ export default function ConfigurationsPage() {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
   });
 
-  // Calculate CP on %: on by default with 15%, per branch.
+  // Calculate CP / TP on %: on by default with 15%, per branch.
   const branch = branches.find((b) => b.id === branchId);
   const cpEnabled = branch?.cpPercentEnabled ?? true;
   const savedPercent = branch?.cpPercent ?? 15;
@@ -127,14 +127,15 @@ export default function ConfigurationsPage() {
         <CardContent className="space-y-4 pt-6">
           <div className="flex items-center justify-between gap-6">
             <div className="space-y-1">
-              <p className="text-sm font-medium">Calculate CP on %</p>
+              <p className="text-sm font-medium">Calculate CP / TP on %</p>
               <p className="text-sm text-muted-foreground">
-                On a purchase, the product&apos;s CP is the rate (TP) less this percentage. A line with its own Disc % uses that
-                instead. Applies to the selected branch.
+                On a purchase, the price you don&apos;t enter is worked out from this percentage. When the rate is entered as
+                TP, CP = TP less this percentage (a line with its own Disc % uses that instead). When the rate is entered as CP,
+                TP = CP ÷ (1 − this percentage). Applies to the selected branch.
               </p>
             </div>
             <Switch
-              aria-label="Calculate CP on %"
+              aria-label="Calculate CP / TP on %"
               checked={cpEnabled}
               disabled={!canEdit || !branchId || cp.isPending}
               onCheckedChange={(on) => cp.mutate({ enabled: on, percent: percentValid ? percentValue : savedPercent })}

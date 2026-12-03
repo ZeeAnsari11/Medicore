@@ -87,7 +87,7 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     return branch.save();
   }
 
-  /** Configurations > Calculate CP on %: switched on/off and the percentage, for this branch. */
+  /** Configurations > Calculate CP / TP on %: switched on/off and the percentage, for this branch. */
   async setCpConfig(tenantId: string, id: string, enabled: boolean, percent: number) {
     const branch = await this.findById(tenantId, id);
     if (!branch) throw new NotFoundException('Branch not found');

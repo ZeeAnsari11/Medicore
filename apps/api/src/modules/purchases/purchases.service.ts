@@ -68,13 +68,13 @@ interface LineComputation {
 
 /**
  * The unit cost (CP) of a purchase line: the rate (TP) less the line's discount, as a whole number (half rounds up), e.g.
- * rate 425 with 8% off is 391. A line with no discount uses `defaultPercent` instead (the branch's "Calculate CP on %"
+ * rate 425 with 8% off is 391. A line with no discount uses `defaultPercent` instead (the branch's "Calculate CP / TP on %"
  * setting; 0 when it is off). It is what a batch is valued at, and the product's cost price.
  */
 export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }, defaultPercent = 0) =>
   Math.round(line.purchasePrice * (1 - ((line.discountPercent ?? 0) > 0 ? (line.discountPercent ?? 0) : defaultPercent) / 100));
 
-/** The TP that goes with a CP when the branch's "Calculate CP on %" is p: CP = TP less p%, so TP = CP / (1 - p%). Whole number. */
+/** The TP that goes with a CP when the branch's "Calculate CP / TP on %" is p: CP = TP less p%, so TP = CP / (1 - p%). Whole number. */
 export const tpFromCp = (cp: number, percent: number) =>
   percent > 0 && percent < 100 ? Math.round(cp / (1 - percent / 100)) : cp;
 
@@ -278,7 +278,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     return changes;
   }
 
-  /** The branch's "Calculate CP on %" setting as the percentage to take off a line with no discount (0 when it is off). */
+  /** The branch's "Calculate CP / TP on %" setting as the percentage to take off a line with no discount (0 when it is off). */
   private async defaultCpPercent(tenantId: string, branchId: string, session: ClientSession): Promise<number> {
     const branch = await this.branchModel
       .findOne({ _id: new Types.ObjectId(branchId), tenantId: new Types.ObjectId(tenantId) })
@@ -750,7 +750,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         };
 
         // A changed batch number on a partly sold batch moves only the units still in stock (two rows result).
-        // "Calculate CP on %" of this purchase's branch, and what the lines' rate is (the purchase keeps its basis unless changed).
+        // "Calculate CP / TP on %" of this purchase's branch, and what the lines' rate is (the purchase keeps its basis unless changed).
         const editCpPercent = (branch.cpPercentEnabled ?? true) ? (branch.cpPercent ?? 15) : 0;
         const editRateBasis = dto.rateBasis ?? purchase.rateBasis ?? 'TP';
         const lines = splitMovedLines(

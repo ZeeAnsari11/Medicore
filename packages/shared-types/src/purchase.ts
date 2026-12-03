@@ -30,7 +30,7 @@ export interface PurchaseItem {
  */
 /**
  * What the rate on a purchase's lines is: the trade price (TP, the CP is worked out from the line's Disc % or the branch's
- * "Calculate CP on %") or the cost price (CP, the TP is worked out from the branch's percentage only).
+ * "Calculate CP / TP on %") or the cost price (CP, the TP is worked out from the branch's percentage only).
  */
 export type PurchaseRateBasis = 'TP' | 'CP';
 

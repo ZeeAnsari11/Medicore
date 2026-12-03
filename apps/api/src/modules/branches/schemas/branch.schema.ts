@@ -26,7 +26,7 @@ export class Branch {
   @Prop({ required: true, default: true })
   isActive: boolean;
 
-  /** Configurations > "Calculate CP on %": on by default, 15%. */
+  /** Configurations > "Calculate CP / TP on %": on by default, 15%. */
   @Prop({ required: true, default: true })
   cpPercentEnabled: boolean;
 
