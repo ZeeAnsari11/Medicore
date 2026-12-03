@@ -170,9 +170,9 @@ export function PurchaseEntryRow({
     else focusId(next);
   };
 
-  // The branch's "Calculate CP / TP on %" decides when it is on (the Disc % then only reduces the line total).
-  // Rate is TP and the setting is off: CP follows the line's Disc %. Rate is CP: the TP needs the setting (the Disc % is not involved).
-  const cpPercent = cpDefaultPercent > 0 ? cpDefaultPercent : rateBasis === 'CP' ? 0 : Number(draft.discountPercent) || 0;
+  // Rate is TP: CP follows the line's Disc % when it has one, else the branch's "Calculate CP / TP on %".
+  // Rate is CP: the TP follows the branch's percentage only (the Disc % is not involved).
+  const cpPercent = rateBasis === 'CP' ? cpDefaultPercent : Number(draft.discountPercent) > 0 ? Number(draft.discountPercent) : cpDefaultPercent;
 
   const preview = lineTotal({
     quantity: Number(draft.quantity) || 0,

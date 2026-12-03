@@ -67,14 +67,12 @@ interface LineComputation {
 }
 
 /**
- * The unit cost (CP) of a purchase line whose rate is the TP, as a whole number (half rounds up). When the branch's
- * "Calculate CP / TP on %" is on (`configuredPercent` above 0) that percentage is taken off the rate whatever the line's
- * Disc % is (the Disc % then only reduces the line total); when it is off, the line's Disc % is taken off, and a line with
- * neither costs the rate itself. E.g. rate 425: 15% configured gives 361; 8% Disc % with the setting off gives 391.
- * It is what a batch is valued at, and the product's cost price.
+ * The unit cost (CP) of a purchase line whose rate is the TP, as a whole number (half rounds up). A line with a Disc % takes
+ * that off the rate (425 with 8% is 391); a line with none takes off `configuredPercent`, the branch's "Calculate CP / TP on %"
+ * (0 when it is off; 425 at 15% is 361). It is what a batch is valued at, and the product's cost price.
  */
 export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }, configuredPercent = 0) =>
-  Math.round(line.purchasePrice * (1 - (configuredPercent > 0 ? configuredPercent : (line.discountPercent ?? 0)) / 100));
+  Math.round(line.purchasePrice * (1 - ((line.discountPercent ?? 0) > 0 ? (line.discountPercent ?? 0) : configuredPercent) / 100));
 
 /** The TP that goes with a CP when the branch's "Calculate CP / TP on %" is p: CP = TP less p%, so TP = CP / (1 - p%). Whole number. */
 export const tpFromCp = (cp: number, percent: number) =>
