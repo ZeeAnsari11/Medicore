@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { AlertCircle } from 'lucide-react';
 import {
   Dialog,
@@ -10,7 +10,6 @@ import {
   DialogTitle,
   DialogFooter,
   Button,
-  ComboboxWithCreate,
   Input,
   Label,
   Alert,
@@ -23,9 +22,7 @@ import {
 import { useUsers } from '@/hooks/use-users';
 import { useRoles } from '@/hooks/use-roles';
 import { useBranches } from '@/hooks/use-branches';
-import { useLocations } from '@/hooks/use-locations';
-import { usePermissions } from '@/hooks/use-permissions';
-import { CityQuickCreateDialog, TerritoryQuickCreateDialog } from '../../../customers/components/location-quick-create-dialogs';
+import { useBranchField } from '@/hooks/use-branch-field';
 import { ApiError } from '@/lib/api-client';
 import { TenantRole } from '@medicore/shared-types';
 import type { User, UpdateUserRequest } from '@medicore/shared-types';
@@ -43,7 +40,6 @@ interface UserDialogProps {
 interface UserFormValues {
   username: string;
   phone?: string;
-  territory: string;
   city: string;
   address: string;
   fullName: string;
@@ -62,9 +58,10 @@ export function UserDialog({
   const { create, update, isCreating, isUpdating, createError, updateError } = useUsers();
   const { roles } = useRoles();
   const { branches } = useBranches();
+  // A new user starts in the main branch (an admin can pick another); a branch user's own branch is fixed.
+  const branchField = useBranchField();
   const {
     register,
-    control,
     handleSubmit,
     reset,
     watch,
@@ -74,35 +71,14 @@ export function UserDialog({
     defaultValues: {
       username: user?.username ?? '',
       phone: user?.phone ?? '',
-      territory: user?.territory ?? '',
       city: user?.city ?? '',
       address: user?.address ?? '',
       fullName: user?.fullName ?? '',
       tenantRole: user?.tenantRole ?? TenantRole.TENANT_USER,
       roleId: user?.roleId ?? null,
-      branchId: user?.branchId ?? '',
+      branchId: user?.branchId ?? branchField.defaultBranchId,
     },
   });
-
-  const { has } = usePermissions();
-  const [cityDialogOpen, setCityDialogOpen] = React.useState(false);
-  const [territoryDialogOpen, setTerritoryDialogOpen] = React.useState(false);
-  const formBranchId = watch('branchId');
-  // The lists belong to the user's branch (the form's own Branch field), so they wait for it.
-  const { cities, territories } = useLocations(open && !!formBranchId, formBranchId);
-  const cityValue = watch('city');
-  const territoryValue = watch('territory');
-  const sameName = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
-  const selectedCity = cities.find((c) => sameName(c.name, cityValue)) ?? null;
-  // Active entries only, plus what the user already has (an older spelling stays selectable).
-  const withCurrent = (names: string[], current?: string) =>
-    [...new Set([...names, ...(current?.trim() && !names.some((n) => sameName(n, current)) ? [current.trim()] : [])])];
-  const cityOptions = withCurrent(cities.filter((c) => c.isActive).map((c) => c.name), cityValue).map((n) => ({ value: n, label: n }));
-  const territoryOptions = withCurrent(
-    territories.filter((t) => t.isActive && t.cityId === selectedCity?.id).map((t) => t.name),
-    territoryValue,
-  ).map((n) => ({ value: n, label: n }));
-  const canCreateLocations = has('locations:create');
 
   const currentRoleId = watch('roleId');
   const currentTenantRole = watch('tenantRole');
@@ -113,16 +89,15 @@ export function UserDialog({
       reset({
         username: user?.username ?? '',
         phone: user?.phone ?? '',
-        territory: user?.territory ?? '',
         city: user?.city ?? '',
         address: user?.address ?? '',
         fullName: user?.fullName ?? '',
         tenantRole: user?.tenantRole ?? TenantRole.TENANT_USER,
         roleId: user?.roleId ?? null,
-        branchId: user?.branchId ?? '',
+        branchId: user?.branchId ?? branchField.defaultBranchId,
       });
     }
-  }, [open, user, reset]);
+  }, [open, user, reset, branchField.defaultBranchId]);
 
   // The branch picker is a Select, not a native input, so its rule is registered by hand.
   React.useEffect(() => {
@@ -142,7 +117,6 @@ export function UserDialog({
         username: values.username,
         fullName: values.fullName,
         phone: values.phone || undefined,
-        territory: values.territory.trim(),
         city: values.city.trim(),
         address: values.address.trim(),
         tenantRole: values.tenantRole,
@@ -156,7 +130,7 @@ export function UserDialog({
       const dto: UpdateUserRequest = {};
       if (values.fullName !== user.fullName) dto.fullName = values.fullName;
       if ((values.phone ?? '') !== (user.phone ?? '')) dto.phone = values.phone ?? '';
-      for (const name of ['territory', 'city', 'address'] as const) {
+      for (const name of ['city', 'address'] as const) {
         const next = values[name].trim();
         if (next !== user[name]) dto[name] = next;
       }
@@ -196,6 +170,7 @@ export function UserDialog({
             <Select
               value={watch('branchId')}
               onValueChange={(value) => setValue('branchId', value, { shouldValidate: true })}
+              disabled={mode === 'create' && branchField.locked}
             >
               <SelectTrigger id="branchId" aria-invalid={!!errors.branchId}>
                 <SelectValue placeholder={branches.length ? 'Select a branch...' : 'No branches yet: create one first'} />
@@ -257,53 +232,13 @@ export function UserDialog({
             <Label htmlFor="city">
               City <RequiredMark />
             </Label>
-            <Controller
-              control={control}
-              name="city"
-              rules={{ validate: (v) => !!v?.trim() || 'City is required' }}
-              render={({ field: { value, onChange } }) => (
-                <ComboboxWithCreate
-                  id="city"
-                  value={value}
-                  onChange={(v) => {
-                    if (v !== value) setValue('territory', '', { shouldValidate: false });
-                    onChange(v);
-                  }}
-                  options={cityOptions}
-                  disabled={!formBranchId}
-                  placeholder={formBranchId ? 'Select city' : 'Select a branch first'}
-                  searchPlaceholder="Search cities..."
-                  onCreateNew={canCreateLocations && formBranchId ? () => setCityDialogOpen(true) : undefined}
-                  createLabel={() => 'Create new city'}
-                />
-              )}
+            <Input
+              id="city"
+              placeholder="City"
+              aria-invalid={!!errors.city}
+              {...register('city', { validate: (value) => !!value?.trim() || 'City is required' })}
             />
             {errors.city && <p className="text-xs text-destructive">{errors.city.message}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="territory">
-              Territory <RequiredMark />
-            </Label>
-            <Controller
-              control={control}
-              name="territory"
-              rules={{ validate: (v) => !!v?.trim() || 'Territory is required' }}
-              render={({ field: { value, onChange } }) => (
-                <ComboboxWithCreate
-                  id="territory"
-                  value={value}
-                  onChange={onChange}
-                  options={territoryOptions}
-                  disabled={!cityValue?.trim()}
-                  placeholder={cityValue?.trim() ? 'Select territory' : 'Select a city first'}
-                  searchPlaceholder="Search territories..."
-                  onCreateNew={canCreateLocations && selectedCity ? () => setTerritoryDialogOpen(true) : undefined}
-                  createLabel={() => 'Create new territory'}
-                />
-              )}
-            />
-            {errors.territory && <p className="text-xs text-destructive">{errors.territory.message}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -378,21 +313,6 @@ export function UserDialog({
         </DialogFooter>
       </DialogContent>
 
-      <CityQuickCreateDialog
-        open={cityDialogOpen}
-        branchId={formBranchId || null}
-        onOpenChange={setCityDialogOpen}
-        onCreated={(name) => {
-          setValue('city', name, { shouldValidate: true });
-          setValue('territory', '');
-        }}
-      />
-      <TerritoryQuickCreateDialog
-        open={territoryDialogOpen}
-        city={selectedCity}
-        onOpenChange={setTerritoryDialogOpen}
-        onCreated={(name) => setValue('territory', name, { shouldValidate: true })}
-      />
     </Dialog>
   );
 }

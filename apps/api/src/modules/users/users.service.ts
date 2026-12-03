@@ -175,7 +175,7 @@ export class UsersService {
       username: dto.username,
       fullName: dto.fullName,
       phone: dto.phone,
-      territory: dto.territory,
+      territory: dto.territory?.trim() || UNASSIGNED_LOCATION.territory,
       city: dto.city,
       address: dto.address,
       tenantRole: dto.tenantRole,

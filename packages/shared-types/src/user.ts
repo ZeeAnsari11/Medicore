@@ -33,7 +33,8 @@ export interface AuthenticatedUser {
 export interface CreateUserRequest {
   username: string;
   phone?: string;
-  territory: string;
+  /** Optional: the user form no longer asks for it ("Unassigned" when absent). */
+  territory?: string;
   city: string;
   address: string;
   fullName: string;

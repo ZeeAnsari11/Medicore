@@ -20,11 +20,12 @@ export class CreateUserDto {
   @MaxLength(30)
   phone?: string;
 
+  /** Not asked for on the user form any more; a user created without one is "Unassigned". */
   @Transform(trim)
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   @MaxLength(100)
-  territory: string;
+  territory?: string;
 
   @Transform(trim)
   @IsString()
