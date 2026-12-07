@@ -16,6 +16,7 @@ import type {
   PendingOrderRow,
   ProcessOrdersRequest,
   ProcessOrdersResult,
+  UpdateOrderPricesRequest,
 } from '@medicore/shared-types';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
@@ -328,12 +329,32 @@ export function usePendingOrdersPreview(
 }
 
 /** Confirm or reject a selection of pending orders in one request. */
+/** Change the unit prices of a pending order before it is confirmed (so the advance applies to the new total). */
+export function useUpdateOrderPrices(branchId: string | null) {
+  const queryClient = useTenantQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ id, lines }: { id: string; lines: UpdateOrderPricesRequest['lines'] }) =>
+      apiFetch<Sale>(`/sales/orders/${id}/prices`, {
+        method: 'PATCH',
+        body: { lines, ...(branchId ? { branchId } : {}) } satisfies UpdateOrderPricesRequest,
+      }),
+    onSuccess: () => toast.success('Prices updated'),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update prices'),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: SALES_QUERY_KEY }),
+  });
+  return { updatePrices: mutation.mutateAsync, isUpdating: mutation.isPending };
+}
+
 export function useProcessOrders(branchId: string | null) {
   const queryClient = useTenantQueryClient();
-  const run = (action: 'confirm' | 'reject') => (saleIds: string[]) =>
+  const run = (action: 'confirm' | 'reject') => (saleIds: string[], noAdvanceSaleIds?: string[]) =>
     apiFetch<ProcessOrdersResult>(`/sales/orders/${action}`, {
       method: 'POST',
-      body: { saleIds, ...(branchId ? { branchId } : {}) } satisfies ProcessOrdersRequest,
+      body: {
+        saleIds,
+        ...(branchId ? { branchId } : {}),
+        ...(action === 'confirm' && noAdvanceSaleIds?.length ? { noAdvanceSaleIds } : {}),
+      } satisfies ProcessOrdersRequest,
     });
   const onSettled = () => {
     queryClient.invalidateQueries({ queryKey: SALES_QUERY_KEY });
@@ -344,7 +365,8 @@ export function useProcessOrders(branchId: string | null) {
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   };
   const confirm = useMutation({
-    mutationFn: run('confirm'),
+    mutationFn: ({ saleIds, noAdvanceSaleIds }: { saleIds: string[]; noAdvanceSaleIds?: string[] }) =>
+      run('confirm')(saleIds, noAdvanceSaleIds),
     onSuccess: (r) => toast.success(`${r.processed} ${r.processed === 1 ? 'order' : 'orders'} confirmed`),
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to confirm orders'),
     onSettled,

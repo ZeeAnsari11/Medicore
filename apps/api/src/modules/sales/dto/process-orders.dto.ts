@@ -12,6 +12,13 @@ export class ProcessOrdersDto {
   @IsOptional()
   @IsMongoId()
   branchId?: string;
+
+  /** Confirming only: orders to confirm without paying them from the customer's advance. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  noAdvanceSaleIds?: string[];
 }
 
 export class PendingOrdersSummaryQueryDto {

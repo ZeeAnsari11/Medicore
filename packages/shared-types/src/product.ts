@@ -1,6 +1,12 @@
 import { BranchOwnedEntity } from './base';
 import { ProductStatus } from './enums';
 
+/** The dealer price is the cost price plus this percentage. */
+export const DEALER_PRICE_PERCENT = 6;
+
+/** Dealer price (DP): CP plus 6%, a whole number (half rounds up). It is worked out, never stored. */
+export const dealerPriceFromCp = (cp: number): number => Math.round(cp * (1 + DEALER_PRICE_PERCENT / 100));
+
 export interface Product extends BranchOwnedEntity {
   name: string;
   genericName?: string;
@@ -19,6 +25,8 @@ export interface Product extends BranchOwnedEntity {
   cp: number;
   /** Retail price printed on the pack (reference only, optional). */
   rp?: number;
+  /** Dealer price: CP plus 6%, worked out by the server (absent from older servers). */
+  dp?: number;
   status: ProductStatus;
   minStockLevel?: number;
 }

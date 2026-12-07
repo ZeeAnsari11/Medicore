@@ -213,7 +213,7 @@ export function PurchaseDetailDialog({
                     <TableCell className="whitespace-nowrap">{new Date(item.expiryDate).toLocaleDateString('en-GB')}</TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     {showReturn && <TableCell className="text-right">{returnedQty(item.batchId) || '—'}</TableCell>}
-                    <TableCell className="text-right">{item.purchasePrice.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">{wholeAmount(item.purchasePrice)}</TableCell>
                     <TableCell className="text-right">{wholeAmount(item.quantity * item.purchasePrice)}</TableCell>
                     {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
@@ -316,7 +316,7 @@ export function PurchaseDetailDialog({
                     <Input
                       type="number"
                       min="0"
-                      step="0.01"
+                      step="1"
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     />
@@ -325,7 +325,7 @@ export function PurchaseDetailDialog({
                     </Button>
                   </div>
                   {paymentAmount > outstanding + 0.01 && (
-                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {outstanding.toFixed(2)}.</p>
+                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>
                   )}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="space-y-1.5">

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
+import { wholeAmount } from '../money/whole-amount';
 
 export interface PdfLineItem {
   name: string;
@@ -88,12 +89,8 @@ export interface PdfDocumentSpec {
   preparedBy?: string;
 }
 
-const CURRENCY = (value: number) => value.toFixed(2);
-/** Whole rupees, rounded normally (.5 and up goes up, -23.75 becomes -24); used for the amounts on invoices. */
-const WHOLE = (value: number) => {
-  const rounded = Math.sign(value) * Math.round(Math.abs(value));
-  return String(rounded === 0 ? 0 : rounded);
-};
+/** Whole rupees with thousands separators, rounded normally (.5 and up goes up, -23.75 becomes -24). */
+const WHOLE = wholeAmount;
 
 // A4 is 841.89 pt high. The footer sits at the very bottom, ~20 pt from the edge (inside what printers can reach); the
 // body and the footer note stop above it.
@@ -179,8 +176,8 @@ export class DocumentPdfService {
 
     const tableTop = doc.y;
     const detailed = !!spec.detailedItems;
-    // Invoices (the detailed documents) show whole-rupee amounts; unit prices (Rate, Price, Sale) keep two decimals.
-    const money = detailed ? WHOLE : CURRENCY;
+    // Every amount, unit prices included, is a whole number with thousands separators.
+    const money = WHOLE;
     const any = (f: (item: PdfLineItem) => unknown) => spec.items.some((item) => !!f(item));
     type Col = { key: string; title: string; title2?: string; width: number; align: 'left' | 'right' };
     let spec_: Col[];
@@ -312,11 +309,11 @@ export class DocumentPdfService {
       cell('pct', `${item.discountPercent ?? 0}/${item.taxPercent ?? 0}`);
       cell('disc', item.discountPercent ? String(item.discountPercent) : dash);
       cell('tax', item.taxPercent ? String(item.taxPercent) : dash);
-      cell('rate', CURRENCY(item.unitPrice));
-      cell('sale', CURRENCY(item.sellingPrice ?? 0));
+      cell('rate', WHOLE(item.unitPrice));
+      cell('sale', WHOLE(item.sellingPrice ?? 0));
       cell('gross', money(item.grossTotal ?? item.quantity * item.unitPrice));
       cell('net', money(item.lineTotal - (item.returnedAmount ?? 0)));
-      cell('price', CURRENCY(item.unitPrice));
+      cell('price', WHOLE(item.unitPrice));
       cell('total', money(item.lineTotal));
       y += rowHeight;
       doc.font('Helvetica');
@@ -329,7 +326,7 @@ export class DocumentPdfService {
       .stroke();
     y += 14;
 
-    // No sign on a zero: "0.00", not "-0.00" / "+0.00".
+    // No sign on a zero: "0", not "-0" / "+0".
     const signed = (sign: '-' | '+', n: number) => {
       const shown = money(n);
       return shown === money(0) ? shown : `${sign}${shown}`;
@@ -337,7 +334,7 @@ export class DocumentPdfService {
     const returned = spec.returnedTotal ?? 0;
     if (spec.totalsStrip) {
       // The totals as one strip across the page between two thin rules: a small grey label over a bold amount in each cell.
-      // Returned and Net Total only appear when something was returned. No sign on a zero: "0.00", not "-0.00" / "+0.00".
+      // Returned and Net Total only appear when something was returned. No sign on a zero: "0", not "-0" / "+0".
       const cells: Array<[string, string]> = [
         ['Subtotal', money(spec.subtotal)],
         ['Discount', signed('-', spec.discountTotal)],

@@ -14,6 +14,7 @@ import type { PurchaseReturn, SaleReturn } from '@medicore/shared-types';
 import Link from 'next/link';
 import { CollapsibleCard } from '@/components/collapsible-card';
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface Props {
   kind: 'purchase' | 'sale';
@@ -82,7 +83,7 @@ export function ReturnsSection({ kind, docId, branchId, returns }: Props) {
                 <TableCell className="max-w-48 truncate text-sm" title={namesOf(ret).join(', ')}>{productsLabel(ret) || '—'}</TableCell>
                 <TableCell className="text-sm">{new Date(ret.returnDate).toLocaleDateString()}</TableCell>
                 <TableCell>{quantityOf(ret)}</TableCell>
-                <TableCell className="tabular-nums">{(ret.total ?? 0).toFixed(2)}</TableCell>
+                <TableCell className="tabular-nums">{wholeAmount(ret.total ?? 0)}</TableCell>
                 <TableCell className="text-right">
                   <Button variant="outline" size="sm" className="h-6 px-2 text-xs" disabled={isOpening} onClick={() => openSlip(ret.id)}>
                     Slip

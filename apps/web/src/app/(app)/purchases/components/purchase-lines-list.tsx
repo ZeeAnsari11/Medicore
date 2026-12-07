@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
 import { cn } from '@/lib/utils';
 import { lineTotal, type PurchaseLine } from './purchase-line-utils';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface PurchaseLinesListProps {
   rateBasis?: 'TP' | 'CP';
@@ -56,11 +57,11 @@ export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit,
               </TableCell>
               <TableCell className="px-2 text-sm">{new Date(line.expiryDate).toLocaleDateString()}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.quantity}</TableCell>
-              <TableCell className="px-2 text-right text-sm tabular-nums">{line.purchasePrice.toFixed(2)}</TableCell>
+              <TableCell className="px-2 text-right text-sm tabular-nums">{wholeAmount(line.purchasePrice)}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.discountPercent ?? 0}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.taxPercent ?? 0}</TableCell>
               <TableCell className="px-2 text-right text-sm font-medium tabular-nums">
-                {lineTotal(line).toFixed(2)}
+                {wholeAmount(lineTotal(line))}
               </TableCell>
               <TableCell className="whitespace-nowrap px-2 text-right">
                 <Button

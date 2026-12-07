@@ -24,6 +24,7 @@ import { useInventory } from '@/hooks/use-inventory';
 import { useVendorSummary } from '@/hooks/use-vendor-products';
 import { VendorPriceList } from '@/components/vendor-price-list';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
+import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { BatchDetailDialog } from './components/batch-detail-dialog';
 import { expiryBadge } from './components/batch-detail-dialog';
@@ -33,18 +34,19 @@ import type { InventoryRollup } from '@medicore/shared-types';
 
 type StockFilter = 'all' | 'in-stock' | 'low' | 'out' | 'expired' | 'expiring';
 
-const STOCK_FILTERS: Array<{ value: StockFilter; label: string }> = [
+/** The stock filter choices; "Expiring in X days" follows the branch's Configurations and is left out when switched off. */
+const stockFilters = (expiryDays: number, expiryEnabled: boolean): Array<{ value: StockFilter; label: string }> => [
   { value: 'all', label: 'All stock' },
   { value: 'in-stock', label: 'In stock' },
   { value: 'low', label: 'Low stock' },
   { value: 'out', label: 'Out of stock' },
   { value: 'expired', label: 'Has expired stock' },
-  { value: 'expiring', label: 'Expiring in 30 days' },
+  ...(expiryEnabled ? [{ value: 'expiring' as const, label: `Expiring in ${expiryDays} days` }] : []),
 ];
 
 const DAY_MS = 86_400_000;
 
-const matchesStockFilter = (r: InventoryRollup, filter: StockFilter) => {
+const matchesStockFilter = (r: InventoryRollup, filter: StockFilter, expiryDays: number) => {
   switch (filter) {
     case 'in-stock':
       return r.totalQuantity > 0;
@@ -57,7 +59,7 @@ const matchesStockFilter = (r: InventoryRollup, filter: StockFilter) => {
     case 'expiring': {
       if (!r.nearestExpiryDate) return false;
       const days = (new Date(r.nearestExpiryDate).getTime() - Date.now()) / DAY_MS;
-      return days >= 0 && days <= 30;
+      return days >= 0 && days <= expiryDays;
     }
     default:
       return true;
@@ -78,20 +80,28 @@ export default function InventoryPage() {
   const { rollup, isLoading, error } = useInventory(selectedBranchId, undefined, range.from || undefined, range.to || undefined);
   const vendorsByProduct = useVendorSummary();
   const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  // Expiring in X days (Configurations): the branch being looked at, or the main branch when all branches are shown.
+  const { branches } = useBranches();
+  const configBranch = branches.find((b) => b.id === selectedBranchId) ?? branches.find((b) => b.isMain) ?? branches[0];
+  const expiryEnabled = configBranch?.expiryAlertEnabled ?? true;
+  const expiryDays = configBranch?.expiryAlertDays ?? 30;
+  const filterChoices = useMemo(() => stockFilters(expiryDays, expiryEnabled), [expiryDays, expiryEnabled]);
+  // A chosen "Expiring" filter falls back to all stock when the setting is switched off.
+  const activeFilter: StockFilter = stockFilter === 'expiring' && !expiryEnabled ? 'all' : stockFilter;
   const overview = useMemo(
     () => ({
       products: rollup.length,
       units: rollup.reduce((n, r) => n + Math.max(r.totalQuantity, 0), 0),
-      low: rollup.filter((r) => matchesStockFilter(r, 'low')).length,
-      expiring: rollup.filter((r) => matchesStockFilter(r, 'expiring')).length,
+      low: rollup.filter((r) => matchesStockFilter(r, 'low', expiryDays)).length,
+      expiring: rollup.filter((r) => matchesStockFilter(r, 'expiring', expiryDays)).length,
       expiredUnits: rollup.reduce((n, r) => n + (r.expiredQuantity ?? 0), 0),
       opening: rollup.reduce((n, r) => n + (r.openingQuantity ?? 0), 0),
       received: rollup.reduce((n, r) => n + (r.receivedQuantity ?? 0), 0),
       sold: rollup.reduce((n, r) => n + (r.soldQuantity ?? 0), 0),
     }),
-    [rollup],
+    [rollup, expiryDays],
   );
-  const filteredRollup = useMemo(() => rollup.filter((r) => matchesStockFilter(r, stockFilter)), [rollup, stockFilter]);
+  const filteredRollup = useMemo(() => rollup.filter((r) => matchesStockFilter(r, activeFilter, expiryDays)), [rollup, activeFilter, expiryDays]);
   const shown = useShownRows(filteredRollup);
 
 
@@ -142,14 +152,14 @@ export default function InventoryPage() {
                 return (
                   <span className="flex items-center gap-2">
                     {new Date(value).toLocaleDateString()}
-                    {expiryBadge(value)}
+                    {expiryBadge(value, expiryEnabled ? expiryDays : 30)}
                   </span>
                 );
               },
             },
           ] as ColumnDef<InventoryRollup>[])),
     ],
-    [vendorsByProduct, range.from, dated],
+    [vendorsByProduct, range.from, dated, expiryDays, expiryEnabled],
   );
 
   return (
@@ -170,10 +180,15 @@ export default function InventoryPage() {
                   ['Products', overview.products],
                   [dated ? `Units on hand at end of ${range.to}` : 'Units on hand', overview.units],
                   ['Low stock', overview.low],
-                  ...(dated ? [] : ([['Expiring in 30 days', overview.expiring], ['Expired units', overview.expiredUnits]] as Array<[string, number]>)),
+                  ...(dated
+                    ? []
+                    : ([
+                        ...(expiryEnabled ? [[`Expiring in ${expiryDays} days`, overview.expiring]] : []),
+                        ['Expired units', overview.expiredUnits],
+                      ] as Array<[string, number]>)),
                 ]
           }
-          info={[`Stock: ${STOCK_FILTERS.find((f) => f.value === stockFilter)?.label ?? 'All stock'}`]}
+          info={[`Stock: ${filterChoices.find((f) => f.value === activeFilter)?.label ?? 'All stock'}`]}
           subtitle={dated ? `${range.from || 'start'} to ${range.to || 'today'}` : 'Current stock'}
           totalColumns={['On hand', 'Closing', 'Opening', 'Received', 'Sold']}
           rows={shown.rows.map((r) => ({
@@ -232,7 +247,7 @@ export default function InventoryPage() {
                   ...(dated
                     ? []
                     : [
-                        { title: 'Expiring in 30 days', value: overview.expiring, count: true, hint: 'Products' },
+                        ...(expiryEnabled ? [{ title: `Expiring in ${expiryDays} days`, value: overview.expiring, count: true, hint: 'Products' }] : []),
                         { title: 'Expired units', value: overview.expiredUnits, count: true, hint: 'Still on hand' },
                       ]),
                 ]
@@ -255,15 +270,15 @@ export default function InventoryPage() {
           data={filteredRollup}
           searchPlaceholder="Search inventory..."
           pageSizeOptions={[10, 25, 50, 100, 250, 500]}
-          filtersActive={stockFilter !== 'all'}
+          filtersActive={activeFilter !== 'all'}
           onClearFilters={() => setStockFilter('all')}
           toolbar={
-            <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as StockFilter)}>
+            <Select value={activeFilter} onValueChange={(v) => setStockFilter(v as StockFilter)}>
               <SelectTrigger className="w-52" aria-label="Stock status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {STOCK_FILTERS.map((f) => (
+                {filterChoices.map((f) => (
                   <SelectItem key={f.value} value={f.value}>
                     {f.label}
                   </SelectItem>
@@ -284,6 +299,7 @@ export default function InventoryPage() {
         productId={detailProductId}
         productName={detailProductName}
         branchId={selectedBranchId}
+        expiryWarnDays={expiryEnabled ? expiryDays : 30}
       />
 
       <AdjustmentDialog open={adjustDialogOpen} onOpenChange={setAdjustDialogOpen} branchId={selectedBranchId} />

@@ -15,12 +15,15 @@ import { User, UserDocument } from '../../users/schemas/user.schema';
 import { TenantsService } from '../../tenants/tenants.service';
 import type { SsrExportQueryDto, SsrQueryDto } from './ssr.dto';
 import type { SsrResult, SsrRow } from './ssr.service';
+import { wholeAmount } from '../../../common/money/whole-amount';
 
 interface Column {
   key: string;
   header: string;
   width: number;
   value: (r: SsrRow) => string | number | null;
+  /** An amount of money: shown as whole rupees with thousands separators. */
+  money?: boolean;
   numeric?: boolean;
   cost?: boolean;
   compare?: boolean;
@@ -28,18 +31,18 @@ interface Column {
 
 const COLUMNS: Column[] = [
   { key: 'pack', header: 'Pack', width: 12, value: (r) => r.pack ?? null },
-  { key: 'rate', header: 'Rate (TP)', width: 11, value: (r) => r.rate ?? null, numeric: true },
+  { key: 'rate', header: 'Rate (TP)', width: 11, value: (r) => r.rate ?? null, numeric: true, money: true },
   { key: 'opening', header: 'Opening Qty', width: 12, value: (r) => r.opening, numeric: true },
   { key: 'purchased', header: 'Pur Qty', width: 10, value: (r) => r.purchased, numeric: true },
   { key: 'totalStock', header: 'Total Stock', width: 12, value: (r) => r.totalStock, numeric: true },
   { key: 'grossSale', header: 'Gross Sale', width: 11, value: (r) => r.grossSale, numeric: true },
   { key: 'bonus', header: 'Bonus N. Sale', width: 12, value: (r) => r.bonus, numeric: true },
   { key: 'netSale', header: 'Net Sale', width: 10, value: (r) => r.netSale, numeric: true },
-  { key: 'netSaleValue', header: 'Net Sale Value', width: 14, value: (r) => r.netSaleValue, numeric: true },
+  { key: 'netSaleValue', header: 'Net Sale Value', width: 14, value: (r) => r.netSaleValue, numeric: true, money: true },
   { key: 'closingQty', header: 'Closing Qty', width: 12, value: (r) => r.closingQty, numeric: true },
-  { key: 'closingValue', header: 'Closing Stock (TP)', width: 18, value: (r) => r.closingValue, numeric: true },
-  { key: 'closingValueCp', header: 'Closing Stock (CP)', width: 18, value: (r) => r.closingValueCp, numeric: true, cost: true },
-  { key: 'prevNetSales', header: 'Prev. net sales', width: 14, value: (r) => r.prevNetSales ?? null, numeric: true, compare: true },
+  { key: 'closingValue', header: 'Closing Stock (TP)', width: 18, value: (r) => r.closingValue, numeric: true, money: true },
+  { key: 'closingValueCp', header: 'Closing Stock (CP)', width: 18, value: (r) => r.closingValueCp, numeric: true, money: true, cost: true },
+  { key: 'prevNetSales', header: 'Prev. net sales', width: 14, value: (r) => r.prevNetSales ?? null, numeric: true, money: true, compare: true },
   { key: 'changePct', header: 'Change %', width: 10, value: (r) => r.changePct ?? null, numeric: true, compare: true },
 ];
 
@@ -172,7 +175,7 @@ export class SsrExportService {
       res.setHeader('Content-Disposition', `attachment; filename="${base}.xlsx"`);
       const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: true });
       const ws = wb.addWorksheet('SSR');
-      ws.columns = [{ width: 42 }, ...cols.map((c) => ({ width: c.width }))];
+      ws.columns = [{ width: 42 }, ...cols.map((c) => ({ width: c.width, ...(c.money ? { style: { numFmt: '#,##0' } } : {}) }))];
       const titleRow = ws.addRow([filters.title]);
       titleRow.font = { bold: true, size: 14 };
       titleRow.commit();
@@ -220,14 +223,14 @@ export class SsrExportService {
     const ALL_COLS: PdfCol[] = [
       { key: 'label', h1: '', h2: 'Item Description', w: 160, left: true, get: (i) => i.label },
       { key: 'pack', h1: '', h2: 'Pack', w: 62, left: true, get: (i) => i.pack ?? '' },
-      { key: 'rate', h1: 'Rate', h2: '(TP)', w: 50, get: (i) => (i.rate ?? 0).toFixed(2) },
+      { key: 'rate', h1: 'Rate', h2: '(TP)', w: 50, get: (i) => wholeAmount(i.rate ?? 0) },
       { key: 'opening', h1: 'Opening', h2: 'Qty', w: 42, get: (i) => num(i.opening) },
       { key: 'purchased', h1: 'Pur', h2: 'Qty', w: 42, get: (i) => num(i.purchased) },
       { key: 'totalStock', h1: 'Total', h2: 'Stock', w: 45, get: (i) => num(i.totalStock) },
       { key: 'grossSale', h1: 'Gross', h2: 'Sale', w: 42, get: (i) => num(i.grossSale) },
       { key: 'bonus', h1: 'Bonus', h2: 'N. Sale', w: 38, get: (i) => num(i.bonus) },
       { key: 'netSale', h1: 'Net', h2: 'Sale', w: 38, get: (i) => num(i.netSale) },
-      { key: 'netSaleValue', h1: 'Net Sale', h2: 'Value', w: 62, get: (i) => i.netSaleValue.toFixed(2) },
+      { key: 'netSaleValue', h1: 'Net Sale', h2: 'Value', w: 62, get: (i) => wholeAmount(i.netSaleValue) },
       { key: 'closingQty', h1: 'Closing', h2: 'Qty', w: 42, get: (i) => num(i.closingQty) },
       { key: 'closingValue', h1: 'Closing Stock', h2: '(TP)', w: 62, get: (i) => money(i.closingValue) },
       { key: 'closingValueCp', h1: 'Closing Stock', h2: '(CP)', w: 62, get: (i) => money(i.closingValueCp) },
@@ -348,4 +351,4 @@ export class SsrExportService {
 const ROW_H = 13.5;
 
 const num = (n: number) => String(Math.round(n * 1000) / 1000);
-const money = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => wholeAmount(n);

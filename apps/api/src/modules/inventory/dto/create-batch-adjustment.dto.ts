@@ -8,6 +8,8 @@ import {
   IsString,
   Min,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class CreateBatchAdjustmentDto {
   @IsMongoId()
@@ -33,11 +35,13 @@ export class CreateBatchAdjustmentDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   purchasePrice?: number;
 
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   sellingPrice?: number;
 
   @IsString()

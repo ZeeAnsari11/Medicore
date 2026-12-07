@@ -12,6 +12,7 @@ export type {
   UpdateBranchRequest,
   UpdateBranchStatusRequest,
   UpdateBranchCpConfigRequest,
+  UpdateBranchExpiryConfigRequest,
 } from './branch';
 export type { Manufacturer, CreateManufacturerRequest, UpdateManufacturerRequest, UpdateManufacturerStatusRequest } from './manufacturer';
 export type { Category, CreateCategoryRequest, UpdateCategoryRequest, UpdateCategoryStatusRequest } from './category';
@@ -68,9 +69,11 @@ export type {
   PendingOrderCount,
   PendingOrderRow,
   ProcessOrdersRequest,
+  UpdateOrderPricesRequest,
   ProcessOrdersResult,
 } from './sale';
 export { WALK_IN_CUSTOMER_ID } from './sale';
+export { DEALER_PRICE_PERCENT, dealerPriceFromCp } from './product';
 export type { Permission, CreatePermissionRequest, UpdatePermissionRequest, UpdatePermissionStatusRequest } from './permission';
 export type { Role, CreateRoleRequest, UpdateRoleRequest, UpdateRoleStatusRequest } from './role';
 export type { User, CreateUserRequest, CreateUserResponse, UpdateUserRequest, UpdateUserStatusRequest, AuthenticatedUser } from './user';

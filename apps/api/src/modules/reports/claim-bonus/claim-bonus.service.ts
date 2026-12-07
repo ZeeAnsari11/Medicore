@@ -344,6 +344,15 @@ export class ClaimBonusService {
     ws.addRow([]);
     ws.addRow(['Total', '', '', '', '', '', '', '', report.totals.quantity, ...(report.canViewCost ? ['', report.totals.valueCp ?? 0, '', report.totals.valueTp ?? 0] : [])]).font = { bold: true };
     ws.columns.forEach((c) => (c.width = 16));
+    // CP, Value at CP, TP and Value at TP (columns 10 to 13 when costs are shown): whole rupees with thousands separators.
+    if (report.canViewCost) {
+      ws.eachRow((row) => {
+        for (let col = 10; col <= 13; col++) {
+          const cell = row.getCell(col);
+          if (typeof cell.value === 'number') cell.numFmt = '#,##0';
+        }
+      });
+    }
     return Buffer.from(await wb.xlsx.writeBuffer());
   }
 }

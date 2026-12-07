@@ -34,7 +34,6 @@ import { OpenFromUrl } from '@/components/open-from-url';
 import { PurchaseReturnsTable } from './components/purchase-returns-table';
 import type { CreateSaleReturnItemRequest, CreatePurchaseReturnItemRequest, SaleReturn, PurchaseReturn } from '@medicore/shared-types';
 
-
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -136,8 +135,8 @@ export default function ReturnsPage() {
           title={mode === 'sale' ? 'Sale Returns' : 'Purchase Returns'}
           summary={[
             [mode === 'sale' ? 'Sale returns' : 'Purchase returns', returnTotals.count],
-            ['Total returned', returnTotals.returned.toFixed(2)],
-            ['Cancelled by void', returnTotals.cancelled.toFixed(2)],
+            ['Total returned', Math.round(returnTotals.returned)],
+            ['Cancelled by void', Math.round(returnTotals.cancelled)],
           ]}
           subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'}
           totalColumns={['Total']}
@@ -146,7 +145,7 @@ export default function ReturnsPage() {
             Date: new Date(r.returnDate).toLocaleDateString('en-CA'),
             Invoice: (mode === 'sale' ? r.invoiceNumber : r.purchaseNumber) ?? '',
             [mode === 'sale' ? 'Customer' : 'Vendor']: (mode === 'sale' ? r.customerName : r.vendorName) ?? '',
-            Total: (r.total ?? 0).toFixed(2),
+            Total: Math.round(r.total ?? 0),
             Type: r.kind === 'CANCELLATION' ? 'Cancelled by void' : 'Return',
             Reason: r.reason ?? '',
           }))}

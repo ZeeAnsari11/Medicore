@@ -1,4 +1,6 @@
 import { IsDateString, IsIn, IsMongoId, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class CreateLenderDto {
   @IsMongoId()
@@ -26,11 +28,13 @@ export class CreateLenderPaymentDto {
 
   @IsNumber()
   @Min(0)
+  @Transform(toWhole)
   principal: number;
 
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   interest?: number;
 
   @IsIn(['CASH', 'BANK'])

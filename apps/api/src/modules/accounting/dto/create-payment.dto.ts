@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   IsArray,
   IsDateString,
@@ -11,6 +11,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { InvoiceType, PartyType, PaymentMethod } from '@medicore/shared-types';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class CreatePaymentAllocationDto {
   @IsEnum(InvoiceType)
@@ -21,6 +22,7 @@ export class CreatePaymentAllocationDto {
 
   @IsNumber()
   @IsPositive()
+  @Transform(toWhole)
   amount: number;
 }
 
@@ -37,6 +39,7 @@ export class CreatePaymentDto {
 
   @IsNumber()
   @IsPositive()
+  @Transform(toWhole)
   amount: number;
 
   @IsEnum(PaymentMethod)

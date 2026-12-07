@@ -20,6 +20,7 @@ import {
   AlertDescription,
 } from '@medicore/ui';
 import type { Product } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface BarcodeLabelDialogProps {
   open: boolean;
@@ -123,7 +124,7 @@ export function BarcodeLabelDialog({ open, onOpenChange, product }: BarcodeLabel
                   canvasRefs.current[i] = el;
                 }}
               />
-              <span className="text-xs text-muted-foreground">{product.tp.toFixed(2)}</span>
+              <span className="text-xs text-muted-foreground">{wholeAmount(product.tp)}</span>
             </div>
           ))}
         </div>

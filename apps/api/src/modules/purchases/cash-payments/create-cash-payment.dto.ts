@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -16,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMethod } from '@medicore/shared-types';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class CashPaymentRowDto {
   @IsString()
@@ -23,12 +24,14 @@ export class CashPaymentRowDto {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
+  @Transform(toWhole)
   amount: number;
 
   /** Written off with the customer's agreement so the invoice is settled. */
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Transform(toWhole)
   difference?: number;
 
   @IsOptional()

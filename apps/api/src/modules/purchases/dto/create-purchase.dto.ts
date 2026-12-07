@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
@@ -16,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentStatus } from '@medicore/shared-types';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class CreatePurchaseItemDto {
   @IsMongoId()
@@ -33,10 +34,12 @@ export class CreatePurchaseItemDto {
 
   @IsNumber()
   @Min(0)
+  @Transform(toWhole)
   purchasePrice: number;
 
   @IsNumber()
   @Min(0)
+  @Transform(toWhole)
   sellingPrice: number;
 
   @IsNumber()
@@ -102,6 +105,7 @@ export class CreatePurchaseDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   amountPaid?: number;
 
   /** Spend the vendor's unspent advance on this bill first (the form asks before saving). */

@@ -46,9 +46,10 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
     actions: [
       VIEW,
       CREATE,
-      EDIT,
       { key: 'void', label: 'Void' },
-      { key: 'return', label: 'Return' },
+      // Shows the Edit, Return items and Full Return buttons on an invoice, and lets the server accept them. Its own menu: ticking
+      // Sales does not grant it, so an Order Booker never sees these admin actions unless it is ticked (tenant admins always have it).
+      { key: 'edit_return', label: 'Edit / return invoices', menu: 'Edit / return invoices' },
       { key: 'record_payment', label: 'Record payment' },
       { key: 'discount', label: 'Discount' },
       // Shows the product's TP / CP / RP on the new sale screen. Its own menu: ticking Sales does not grant it.
@@ -176,7 +177,6 @@ export const ROLE_TEMPLATES: Array<{ key: string; label: string; permissions: st
       'inventory:read',
       'sales:read',
       'sales:create',
-      'sales:update',
       'sales:record_payment',
       'cash_receipt:read',
       'cash_receipt:create',
@@ -288,8 +288,7 @@ export function expandLegacyPermissions(keys: string[]): string[] {
   if (has('purchases:delete')) out.add('purchases:cancel');
 
   if (has('sales:update')) {
-    out.add('sales:update');
-    out.add('sales:return');
+    out.add('sales:edit_return');
     out.add('sales:record_payment');
     out.add('sales:discount');
   }

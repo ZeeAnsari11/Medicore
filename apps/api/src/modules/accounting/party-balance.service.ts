@@ -4,7 +4,7 @@ import { ClientSession, Model, Types } from 'mongoose';
 import { Account, AccountDocument } from './schemas/account.schema';
 import { JournalEntry, JournalEntryDocument, LEDGER_VISIBLE_STATUSES } from './schemas/journal-entry.schema';
 import { JournalEntryStatus } from '@medicore/shared-types';
-import { round2 } from './accounting-posting.service';
+import { roundWhole } from '../../common/money/whole-amount';
 
 /**
  * Small, focused ledger-balance lookup, exported separately from the
@@ -52,7 +52,7 @@ export class PartyBalanceService {
       { $match: { 'lines.accountId': account.id, 'lines.partyId': customerId } },
       { $group: { _id: null, debit: { $sum: '$lines.debit' }, credit: { $sum: '$lines.credit' } } },
     ]);
-    return result ? Math.max(round2(result.debit - result.credit), 0) : 0;
+    return result ? Math.max(roundWhole(result.debit - result.credit), 0) : 0;
   }
 
   /** Positive = customer has unapplied credit/advance available. */
@@ -130,7 +130,7 @@ export class PartyBalanceService {
     const balances: Record<string, number> = {};
     for (const r of results) {
       balances[r._id] =
-        direction === 'debitMinusCredit' ? round2(r.debit - r.credit) : round2(r.credit - r.debit);
+        direction === 'debitMinusCredit' ? roundWhole(r.debit - r.credit) : roundWhole(r.credit - r.debit);
     }
     return balances;
   }
@@ -165,7 +165,7 @@ export class PartyBalanceService {
 
     if (!result) return 0;
     return direction === 'debitMinusCredit'
-      ? round2(result.debit - result.credit)
-      : round2(result.credit - result.debit);
+      ? roundWhole(result.debit - result.credit)
+      : roundWhole(result.credit - result.debit);
   }
 }

@@ -4,8 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@medicore/ui';
 import { StatCards } from '@/components/layout/stat-cards';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useDashboardSummary } from '@/hooks/use-dashboard-summary';
+import { wholeAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => n.toFixed(2);
+const money = (n: number) => wholeAmount(n);
 
 export function OverviewSection({ branchId }: { branchId: string | null }) {
   const { has } = usePermissions();

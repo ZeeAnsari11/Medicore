@@ -7,12 +7,15 @@ import { useVendorProductsForProduct } from '@/hooks/use-vendor-products';
 import { useVendors } from '@/hooks/use-vendors';
 import { VendorDialog } from '../../vendors/components/vendor-dialog';
 import type { Vendor } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface VendorPricingSectionProps {
   productId: string;
+  /** The product's cost price (CP): what every vendor row shows. Clicking it edits the vendor's own price. */
+  cp?: number;
 }
 
-export function VendorPricingSection({ productId }: VendorPricingSectionProps) {
+export function VendorPricingSection({ productId, cp }: VendorPricingSectionProps) {
   const { vendorProducts, isLoading, create, isCreating, update, remove } =
     useVendorProductsForProduct(productId);
   const { vendors } = useVendors();
@@ -85,7 +88,7 @@ export function VendorPricingSection({ productId }: VendorPricingSectionProps) {
                 <div className="flex items-center gap-1">
                   <Input
                     type="number"
-                    step="0.01"
+                    step="1"
                     min={0}
                     autoFocus
                     value={editPrice}
@@ -110,11 +113,11 @@ export function VendorPricingSection({ productId }: VendorPricingSectionProps) {
               ) : (
                 <button
                   type="button"
-                  title="Edit price"
+                  title={`Edit the vendor's price (now ${wholeAmount(vp.purchasePrice)})`}
                   onClick={() => startEditPrice(vp.id, vp.purchasePrice)}
                   className="flex shrink-0 items-center gap-1 tabular-nums hover:text-foreground"
                 >
-                  {vp.purchasePrice.toFixed(2)}
+                  {wholeAmount(cp ?? vp.purchasePrice)}
                   <Pencil className="h-3 w-3 text-muted-foreground" />
                 </button>
               )}
@@ -159,7 +162,7 @@ export function VendorPricingSection({ productId }: VendorPricingSectionProps) {
         </div>
         <div className="w-28 space-y-1">
           <Label className="text-xs">Price</Label>
-          <Input type="number" step="0.01" min={0} value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
+          <Input type="number" step="1" min={0} value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
         </div>
         <Button type="button" variant="outline" size="sm" onClick={handleAdd} disabled={isCreating}>
           <Plus className="mr-1.5 h-3.5 w-3.5" />

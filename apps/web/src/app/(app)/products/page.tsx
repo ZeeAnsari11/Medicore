@@ -24,10 +24,11 @@ import { useBranches } from '@/hooks/use-branches';
 import { useVendorSummary } from '@/hooks/use-vendor-products';
 import { VendorPriceList } from '@/components/vendor-price-list';
 import { usePermissions } from '@/hooks/use-permissions';
-import { ProductStatus } from '@medicore/shared-types';
+import { ProductStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import { ProductDialog } from './components/product-dialog';
 import { BarcodeLabelDialog } from './components/barcode-label-dialog';
 import type { Product } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 type DialogMode = 'create' | 'edit' | null;
 
@@ -94,17 +95,32 @@ export default function ProductsPage() {
       {
         accessorKey: 'tp',
         header: 'TP',
-        cell: ({ getValue }) => (getValue() as number | undefined)?.toFixed(2) ?? '—',
+        cell: ({ getValue }) => {
+          const v = getValue() as number | undefined;
+          return v != null ? wholeAmount(v) : '—';
+        },
       },
       {
         accessorKey: 'cp',
         header: 'CP',
-        cell: ({ getValue }) => (getValue() as number | undefined)?.toFixed(2) ?? '—',
+        cell: ({ getValue }) => {
+          const v = getValue() as number | undefined;
+          return v != null ? wholeAmount(v) : '—';
+        },
+      },
+      {
+        id: 'dp',
+        header: 'DP',
+        accessorFn: (p) => dealerPriceFromCp(p.cp),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
       {
         accessorKey: 'rp',
         header: 'RP',
-        cell: ({ getValue }) => (getValue() as number | undefined)?.toFixed(2) ?? '—',
+        cell: ({ getValue }) => {
+          const v = getValue() as number | undefined;
+          return v != null ? wholeAmount(v) : '—';
+        },
       },
       {
         accessorKey: 'status',
@@ -163,9 +179,10 @@ export default function ProductsPage() {
             Category: p.category?.name ?? '',
             Barcode: p.barcode ?? '',
             Unit: p.unit,
-            TP: p.tp.toFixed(2),
-            CP: p.cp.toFixed(2),
-            RP: (p.rp ?? 0).toFixed(2),
+            TP: Math.round(p.tp),
+            CP: Math.round(p.cp),
+            DP: dealerPriceFromCp(p.cp),
+            RP: Math.round(p.rp ?? 0),
             'Min stock': p.minStockLevel ?? '',
             Status: p.status,
           }))}

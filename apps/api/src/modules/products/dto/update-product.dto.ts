@@ -1,5 +1,6 @@
 import { IsMongoId, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class UpdateProductDto {
   @IsMongoId()
@@ -44,16 +45,19 @@ export class UpdateProductDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   tp?: number;
 
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   cp?: number;
 
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   rp?: number;
 
   @IsNumber()

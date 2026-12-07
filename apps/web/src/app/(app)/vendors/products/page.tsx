@@ -15,6 +15,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { VendorProductDetailPanel } from './components/vendor-product-detail-panel';
 import { ProductDialog } from '../../products/components/product-dialog';
 import type { Product } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 type ProductDialogMode = 'create' | 'edit' | null;
 
@@ -116,8 +117,8 @@ export default function VendorProductsPage() {
               Vendor: vp.vendor?.company ?? '',
               Product: vp.product?.name ?? '',
               SKU: vp.vendorSku ?? '',
-              Price: vp.purchasePrice.toFixed(2),
-              'Last paid': vp.lastPurchasePrice != null ? vp.lastPurchasePrice.toFixed(2) : '',
+              Price: Math.round(vp.purchasePrice),
+              'Last paid': vp.lastPurchasePrice != null ? Math.round(vp.lastPurchasePrice) : '',
               Preferred: vp.isPreferred ? 'Yes' : '',
               Status: vp.isActive ? 'Active' : 'Inactive',
             }))}
@@ -234,7 +235,7 @@ export default function VendorProductsPage() {
                   </div>
                   <Input
                     type="number"
-                    step="0.01"
+                    step="1"
                     min={0}
                     placeholder="Price"
                     value={linkPrice}
@@ -278,7 +279,7 @@ export default function VendorProductsPage() {
                         {vp.isPreferred && <Star className="h-3 w-3 shrink-0 fill-current text-primary" />}
                         <span className="truncate">{vp.product?.name ?? vp.productId}</span>
                       </span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">Rs. {vp.purchasePrice.toFixed(2)}</span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">Rs. {wholeAmount(vp.purchasePrice)}</span>
                     </button>
                   ))
                 )}

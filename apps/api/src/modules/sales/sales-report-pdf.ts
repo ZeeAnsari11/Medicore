@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { Sale, SalesSummary } from '@medicore/shared-types';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
-import { wholeAmount } from '../../common/money/whole-amount';
+import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
 
 export interface SalesReportSpec {
   companyName: string;
@@ -25,11 +25,10 @@ export interface SalesReportSpec {
 // Whole amounts, like the invoices and the lists.
 const money = (n: number) => wholeAmount(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const remainingOf = (s: Sale) => {
-  const net = round2(s.grandTotal - (s.returnedTotal ?? 0));
-  return Math.max(round2(net - (s.amountPaid - (s.refundedTotal ?? 0))), 0);
+  const net = roundWhole(s.grandTotal - (s.returnedTotal ?? 0));
+  return Math.max(roundWhole(net - (s.amountPaid - (s.refundedTotal ?? 0))), 0);
 };
 
 /** An invoice paid (even partly) from the customer's advance says so: "PAID (ADVANCE)". */
@@ -61,7 +60,7 @@ const COLUMNS: Column[] = [
     header: 'Net Sale / Payable',
     width: 80,
     align: 'right',
-    value: (s) => money(round2(s.grandTotal - (s.returnedTotal ?? 0))),
+    value: (s) => money(roundWhole(s.grandTotal - (s.returnedTotal ?? 0))),
   },
   { header: 'Paid', width: 52, align: 'right', value: (s) => money(s.amountPaid) },
   { header: 'Remaining Bal', width: 64, align: 'right', value: (s) => money(remainingOf(s)) },

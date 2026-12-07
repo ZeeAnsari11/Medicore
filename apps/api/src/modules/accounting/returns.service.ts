@@ -13,7 +13,7 @@ import { Customer, CustomerDocument } from '../customers/schemas/customer.schema
 import { Vendor, VendorDocument } from '../vendors/schemas/vendor.schema';
 import { SequenceService } from '../../common/sequence/sequence.service';
 import { runWithoutBranchScope } from '../../common/tenancy/tenant-context';
-import { AccountingPostingService, round2 } from './accounting-posting.service';
+import { AccountingPostingService } from './accounting-posting.service';
 import { CreateSaleReturnDto } from './dto/create-sale-return.dto';
 import { CreatePurchaseReturnDto } from './dto/create-purchase-return.dto';
 import {
@@ -31,6 +31,7 @@ import type {
   ReturnableSaleItem,
   ReturnablePurchaseItem,
 } from '@medicore/shared-types';
+import { roundWhole } from '../../common/money/whole-amount';
 
 /** RETURN = a user-recorded return; CANCELLATION = the remainder reversed by Void/Cancel. */
 type ReturnKind = 'RETURN' | 'CANCELLATION';
@@ -47,13 +48,13 @@ function settle(args: {
   total: number;
   mode: ReturnSettlementMode;
 }) {
-  const outstanding = round2(
+  const outstanding = roundWhole(
     Math.max(args.grandTotal - args.returnedTotal - (args.amountPaid - args.refundedTotal), 0),
   );
-  const applied = round2(Math.min(args.total, outstanding));
-  const excess = round2(args.total - applied);
+  const applied = roundWhole(Math.min(args.total, outstanding));
+  const excess = roundWhole(args.total - applied);
   const refund = args.mode === ReturnSettlementMode.REFUND ? excess : 0;
-  return { applied, refund, credit: round2(excess - refund) };
+  return { applied, refund, credit: roundWhole(excess - refund) };
 }
 
 function paymentStatusFor(paid: number, net: number): PaymentStatus {
@@ -133,7 +134,7 @@ export class ReturnsService {
           batchNumber: a.batchNumber,
           originalQuantity: a.quantity,
           alreadyReturned: returned,
-          returnable: round2(Math.max(a.quantity - returned, 0)),
+          returnable: roundWhole(Math.max(a.quantity - returned, 0)),
         };
       }),
       bonusAllocations: (item.bonusAllocations ?? []).map((a) => {
@@ -143,7 +144,7 @@ export class ReturnsService {
           batchNumber: a.batchNumber,
           originalQuantity: a.quantity,
           alreadyReturned: returned,
-          returnable: round2(Math.max(a.quantity - returned, 0)),
+          returnable: roundWhole(Math.max(a.quantity - returned, 0)),
         };
       }),
     }));
@@ -175,7 +176,7 @@ export class ReturnsService {
           batchNumber: item.batchNumber,
           originalQuantity: item.quantity,
           alreadyReturned: returned,
-          returnable: round2(Math.max(item.quantity - returned, 0)),
+          returnable: roundWhole(Math.max(item.quantity - returned, 0)),
           lineTotal: item.lineTotal,
           lineQuantity: item.quantity,
         };
@@ -293,13 +294,13 @@ export class ReturnsService {
         batchAllocations: item.batchAllocations
           .map((a) => ({
             batchId: a.batchId,
-            quantity: round2(a.quantity - (returned.get(a.batchId) ?? 0)),
+            quantity: roundWhole(a.quantity - (returned.get(a.batchId) ?? 0)),
           }))
           .filter((a) => a.quantity > 0),
         bonusAllocations: (item.bonusAllocations ?? [])
           .map((a) => ({
             batchId: a.batchId,
-            quantity: round2(a.quantity - (returned.get(bonusKey(a.batchId)) ?? 0)),
+            quantity: roundWhole(a.quantity - (returned.get(bonusKey(a.batchId)) ?? 0)),
           }))
           .filter((a) => a.quantity > 0),
       }))
@@ -382,7 +383,7 @@ export class ReturnsService {
           );
         }
         const returnedSoFar = alreadyReturned.get(key) ?? 0;
-        const returnable = round2(original.quantity - returnedSoFar);
+        const returnable = roundWhole(original.quantity - returnedSoFar);
         if (requested.quantity > returnable + 0.0001) {
           throw new BadRequestException(
             `Cannot return ${requested.quantity} from batch ${original.batchNumber} — only ${returnable} remains returnable (already returned ${returnedSoFar} of ${original.quantity})`,
@@ -439,7 +440,7 @@ export class ReturnsService {
           batchNumber: original.batchNumber,
           quantity: requested.quantity,
           condition,
-          total: round2(taxable + lineTax),
+          total: roundWhole(taxable + lineTax),
           unitCost: batch.purchasePrice,
         });
         alreadyReturned.set(key, returnedSoFar + requested.quantity);
@@ -458,11 +459,11 @@ export class ReturnsService {
       });
     }
 
-    revenue = round2(revenue);
-    tax = round2(tax);
-    restockCost = round2(restockCost);
-    writeOffCost = round2(writeOffCost);
-    const total = round2(revenue + tax);
+    revenue = roundWhole(revenue);
+    tax = roundWhole(tax);
+    restockCost = roundWhole(restockCost);
+    writeOffCost = roundWhole(writeOffCost);
+    const total = roundWhole(revenue + tax);
 
     const mode = dto.settlement?.mode ?? ReturnSettlementMode.ADJUST;
     const split = settle({
@@ -526,8 +527,8 @@ export class ReturnsService {
     );
 
     // Counters only: the sale's lines and prices are never edited.
-    const returnedTotal = round2(sale.returnedTotal + total);
-    const refundedTotal = round2(sale.refundedTotal + split.refund);
+    const returnedTotal = roundWhole(sale.returnedTotal + total);
+    const refundedTotal = roundWhole(sale.refundedTotal + split.refund);
     const remaining = sale.items.reduce(
       (sum, item) =>
         sum +
@@ -598,7 +599,7 @@ export class ReturnsService {
       .map((i) => ({
         productId: i.productId.toString(),
         batchId: i.batchId!,
-        quantity: round2(i.quantity - (returned.get(i.batchId!) ?? 0)),
+        quantity: roundWhole(i.quantity - (returned.get(i.batchId!) ?? 0)),
       }))
       .filter((i) => i.quantity > 0);
     if (items.length === 0) {
@@ -664,7 +665,7 @@ export class ReturnsService {
       }
 
       const returnedSoFar = alreadyReturned.get(requested.batchId) ?? 0;
-      const returnable = round2(purchaseItem.quantity - returnedSoFar);
+      const returnable = roundWhole(purchaseItem.quantity - returnedSoFar);
       if (requested.quantity > returnable + 0.0001) {
         throw new BadRequestException(
           `Cannot return ${requested.quantity} from batch ${purchaseItem.batchNumber} — only ${returnable} remains returnable (already returned ${returnedSoFar} of ${purchaseItem.quantity})`,
@@ -709,7 +710,7 @@ export class ReturnsService {
       );
 
       // Share of the ORIGINAL line total (tax included), matching how the purchase debited Inventory.
-      const lineAmount = round2((requested.quantity / purchaseItem.quantity) * purchaseItem.lineTotal);
+      const lineAmount = roundWhole((requested.quantity / purchaseItem.quantity) * purchaseItem.lineTotal);
       amount += lineAmount;
 
       returnItems.push({
@@ -724,7 +725,7 @@ export class ReturnsService {
       alreadyReturned.set(requested.batchId, returnedSoFar + requested.quantity);
     }
 
-    amount = round2(amount);
+    amount = roundWhole(amount);
     const mode = dto.settlement?.mode ?? ReturnSettlementMode.ADJUST;
     const split = settle({
       grandTotal: purchase.grandTotal,
@@ -781,8 +782,8 @@ export class ReturnsService {
       { session },
     );
 
-    const returnedTotal = round2(purchase.returnedTotal + amount);
-    const refundedTotal = round2(purchase.refundedTotal + split.refund);
+    const returnedTotal = roundWhole(purchase.returnedTotal + amount);
+    const refundedTotal = roundWhole(purchase.refundedTotal + split.refund);
     const remaining = purchase.items
       .filter((i) => !!i.batchId)
       .reduce((sum, i) => sum + Math.max(i.quantity - (alreadyReturned.get(i.batchId!) ?? 0), 0), 0);

@@ -15,6 +15,8 @@ export interface SaleItem {
   unitPrice: number;
   /** Sold at neither the product's TP (at the time) nor the customer's last price: the invoice highlights it. Absent on older sales. */
   priceFlagged?: boolean;
+  /** A pending order only: the price this customer last paid for the product (absent for a walk-in or a first sale); the review shows the rate above or below it. */
+  lastPrice?: number;
   discountPercent?: number;
   taxPercent?: number;
   lineTotal: number;
@@ -224,12 +226,22 @@ export interface PendingOrderRow {
   grandTotal: number;
   /** What confirming would pay from the customer's advance (absent when none); the invoice is created already paid. */
   advanceWouldCover?: number;
+  /** The customer's whole advance on account when the list was loaded (absent when none). */
+  customerAdvance?: number;
 }
 
 /** Confirm or reject a selection of pending orders in one transaction. */
 export interface ProcessOrdersRequest {
   saleIds: string[];
   branchId?: string;
+  /** Confirming only: orders to confirm WITHOUT paying them from the customer's advance (the rest use it, as before). */
+  noAdvanceSaleIds?: string[];
+}
+
+/** Change the unit prices of a pending order's lines before it is confirmed (a line is its position in the order, from 0). */
+export interface UpdateOrderPricesRequest {
+  branchId?: string;
+  lines: Array<{ index: number; unitPrice: number }>;
 }
 
 export interface ProcessOrdersResult {

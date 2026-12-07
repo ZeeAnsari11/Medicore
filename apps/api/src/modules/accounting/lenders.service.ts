@@ -6,9 +6,9 @@ import type { Lender as LenderResponse, LenderPayment } from '@medicore/shared-t
 import { Loan, LoanDocument } from './schemas/loan.schema';
 import { Lender, LenderDocument } from './schemas/lender.schema';
 import { LoansService } from './loans.service';
-import { round2 } from './accounting-posting.service';
 import { explainUnexpected } from './unexpected-error';
 import { CreateLenderPaymentDto } from './dto/lender.dto';
+import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
 
 /** "  Ali  KHAN " and "ali khan" are the same lender. */
 export const lenderKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -67,10 +67,10 @@ export class LendersService {
     return [...groups.entries()]
       .map(([key, group]) => {
         const responses = group.loans.map((l) => this.loansService.toResponse(l));
-        const totalBorrowed = round2(responses.reduce((n, l) => n + l.principal, 0));
-        const principalRepaid = round2(responses.reduce((n, l) => n + l.principalRepaid, 0));
-        const interestPaid = round2(responses.reduce((n, l) => n + l.interestPaid, 0));
-        const outstanding = round2(totalBorrowed - principalRepaid);
+        const totalBorrowed = roundWhole(responses.reduce((n, l) => n + l.principal, 0));
+        const principalRepaid = roundWhole(responses.reduce((n, l) => n + l.principalRepaid, 0));
+        const interestPaid = roundWhole(responses.reduce((n, l) => n + l.interestPaid, 0));
+        const outstanding = roundWhole(totalBorrowed - principalRepaid);
 
         // A payment spread over several loans shares a paymentId: show it as one line.
         const payments = new Map<string, LenderPayment>();
@@ -79,8 +79,8 @@ export class LendersService {
             const id = r.paymentId ?? `${loan.id}:${r.id}`;
             const line = payments.get(id);
             if (line) {
-              line.principal = round2(line.principal + r.principal);
-              line.interest = round2(line.interest + r.interest);
+              line.principal = roundWhole(line.principal + r.principal);
+              line.interest = roundWhole(line.interest + r.interest);
             } else {
               payments.set(id, {
                 id,
@@ -128,10 +128,10 @@ export class LendersService {
           .session(session);
         const loans = all.filter((l) => lenderKey(l.lender) === key);
         if (loans.length === 0) throw new NotFoundException('No loans from this lender');
-        const owed = (l: LoanDocument) => round2(l.principal - l.repayments.reduce((n, r) => n + r.principal, 0));
-        const totalOutstanding = round2(loans.reduce((n, l) => n + owed(l), 0));
+        const owed = (l: LoanDocument) => roundWhole(l.principal - l.repayments.reduce((n, r) => n + r.principal, 0));
+        const totalOutstanding = roundWhole(loans.reduce((n, l) => n + owed(l), 0));
         if (dto.principal > totalOutstanding + 0.005) {
-          throw new BadRequestException(`Only ${totalOutstanding.toFixed(2)} is still owed to this lender`);
+          throw new BadRequestException(`Only ${wholeAmount(totalOutstanding)} is still owed to this lender`);
         }
 
         const paymentId = uuidv7();
@@ -141,7 +141,7 @@ export class LendersService {
         // Interest alone (nothing owed, or no principal): record it against the oldest loan.
         const targets = left > 0 ? open : [loans[0]];
         for (const loan of targets) {
-          const part = left > 0 ? round2(Math.min(left, owed(loan))) : 0;
+          const part = left > 0 ? roundWhole(Math.min(left, owed(loan))) : 0;
           if (left > 0 && part <= 0) continue;
           await this.loansService.applyRepayment(
             tenantId,
@@ -150,7 +150,7 @@ export class LendersService {
             { date: dto.date, principal: part, interest: interestLeft, method: dto.method, notes: dto.notes, paymentId },
             session,
           );
-          left = round2(left - part);
+          left = roundWhole(left - part);
           interestLeft = 0;
           if (left <= 0.005) break;
         }

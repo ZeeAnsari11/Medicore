@@ -35,11 +35,14 @@ export function useAuth() {
       body: input,
       auth: false,
     }),
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       // A new identity must never see the previous one's cached data or stored state.
       resetClientState(queryClient);
       setStoredToken(data.accessToken);
-      queryClient.setQueryData(AUTH_QUERY_KEY, data.user);
+      // The login response has no permissions (only /auth/me does), so the menu would be empty until a refresh: load the
+      // full profile before the app opens.
+      const me = await apiFetch<AuthMeResponse>('/auth/me').catch(() => null);
+      queryClient.setQueryData(AUTH_QUERY_KEY, me ?? data.user);
     },
   });
 

@@ -21,7 +21,7 @@ import type { JournalEntry } from '@medicore/shared-types';
 import { JournalEntryDialog } from './components/journal-entry-dialog';
 import { JournalEntryDetailDialog } from './components/journal-entry-detail-dialog';
 import { OpenFromUrl } from '@/components/open-from-url';
-
+import { wholeAmount } from '@/lib/whole-amount';
 
 export default function JournalEntriesPage() {
   const { has } = usePermissions();
@@ -58,8 +58,8 @@ export default function JournalEntriesPage() {
         cell: ({ getValue }) => <Badge variant="outline">{(getValue() as string).replace(/_/g, ' ')}</Badge>,
       },
       { accessorKey: 'description', header: 'Description' },
-      { accessorKey: 'totalDebit', header: 'Debit', cell: ({ getValue }) => (getValue() as number).toFixed(2) },
-      { accessorKey: 'totalCredit', header: 'Credit', cell: ({ getValue }) => (getValue() as number).toFixed(2) },
+      { accessorKey: 'totalDebit', header: 'Debit', cell: ({ getValue }) => wholeAmount(getValue() as number) },
+      { accessorKey: 'totalCredit', header: 'Credit', cell: ({ getValue }) => wholeAmount(getValue() as number) },
       {
         accessorKey: 'status',
         header: 'Status',
@@ -84,8 +84,8 @@ export default function JournalEntriesPage() {
             Date: new Date(e.entryDate).toLocaleDateString('en-CA'),
             Source: e.sourceType.replace(/_/g, ' '),
             Description: e.description,
-            Debit: e.totalDebit.toFixed(2),
-            Credit: e.totalCredit.toFixed(2),
+            Debit: Math.round(e.totalDebit),
+            Credit: Math.round(e.totalCredit),
             Status: e.status,
           }))}
         />}

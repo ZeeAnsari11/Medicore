@@ -1,4 +1,6 @@
 import { IsDateString, IsIn, IsMongoId, IsNumber, IsOptional, IsPositive, IsString, Min, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class CreateLoanDto {
   @IsMongoId()
@@ -11,6 +13,7 @@ export class CreateLoanDto {
 
   @IsNumber()
   @IsPositive()
+  @Transform(toWhole)
   principal: number;
 
   @IsDateString()
@@ -32,11 +35,13 @@ export class CreateLoanRepaymentDto {
 
   @IsNumber()
   @Min(0)
+  @Transform(toWhole)
   principal: number;
 
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   interest?: number;
 
   @IsIn(['CASH', 'BANK'])

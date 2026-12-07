@@ -146,9 +146,9 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
   const router = useRouter();
   // Editable only while no payment or return exists; the server decides and says why when it is not.
   // ...and only by the sale's Order Booker or an admin.
-  const canEdit = !readOnly && sale.isEditable === true && has('sales:update') && (isAdmin || sale.orderBookerId === user?.userId);
+  const canEdit = !readOnly && sale.isEditable === true && has('sales:edit_return') && (isAdmin || sale.orderBookerId === user?.userId);
   const lockNote = !readOnly && sale.isEditable === false ? sale.lockReason : undefined;
-  const canReturn = !readOnly && sale.returnStatus !== ReturnStatus.FULL && has('sales:return');
+  const canReturn = !readOnly && sale.returnStatus !== ReturnStatus.FULL && has('sales:edit_return');
 
   // Bring the highlighted payment into view once the payments have loaded.
   useEffect(() => {
@@ -328,7 +328,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
                     {showReturn && <TableCell className="text-right">{returnedText(item) || '—'}</TableCell>}
-                    <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">{wholeAmount(item.unitPrice)}</TableCell>
                     <TableCell className="text-right">{wholeAmount(item.quantity * item.unitPrice)}</TableCell>
                     {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
@@ -448,7 +448,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
 
           <ReturnsSection kind="sale" docId={sale.id} branchId={branchId} returns={returns} />
 
-          {!ret.active && has('sales:return') && (
+          {!ret.active && has('sales:edit_return') && (
             <div className="space-y-1.5 rounded-lg border p-3 bg-muted/30">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{differenceTotal > 0 ? 'Received' : 'Total paid'}</span>
@@ -480,7 +480,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                       className="h-8"
                       type="number"
                       min="0"
-                      step="0.01"
+                      step="1"
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     />
@@ -489,7 +489,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                     </Button>
                   </div>
                   {paymentAmount > outstanding + 0.01 && (
-                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {outstanding.toFixed(2)}.</p>
+                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>
                   )}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="space-y-1">

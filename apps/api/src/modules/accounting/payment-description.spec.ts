@@ -15,7 +15,7 @@ describe('paymentNote', () => {
 
   it('a payment that pays a bill and has money left over says how much is advance', () => {
     expect(paymentNote({ partyType: 'VENDOR', allocated: 30000, remainder: 20000 })).toBe(
-      'Includes advance of 20000.00',
+      'Includes advance of 20,000',
     );
   });
 

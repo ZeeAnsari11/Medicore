@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { PaymentStatus } from '@medicore/shared-types';
-
-const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+import { roundWhole } from '../../common/money/whole-amount';
 
 /**
  * Turns the client's requested paymentStatus / amountPaid into a consistent pair.
@@ -14,10 +13,10 @@ export function resolvePayment(
   requestedAmount: number | undefined,
   defaultAmount: number,
 ): { amountPaid: number; paymentStatus: PaymentStatus } {
-  let amountPaid = round2(requestedAmount ?? defaultAmount);
+  let amountPaid = roundWhole(requestedAmount ?? defaultAmount);
 
   if (requestedStatus === PaymentStatus.PAID && !(amountPaid > 0)) {
-    amountPaid = round2(grandTotal);
+    amountPaid = roundWhole(grandTotal);
   } else if (requestedStatus === PaymentStatus.UNPAID) {
     amountPaid = 0;
   } else if (requestedStatus === PaymentStatus.PARTIAL) {

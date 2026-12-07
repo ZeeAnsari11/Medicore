@@ -49,10 +49,10 @@ export function eligibleBatches(batches: Batch[]): Batch[] {
 }
 
 export function lineTotal(line: Pick<SaleLine, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxPercent'>): number {
-  const subtotal = (line.quantity || 0) * (line.unitPrice || 0);
-  const discount = subtotal * ((line.discountPercent || 0) / 100);
+  const subtotal = Math.round((line.quantity || 0) * (line.unitPrice || 0));
+  const discount = Math.round(subtotal * ((line.discountPercent || 0) / 100));
   const taxable = subtotal - discount;
-  const tax = taxable * ((line.taxPercent || 0) / 100);
+  const tax = Math.round(taxable * ((line.taxPercent || 0) / 100));
   return taxable + tax;
 }
 

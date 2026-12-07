@@ -314,9 +314,9 @@ function ClaimBonusContent() {
             <TableCell className="text-right font-medium">{r.quantity}</TableCell>
             {withValues && (
               <>
-                <TableCell className="text-right">{r.cp === undefined ? '—' : r.cp.toFixed(2)}</TableCell>
+                <TableCell className="text-right">{r.cp === undefined ? '—' : wholeAmount(r.cp)}</TableCell>
                 <TableCell className="text-right">{r.valueCp === undefined ? '—' : wholeAmount(r.valueCp)}</TableCell>
-                <TableCell className="text-right">{r.tp === undefined ? '—' : r.tp.toFixed(2)}</TableCell>
+                <TableCell className="text-right">{r.tp === undefined ? '—' : wholeAmount(r.tp)}</TableCell>
                 <TableCell className="text-right">{r.valueTp === undefined ? '—' : wholeAmount(r.valueTp)}</TableCell>
               </>
             )}

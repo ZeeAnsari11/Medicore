@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
   Alert,
@@ -25,6 +25,8 @@ import { PageHeader } from '@/components/layout/page-header';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { BranchFilter } from '@/components/branch-filter';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useProducts } from '@/hooks/use-products';
 import { useUrlState } from '@/hooks/use-url-state';
 import {
   usePendingOrderSummary,
@@ -32,8 +34,10 @@ import {
   usePendingOrdersPreview,
   useProcessOrders,
   useSale,
+  useUpdateOrderPrices,
 } from '@/hooks/use-sales';
 import { wholeAmount } from '@/lib/whole-amount';
+import { SaleStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Sale } from '@medicore/shared-types';
 
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the SSR page. */
@@ -43,7 +47,25 @@ const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().sli
  * The lines of an order, with the same fields as the invoice: Item, Packing, Batch # and Expiry always; Bonus, Disc % and Tax %
  * only when some line has them; then Rate, Gross Amount and Net Amount.
  */
-function OrderLinesTable({ items }: { items: Sale['items'] }) {
+/** Green when the rate is above the price the customer last paid for the product, red when below; none when equal or there is no last price. */
+const rateTone = (price: number, last?: number) => (last === undefined || price === last ? undefined : price > last ? 'up' : 'down');
+const TONE_BOX = {
+  up: 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-300',
+  down: 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-300',
+} as const;
+const TONE_INPUT = {
+  up: 'border-green-600 bg-green-50 text-green-800 dark:bg-green-500/10 dark:text-green-300',
+  down: 'border-red-600 bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300',
+} as const;
+
+/** `edit`: the Rate of each line becomes a box (a pending order's price can be changed before it is confirmed). */
+function OrderLinesTable({
+  items,
+  edit,
+}: {
+  items: Sale['items'];
+  edit?: { values: Record<number, string>; onChange: (index: number, value: string) => void; errors?: Record<number, string> };
+}) {
   const showBonus = items.some((i) => (i.bonusQuantity ?? 0) > 0);
   const showDiscount = items.some((i) => (i.discountPercent ?? 0) > 0);
   const showTax = items.some((i) => (i.taxPercent ?? 0) > 0);
@@ -82,7 +104,43 @@ function OrderLinesTable({ items }: { items: Sale['items'] }) {
             <TableCell className="whitespace-nowrap">{expiryOf(item)}</TableCell>
             <TableCell className="text-right">{item.quantity}</TableCell>
             {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
-            <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
+            <TableCell className="text-right">
+              {edit ? (
+                <>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="1"
+                    aria-label={`Rate for ${item.productName}`}
+                    aria-invalid={!!edit.errors?.[i]}
+                    title={item.lastPrice !== undefined ? `Last price ${wholeAmount(item.lastPrice)}` : undefined}
+                    className={`ml-auto h-7 w-20 text-right text-xs ${
+                      edit.errors?.[i] ? 'border-destructive' : (() => {
+                        const tone = rateTone(Number(edit.values[i] ?? item.unitPrice), item.lastPrice);
+                        return tone ? TONE_INPUT[tone] : '';
+                      })()
+                    }`}
+                    value={edit.values[i] ?? String(item.unitPrice)}
+                    onChange={(e) => edit.onChange(i, e.target.value)}
+                  />
+                  {edit.errors?.[i] && <p className="mt-0.5 text-xs font-normal text-destructive">{edit.errors[i]}</p>}
+                </>
+              ) : (
+                (() => {
+                  const tone = rateTone(item.unitPrice, item.lastPrice);
+                  return tone ? (
+                    <span
+                      className={`inline-block rounded px-1.5 py-0.5 ${TONE_BOX[tone]}`}
+                      title={`Last price ${wholeAmount(item.lastPrice ?? 0)}`}
+                    >
+                      {wholeAmount(item.unitPrice)}
+                    </span>
+                  ) : (
+                    wholeAmount(item.unitPrice)
+                  );
+                })()
+              )}
+            </TableCell>
             <TableCell className="text-right">{wholeAmount(item.quantity * item.unitPrice)}</TableCell>
             {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
             {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
@@ -100,7 +158,7 @@ const highlightClass = (item: { discountPercent?: number; bonusQuantity?: number
     ? 'bg-amber-100/70 font-semibold hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20'
     : undefined;
 
-const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (n: number) => wholeAmount(n);
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
 
@@ -216,6 +274,8 @@ function BookerOrders({
   const [action, setAction] = useState<'confirm' | 'reject' | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  // Orders (with a customer advance) the admin chose to confirm without paying from the advance.
+  const [noAdvance, setNoAdvance] = useState<Set<string>>(new Set());
 
   // Only orders still in the list count as selected (others were processed, or the day changed).
   const selected = useMemo(() => {
@@ -237,7 +297,9 @@ function BookerOrders({
     if (!action) return;
     const ids = [...selected];
     try {
-      await (action === 'confirm' ? confirmOrders(ids) : rejectOrders(ids));
+      await (action === 'confirm'
+        ? confirmOrders({ saleIds: ids, noAdvanceSaleIds: ids.filter((id) => noAdvance.has(id)) })
+        : rejectOrders(ids));
       setSelected(new Set());
     } catch {
       // The mutation already toasted the error; the selection stays so the admin can retry.
@@ -245,6 +307,15 @@ function BookerOrders({
       setAction(null);
     }
   };
+
+  // The selected orders whose customer has an advance: the admin decides, order by order, whether it pays them.
+  const advanceOrders = orders.filter((o) => selected.has(o.id) && o.advanceWouldCover !== undefined);
+  const toggleNoAdvance = (id: string) =>
+    setNoAdvance((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   const day = date === karachiToday() ? "Today's" : `${date}`;
 
@@ -263,7 +334,10 @@ function BookerOrders({
         <span className="text-sm text-muted-foreground">
           {selected.size} {selected.size === 1 ? 'order' : 'orders'} selected
         </span>
-        <Button size="sm" disabled={selected.size === 0 || isProcessing} onClick={() => setAction('confirm')}>
+        <Button size="sm" disabled={selected.size === 0 || isProcessing} onClick={() => {
+            setNoAdvance(new Set());
+            setAction('confirm');
+          }}>
           Confirm Selected
         </Button>
         <Button
@@ -334,7 +408,7 @@ function BookerOrders({
                       >
                         {o.advanceWouldCover >= o.grandTotal - 0.005
                           ? 'Paid from advance'
-                          : `Advance ${o.advanceWouldCover.toFixed(2)} applied`}
+                          : `Advance ${wholeAmount(o.advanceWouldCover)} applied`}
                       </span>
                     )}
                   </TableCell>
@@ -359,6 +433,31 @@ function BookerOrders({
                 : `Reject ${selected.size} ${selected.size === 1 ? 'order' : 'orders'}? The stock goes back to its batches and the orders are removed. This cannot be undone.`}
             </DialogDescription>
           </DialogHeader>
+          {action === 'confirm' && advanceOrders.length > 0 && (
+            <div className="space-y-2 rounded-md border bg-primary/5 p-3">
+              <p className="text-sm font-medium">
+                {advanceOrders.length === 1 ? 'This customer has' : 'These customers have'} an advance on account. Tick an order to
+                adjust the advance in its invoice.
+              </p>
+              {advanceOrders.map((o) => (
+                <label key={o.id} className="flex cursor-pointer items-start gap-2 text-sm">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={!noAdvance.has(o.id)}
+                    onCheckedChange={() => toggleNoAdvance(o.id)}
+                    aria-label={`Adjust advance in ${o.orderNumber}`}
+                  />
+                  <span>
+                    <span className="font-medium">{o.orderNumber}</span> · {o.customerName ?? 'Customer'}
+                    <span className="block text-xs text-muted-foreground">
+                      Advance {wholeAmount(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts{' '}
+                      {wholeAmount(o.advanceWouldCover ?? 0)} of the {wholeAmount(o.grandTotal)} invoice.
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setAction(null)} disabled={isProcessing}>
               Cancel
@@ -457,6 +556,45 @@ function OrderDetailDialog({
   onClose: () => void;
 }) {
   const { sale } = useSale(id, branchId);
+  const { updatePrices, isUpdating } = useUpdateOrderPrices(branchId);
+  // Rates typed in the boxes (by line); an untouched line keeps its price.
+  const [typed, setTyped] = useState<Record<number, string>>({});
+  useEffect(() => setTyped({}), [id, sale?.grandTotal]);
+  const pending = sale?.status === SaleStatus.PENDING;
+  // The lowest rate: the dealer price for an order booker, CP for an admin (as when the order was booked).
+  const { isAdmin, has } = usePermissions();
+  const { products } = useProducts({ branchId: sale?.branchId });
+  const cpOf = useMemo(() => new Map(products.map((p) => [p.id, p.cp])), [products]);
+  const errors: Record<number, string> = {};
+  sale?.items.forEach((item, index) => {
+    const text = typed[index];
+    const cp = cpOf.get(item.productId);
+    if (text === undefined || text.trim() === '' || cp === undefined) return;
+    const net = (Number(text) || 0) * (1 - (item.discountPercent ?? 0) / 100);
+    const floor = isAdmin ? Math.round(cp) : dealerPriceFromCp(cp);
+    if (Math.round(net) < floor) {
+      errors[index] = !isAdmin
+        ? `Below dealer price (${wholeAmount(floor)})`
+        : has('sales:view_prices')
+          ? `Below cost (${wholeAmount(floor)})`
+          : 'Below minimum price';
+    }
+  });
+  const changed = sale
+    ? sale.items.flatMap((item, index) => {
+        const text = typed[index];
+        return text !== undefined && text.trim() !== '' && Number(text) !== item.unitPrice ? [{ index, unitPrice: Number(text) }] : [];
+      })
+    : [];
+  const savePrices = async () => {
+    if (!id || changed.length === 0) return;
+    try {
+      await updatePrices({ id, lines: changed });
+      setTyped({});
+    } catch {
+      // The mutation already toasted the reason (for example a price below the minimum); the boxes keep what was typed.
+    }
+  };
   return (
     <Dialog open={id !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl">
@@ -470,7 +608,17 @@ function OrderDetailDialog({
         </DialogHeader>
         {sale && (
           <div className="space-y-3">
-            <OrderLinesTable items={sale.items} />
+            <OrderLinesTable items={sale.items} edit={pending ? { values: typed, errors, onChange: (i, v) => setTyped((p) => ({ ...p, [i]: v })) } : undefined} />
+            {pending && (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-muted-foreground">
+                  Change a rate before confirming; the customer&apos;s advance is then applied to the new total.
+                </p>
+                <Button size="sm" disabled={changed.length === 0 || isUpdating || Object.keys(errors).length > 0} onClick={savePrices}>
+                  {isUpdating ? 'Saving...' : 'Save prices'}
+                </Button>
+              </div>
+            )}
             <dl className="ml-auto w-56 space-y-1 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Subtotal</dt>

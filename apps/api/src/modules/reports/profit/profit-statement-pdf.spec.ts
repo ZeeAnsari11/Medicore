@@ -33,9 +33,9 @@ const render = (doc: PDFKit.PDFDocument) =>
 
 describe('profit statement PDF', () => {
   it('formats negatives in brackets with thousands separators', () => {
-    expect(statementMoney(4231009.66)).toBe('4,231,009.66');
-    expect(statementMoney(-157725.69)).toBe('(157,725.69)');
-    expect(statementMoney(0)).toBe('0.00');
+    expect(statementMoney(4231009.66)).toBe('42,31,010');
+    expect(statementMoney(-157725.69)).toBe('(1,57,726)');
+    expect(statementMoney(0)).toBe('0');
   });
 
   it('renders a one-page A4 document, with and without a company filter', async () => {

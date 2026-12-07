@@ -15,8 +15,9 @@ import {
   TableRow,
 } from '@medicore/ui';
 import { useSsrInvoices } from '@/hooks/use-ssr';
+import { wholeAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => wholeAmount(n);
 
 interface Props {
   product: { id: string; label: string } | null;

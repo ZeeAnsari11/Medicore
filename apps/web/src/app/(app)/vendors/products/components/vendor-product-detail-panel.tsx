@@ -6,6 +6,8 @@ import { Button, Input, Label, Badge, toast } from '@medicore/ui';
 import { EmptyState } from '@/components/layout/empty-state';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { VendorProduct, UpdateVendorProductRequest, Product } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
+import { dealerPriceFromCp } from '@medicore/shared-types';
 
 interface VendorProductDetailPanelProps {
   link: VendorProduct | null;
@@ -74,9 +76,10 @@ export function VendorProductDetailPanel({ link, product, update, remove, onEdit
             <DetailRow label="Barcode" value={product.barcode || '—'} />
             <DetailRow label="Unit" value={product.unit} />
             <DetailRow label="Packing" value={product.packing || '—'} />
-            <DetailRow label="TP (trade)" value={`Rs. ${product.tp.toFixed(2)}`} />
-            <DetailRow label="CP (cost)" value={`Rs. ${product.cp.toFixed(2)}`} />
-            <DetailRow label="RP (retail)" value={product.rp !== undefined ? `Rs. ${product.rp.toFixed(2)}` : '—'} />
+            <DetailRow label="TP (trade)" value={`Rs. ${wholeAmount(product.tp)}`} />
+            <DetailRow label="CP (cost)" value={`Rs. ${wholeAmount(product.cp)}`} />
+            <DetailRow label="DP (dealer)" value={`Rs. ${wholeAmount(dealerPriceFromCp(product.cp))}`} />
+            <DetailRow label="RP (retail)" value={product.rp !== undefined ? `Rs. ${wholeAmount(product.rp)}` : '—'} />
             <DetailRow label="Min stock level" value={product.minStockLevel !== undefined ? String(product.minStockLevel) : '—'} />
             <DetailRow label="Status" value={product.status === 'ACTIVE' ? 'Active' : 'Discontinued'} />
           </div>
@@ -94,7 +97,7 @@ export function VendorProductDetailPanel({ link, product, update, remove, onEdit
               <div className="flex items-center gap-1">
                 <Input
                   type="number"
-                  step="0.01"
+                  step="1"
                   min={0}
                   autoFocus
                   value={priceValue}
@@ -124,7 +127,7 @@ export function VendorProductDetailPanel({ link, product, update, remove, onEdit
                 disabled={!canUpdate}
                 className="flex items-center gap-1.5 text-lg font-semibold tabular-nums hover:text-foreground disabled:cursor-default"
               >
-                Rs. {link.purchasePrice.toFixed(2)}
+                Rs. {wholeAmount(link.purchasePrice)}
                 {canUpdate && <Pencil className="h-3.5 w-3.5 text-muted-foreground" />}
               </button>
             )}

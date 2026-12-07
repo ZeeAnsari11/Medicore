@@ -8,13 +8,13 @@ describe('receiptAmountsError', () => {
   });
 
   it('rejects amount plus difference above the balance', () => {
-    expect(receiptAmountsError(40, 6, 45)).toBe('Amount plus difference exceeds the balance of 45.00');
-    expect(receiptAmountsError(46, 0, 45)).toBe('Amount exceeds the balance of 45.00');
+    expect(receiptAmountsError(40, 6, 45)).toBe('Amount plus difference exceeds the balance of 45');
+    expect(receiptAmountsError(46, 0, 45)).toBe('Amount exceeds the balance of 45');
   });
 
-  it('allows a cent of rounding slack, not more', () => {
-    expect(receiptAmountsError(45.01, 0, 45)).toBeNull();
-    expect(receiptAmountsError(45.02, 0, 45)).not.toBeNull();
+  it('compares whole rupees: 45.4 is 45, 45.6 is 46', () => {
+    expect(receiptAmountsError(45.4, 0, 45)).toBeNull();
+    expect(receiptAmountsError(45.6, 0, 45)).not.toBeNull();
   });
 
   it('rejects a negative difference', () => {

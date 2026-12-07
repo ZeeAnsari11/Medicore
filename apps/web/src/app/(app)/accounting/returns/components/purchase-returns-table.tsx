@@ -20,8 +20,9 @@ import {
 import { OpenFromUrl } from '@/components/open-from-url';
 import type { PurchaseReturn } from '@medicore/shared-types';
 import { settlementLabel } from './sale-returns-table';
+import { wholeAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => n.toFixed(2);
+const money = (n: number) => wholeAmount(n);
 
 const purchaseLink = (r: PurchaseReturn) =>
   r.purchaseNumber ? (

@@ -18,13 +18,14 @@ import {
 import { useManufacturers } from '@/hooks/use-manufacturers';
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
 import { profitStatementQuery, useProfitStatement } from '@/hooks/use-ledger-reports';
+import { wholeAmount } from '@/lib/whole-amount';
 
 const ALL = '__all__';
 
-/** 1,234.50; negatives in brackets like the printed statement. */
+/** 1,235; negatives in brackets like the printed statement. */
 const money = (n: number) => {
-  const text = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return n < -0.004 ? `(${text})` : text;
+  const text = wholeAmount(Math.abs(n));
+  return n <= -0.5 ? `(${text})` : text;
 };
 
 function Line({ label, amount, bold, sub, indent }: { label: string; amount?: number; bold?: boolean; sub?: boolean; indent?: boolean }) {

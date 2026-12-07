@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { wholeAmount } from '@/lib/whole-amount';
 
 export interface LastPrice {
   productId: string;
@@ -8,7 +9,7 @@ export interface LastPrice {
 }
 
 export function formatRs(n: number): string {
-  return Number.isInteger(n) ? `Rs. ${n}` : `Rs. ${n.toFixed(2)}`;
+  return `Rs. ${wholeAmount(n)}`;
 }
 
 interface LastPriceHintProps {
@@ -51,10 +52,10 @@ export function LastPriceHint({ label, last, current, higherIsGood, emptyText, s
             ? 'Same price'
             : 'Same as last price'
           : compact
-            ? `${formatRs(Math.abs(Number(diff.toFixed(2))))} ${diff > 0 ? 'higher' : 'lower'}`
+            ? `${formatRs(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'}`
           : showNow
-            ? `Now ${formatRs(Number(current) || 0)}, ${formatRs(Math.abs(Number(diff.toFixed(2))))} ${diff > 0 ? 'higher' : 'lower'}`
-            : `${formatRs(Math.abs(Number(diff.toFixed(2))))} ${diff > 0 ? 'higher' : 'lower'} than last price`}
+            ? `Now ${formatRs(Number(current) || 0)}, ${formatRs(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'}`
+            : `${formatRs(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'} than last price`}
       </p>
       )}
     </div>

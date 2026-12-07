@@ -27,7 +27,7 @@ describe('permission definitions', () => {
     expect(out).toEqual(
       expect.arrayContaining([
         'dashboard:read',
-        'sales:return',
+        'sales:edit_return',
         'sales:record_payment',
         'sales:discount',
         'sales:void',

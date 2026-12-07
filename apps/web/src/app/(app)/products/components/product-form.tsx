@@ -13,7 +13,9 @@ import { useVendors } from '@/hooks/use-vendors';
 import { VendorDialog } from '../../vendors/components/vendor-dialog';
 import { ManufacturerDialog } from '../../manufacturers/components/manufacturer-dialog';
 import { CategoryQuickCreateDialog } from './category-quick-create-dialog';
+import { DEALER_PRICE_PERCENT, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Product } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 const PRICE_FIELDS = [
   { name: 'tp', label: 'TP', hint: 'trade, sale' },
@@ -98,6 +100,8 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
   });
 
   const branchId = watch('branchId');
+  // DP follows the CP being typed, like the other prices.
+  const cpValue = Number(watch('cp'));
   const { vendors } = useVendors(undefined, branchId);
   // Manufacturers and vendors come from the product's own branch (a manufacturer with no branch is shared);
   // the top-bar branch has no say here, and nothing is offered until a branch is chosen.
@@ -253,7 +257,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
 
         {/* TP / CP / RP are not asked for when a product is created; they are set later from Edit. */}
         {product && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             {PRICE_FIELDS.map(({ name, label, hint }) => (
               <div key={name} className="space-y-1.5">
                 <Label htmlFor={name}>
@@ -262,8 +266,8 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
                 <Input
                   id={name}
                   type="number"
-                  step="0.01"
-                  placeholder={name === 'rp' ? 'Optional' : '0.00'}
+                  step="1"
+                  placeholder={name === 'rp' ? 'Optional' : '0'}
                   disabled={priceLocked}
                   aria-invalid={!!errors[name]}
                   {...register(name, {
@@ -284,6 +288,20 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
                 {errors[name] && <p className="text-xs text-destructive">{errors[name]?.message}</p>}
               </div>
             ))}
+            <div className="space-y-1.5">
+              <Label htmlFor="dp" title={`Dealer price: CP + ${DEALER_PRICE_PERCENT}%`}>
+                DP <span className="text-xs text-muted-foreground">(dealer)</span>
+              </Label>
+              <Input
+                id="dp"
+                readOnly
+                tabIndex={-1}
+                aria-describedby="dp-note"
+                className="cursor-default bg-muted/60 text-muted-foreground"
+                value={Number.isFinite(cpValue) ? wholeAmount(dealerPriceFromCp(cpValue)) : ''}
+              />
+              <p id="dp-note" className="text-xs text-muted-foreground">CP + {DEALER_PRICE_PERCENT}%, calculated</p>
+            </div>
           </div>
         )}
 

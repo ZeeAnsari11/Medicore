@@ -49,10 +49,10 @@ export const isBatchMove = (l: PurchaseLine) =>
 export function lineTotal(
   line: Pick<PurchaseLine, 'quantity' | 'purchasePrice' | 'discountPercent' | 'taxPercent'>,
 ): number {
-  const subtotal = (line.quantity || 0) * (line.purchasePrice || 0);
-  const discount = subtotal * ((line.discountPercent || 0) / 100);
+  const subtotal = Math.round((line.quantity || 0) * (line.purchasePrice || 0));
+  const discount = Math.round(subtotal * ((line.discountPercent || 0) / 100));
   const taxable = subtotal - discount;
-  const tax = taxable * ((line.taxPercent || 0) / 100);
+  const tax = Math.round(taxable * ((line.taxPercent || 0) / 100));
   return taxable + tax;
 }
 

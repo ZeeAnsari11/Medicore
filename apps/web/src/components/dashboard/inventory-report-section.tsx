@@ -117,7 +117,7 @@ export function InventoryReportSection({ branchId, startDate, endDate }: Invento
             className="mb-0"
             items={[
               { title: 'Total Cost Value', value: report.summary.totalCostValue },
-              { title: 'Total Retail Value', value: report.summary.totalRetailValue },
+              { title: 'Total Trade Value', value: report.summary.totalRetailValue },
               { title: 'Low Stock Items', value: report.summary.lowStockCount, count: true },
               { title: 'Out of Stock', value: report.summary.outOfStockCount, count: true },
             ]}

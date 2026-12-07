@@ -29,6 +29,8 @@ import {
   withRemainingStock,
   type SaleLine,
 } from './sale-line-utils';
+import { wholeAmount } from '@/lib/whole-amount';
+import { dealerPriceFromCp } from '@medicore/shared-types';
 
 export interface EntryDraft {
   productId: string;
@@ -109,7 +111,8 @@ export function SaleEntryRow({
   const [pickToken, setPickToken] = useState(0);
 
   const product = products.find((p) => p.id === draft.productId);
-  const canViewPrices = usePermissions().has('sales:view_prices');
+  const { has, isAdmin } = usePermissions();
+  const canViewPrices = has('sales:view_prices');
   const { batches, isLoading: batchesLoading } = useProductBatches(draft.productId || null, branchId);
   const available = useMemo(
     () => withRemainingStock(eligibleBatches(restoreStock(batches, restoreByBatch)), usedByBatch(lines, editing?.groupId)),
@@ -138,14 +141,17 @@ export function SaleEntryRow({
   // Auto-filled until the user types a price.
   const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceFor());
 
-  // We never sell below CP; the discounted price is what counts.
-  const minPrice = product?.cp ?? 0;
+  // An order booker never sells below the dealer price (DP, CP + 6%); an admin, who lowers a confirmed order's price,
+  // never below CP. The discounted price is what counts.
+  const minPrice = product ? (isAdmin ? Math.round(product.cp) : dealerPriceFromCp(product.cp)) : 0;
   const netPrice = (Number(unitPrice) || 0) * (1 - (Number(draft.discountPercent) || 0) / 100);
   const belowFloor = !!product && unitPrice !== '' && Math.round(netPrice * 100) < Math.round(minPrice * 100);
-  // Only users who may see CP are told what it is.
-  const floorMessage = canViewPrices
-    ? `Below cost (${minPrice.toFixed(2)})`
-    : 'Below minimum price';
+  // An order booker is always told the dealer price: it is the limit they work to. CP is only named to someone who may see prices.
+  const floorMessage = !isAdmin
+    ? `Below dealer price (${wholeAmount(minPrice)})`
+    : canViewPrices
+      ? `Below cost (${wholeAmount(minPrice)})`
+      : 'Below minimum price';
 
 
   const errors = useMemo<EntryErrors>(() => {
@@ -284,7 +290,7 @@ export function SaleEntryRow({
           />
           {canViewPrices && product && (
             <p className="text-xs font-semibold leading-tight text-foreground">
-              TP {product.tp.toFixed(2)} · CP {product.cp.toFixed(2)}{product.rp !== undefined ? ` · RP ${product.rp.toFixed(2)}` : ''}
+              TP {wholeAmount(product.tp)} · CP {wholeAmount(product.cp)} · DP {wholeAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}
             </p>
           )}
         </div>
@@ -412,7 +418,7 @@ export function SaleEntryRow({
           <Input
             id={IDS.unitPrice}
             type="number"
-            step="0.01"
+            step="1"
             min={0}
             className="h-9 text-sm"
             aria-invalid={invalid('unitPrice')}
@@ -465,7 +471,7 @@ export function SaleEntryRow({
 
         <div className="col-span-4 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Total</Label>
-          <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{preview.toFixed(2)}</div>
+          <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{wholeAmount(preview)}</div>
         </div>
 
         <div className="col-span-2 space-y-1 @min-[960px]:col-span-1">

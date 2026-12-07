@@ -21,6 +21,7 @@ import { ReassignOrderBookerDto } from './dto/reassign-order-booker.dto';
 import { CashReceiptsService } from './cash-receipts.service';
 import { CreateCashReceiptDto } from './dto/create-cash-receipt.dto';
 import { UpdateSaleDto } from './dto/update-sale.dto';
+import { UpdateOrderPricesDto } from './dto/update-order-prices.dto';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { UpdateCashTransactionDto } from './dto/update-cash-transaction.dto';
 import { ListCashTransactionsQueryDto } from './dto/list-cash-transactions-query.dto';
@@ -290,7 +291,13 @@ export class SalesController {
   @HttpCode(HttpStatus.OK)
   async confirmOrders(@CurrentUser() user: AuthenticatedUser, @Body() dto: ProcessOrdersDto) {
     const scope = resolveBranchScope(user, dto.branchId);
-    const processed = await this.salesService.confirmOrders(user.tenantId, scope, user.userId, dto.saleIds);
+    const processed = await this.salesService.confirmOrders(
+      user.tenantId,
+      scope,
+      user.userId,
+      dto.saleIds,
+      dto.noAdvanceSaleIds,
+    );
     return { processed };
   }
 
@@ -301,6 +308,18 @@ export class SalesController {
     const scope = resolveBranchScope(user, dto.branchId);
     const processed = await this.salesService.rejectOrders(user.tenantId, scope, user.userId, dto.saleIds);
     return { processed };
+  }
+
+  /** Lowers (or raises) the unit prices of a pending order before it is confirmed; the floor is DP, or CP for an admin. */
+  @RequirePermission('process_orders:read')
+  @Patch('orders/:id/prices')
+  async updateOrderPrices(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderPricesDto,
+  ) {
+    const scope = resolveBranchScope(user, dto.branchId);
+    return this.salesService.updatePendingOrderPrices(user.tenantId, scope, id, dto.lines, isAdminUser(user));
   }
 
   @RequirePermission('sales:read')
@@ -365,10 +384,10 @@ export class SalesController {
     // A new sale waits as a pending order until someone with process_orders:read confirms it,
     // unless the person placing it has skip_process_order:read: then it is an invoice at once.
     const skipProcessing = await this.permissionResolver.has(user, 'skip_process_order:read');
-    return this.salesService.createSale(user.tenantId, scope, user.userId, dto, orderBooker, !skipProcessing);
+    return this.salesService.createSale(user.tenantId, scope, user.userId, dto, orderBooker, !skipProcessing, isAdminUser(user));
   }
 
-  @RequirePermission('sales:update')
+  @RequirePermission('sales:edit_return')
   @Patch(':id')
   async update(
     @CurrentUser() user: AuthenticatedUser,
@@ -387,7 +406,7 @@ export class SalesController {
     if (!canEditSaleOf(user, current.orderBookerId?.toString())) {
       throw new ForbiddenException('Only the Order Booker or an admin can edit this sale');
     }
-    const sale = await this.salesService.updateSale(user.tenantId, scope, user.userId, id, dto);
+    const sale = await this.salesService.updateSale(user.tenantId, scope, user.userId, id, dto, isAdminUser(user));
     // An edit only succeeds on an unpaid sale, and the result is unpaid too, so it stays editable.
     return { ...sale, isEditable: true };
   }
@@ -434,7 +453,7 @@ export class SalesController {
     doc.end();
   }
 
-  @RequirePermission('sales:return')
+  @RequirePermission('sales:edit_return')
   @Post(':id/returns')
   @HttpCode(HttpStatus.CREATED)
   async createReturn(

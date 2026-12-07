@@ -14,6 +14,7 @@ import { CreateBranchDto } from './dto/create-branch.dto';
 import { UpdateBranchDto } from './dto/update-branch.dto';
 import { UpdateBranchStatusDto } from './dto/update-branch-status.dto';
 import { UpdateBranchCpConfigDto } from './dto/update-branch-cp-config.dto';
+import { UpdateBranchExpiryConfigDto } from './dto/update-branch-expiry-config.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '@medicore/shared-types';
@@ -22,7 +23,7 @@ import type { AuthenticatedUser } from '@medicore/shared-types';
 export class BranchesController {
   constructor(private readonly branchesService: BranchesService) {}
 
-  @RequirePermission('branches:read', 'purchases:create', 'sales:create', 'inventory:adjust')
+  @RequirePermission('branches:read', 'purchases:create', 'sales:create', 'inventory:adjust', 'inventory:read')
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser) {
     const branches = await this.branchesService.listForTenant(user.tenantId);
@@ -56,6 +57,17 @@ export class BranchesController {
     @Body() dto: UpdateBranchCpConfigDto,
   ) {
     const branch = await this.branchesService.setCpConfig(user.tenantId, id, dto.enabled, dto.percent);
+    return this.branchesService.toBranchResponse(branch);
+  }
+
+  @RequirePermission('configurations:update')
+  @Patch(':id/expiry-config')
+  async setExpiryConfig(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateBranchExpiryConfigDto,
+  ) {
+    const branch = await this.branchesService.setExpiryConfig(user.tenantId, id, dto.enabled, dto.days);
     return this.branchesService.toBranchResponse(branch);
   }
 

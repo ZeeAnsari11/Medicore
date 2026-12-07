@@ -33,11 +33,11 @@ import { PaymentsService } from '../accounting/payments.service';
 import { ExpenseCategoriesService } from '../accounting/expense-categories.service';
 import { receiptAmountsError } from './cash-receipt-amounts';
 import { PartyBalanceService } from '../accounting/party-balance.service';
-import { round2 } from '../accounting/accounting-posting.service';
 import { DocumentPdfService } from '../../common/pdf/document-pdf.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { NOT_PENDING } from './not-pending';
 import { SaleStatus } from '@medicore/shared-types';
+import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
 
 /** `T-0001`; grows past four digits instead of wrapping. */
 export const transactionNumberOf = (seq: number) => `T-${String(seq).padStart(4, '0')}`;
@@ -58,7 +58,7 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Invoice balance after returns and refunds; the same formula as SalesService.updatePayment. */
 const outstandingOf = (
   s: Pick<Sale, 'grandTotal' | 'returnedTotal' | 'amountPaid' | 'refundedTotal'>,
-) => round2(s.grandTotal - (s.returnedTotal ?? 0) - (s.amountPaid - (s.refundedTotal ?? 0)));
+) => roundWhole(s.grandTotal - (s.returnedTotal ?? 0) - (s.amountPaid - (s.refundedTotal ?? 0)));
 
 /** Once an invoice is fully paid its receipt entries are final: they can be removed, not edited. */
 const PAID_ENTRY_LOCKED = 'This invoice is fully paid; its entry can no longer be edited (remove it instead)';
@@ -144,7 +144,7 @@ export class CashReceiptsService {
         phone: byId.get(g._id)!.phone,
         territory: byId.get(g._id)!.territory,
         openInvoices: g.openInvoices,
-        due: round2(g.due),
+        due: roundWhole(g.due),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -202,13 +202,13 @@ export class CashReceiptsService {
     const balances = new Map<string, number>();
     await Promise.all(
       customerIds.map(async (id) =>
-        balances.set(id, round2(await this.partyBalanceService.getCustomerBalance(tenantId, id))),
+        balances.set(id, roundWhole(await this.partyBalanceService.getCustomerBalance(tenantId, id))),
       ),
     );
 
     return open.map((s) => {
       const customerId = String(s.customerId);
-      const netTotal = round2(s.grandTotal - (s.returnedTotal ?? 0));
+      const netTotal = roundWhole(s.grandTotal - (s.returnedTotal ?? 0));
       const balance = outstandingOf(s);
       return {
         id: s.id as string,
@@ -219,7 +219,7 @@ export class CashReceiptsService {
         customerTerritory: territoryById.get(customerId),
         grandTotal: s.grandTotal,
         netTotal,
-        received: round2(netTotal - balance),
+        received: roundWhole(netTotal - balance),
         balance,
         payable: balance > 0.01,
         customerBalance: balances.get(customerId) ?? 0,
@@ -307,7 +307,7 @@ export class CashReceiptsService {
             errors.push({ invoiceId: row.invoiceId, reason: 'Invoice is already paid' });
             continue;
           }
-          const difference = round2(row.difference ?? 0);
+          const difference = roundWhole(row.difference ?? 0);
           const amountsError = receiptAmountsError(row.amount, difference, balance);
           if (amountsError) {
             errors.push({ invoiceId: row.invoiceId, reason: amountsError });
@@ -395,8 +395,8 @@ export class CashReceiptsService {
               date,
               method: dto.method,
               rows,
-              total: round2(rows.reduce((sum, r) => sum + r.amount, 0)),
-              differenceTotal: round2(rows.reduce((sum, r) => sum + (r.difference ?? 0), 0)),
+              total: roundWhole(rows.reduce((sum, r) => sum + r.amount, 0)),
+              differenceTotal: roundWhole(rows.reduce((sum, r) => sum + (r.difference ?? 0), 0)),
               createdBy: new Types.ObjectId(userId),
             },
           ],
@@ -717,7 +717,7 @@ export class CashReceiptsService {
             }
             const oldDifference = old.difference ?? 0;
             // A row that sends no difference (older clients) keeps the stored one; 0 takes it off.
-            const newDifference = round2(keptRow.difference ?? oldDifference);
+            const newDifference = roundWhole(keptRow.difference ?? oldDifference);
             const amountChanged = Math.abs(keptRow.amount - old.amount) > 0.004;
             const differenceChanged = Math.abs(newDifference - oldDifference) > 0.004;
             if (!amountChanged && !differenceChanged && !dateChanged) {
@@ -736,7 +736,7 @@ export class CashReceiptsService {
               continue;
             }
             // The most this entry can settle: what is still owed plus what it settles now (cash and difference).
-            const limit = round2(outstandingOf(sale) + old.amount + oldDifference);
+            const limit = roundWhole(outstandingOf(sale) + old.amount + oldDifference);
             const amountsError = receiptAmountsError(keptRow.amount, newDifference, limit);
             if (amountsError) {
               errors.push({ invoiceId: old.invoiceId, reason: amountsError });
@@ -761,7 +761,7 @@ export class CashReceiptsService {
               },
               session,
             );
-            const settledDelta = round2(keptRow.amount + newDifference - (old.amount + oldDifference));
+            const settledDelta = roundWhole(keptRow.amount + newDifference - (old.amount + oldDifference));
             if (Math.abs(settledDelta) > 0.004) {
               const moved = await this.paymentsService.adjustSalePaid(
                 tenantId,
@@ -818,7 +818,7 @@ export class CashReceiptsService {
               errors.push({ invoiceId: row.invoiceId, reason: 'Invoice is already paid' });
               continue;
             }
-            const difference = round2(row.difference ?? 0);
+            const difference = roundWhole(row.difference ?? 0);
             const amountsError = receiptAmountsError(row.amount, difference, balance);
             if (amountsError) {
               errors.push({ invoiceId: row.invoiceId, reason: amountsError });
@@ -897,8 +897,8 @@ export class CashReceiptsService {
           if (changes.length === 0) throw new NothingChanged();
 
           locked.rows = [...finalRows, ...addedRows];
-          locked.total = round2(locked.rows.reduce((sum, r) => sum + r.amount, 0));
-          locked.differenceTotal = round2(
+          locked.total = roundWhole(locked.rows.reduce((sum, r) => sum + r.amount, 0));
+          locked.differenceTotal = roundWhole(
             locked.rows.reduce((sum, r) => sum + (r.difference ?? 0), 0),
           );
           if (dateChanged) locked.date = date;
@@ -978,7 +978,7 @@ export class CashReceiptsService {
       if (live.has(r.paymentId))
         takenOff.set(
           r.customerId,
-          round2((takenOff.get(r.customerId) ?? 0) + r.amount + (r.difference ?? 0)),
+          roundWhole((takenOff.get(r.customerId) ?? 0) + r.amount + (r.difference ?? 0)),
         );
     }
     const customerBalance = new Map<string, number>();
@@ -986,7 +986,7 @@ export class CashReceiptsService {
       [...new Set(receipt.rows.map((r) => r.customerId))].map(async (id) =>
         customerBalance.set(
           id,
-          round2(
+          roundWhole(
             (await this.partyBalanceService.getCustomerBalance(tenantId, id)) +
               (takenOff.get(id) ?? 0),
           ),
@@ -998,9 +998,9 @@ export class CashReceiptsService {
       const sale = saleById.get(r.invoiceId);
       const isLive = live.has(r.paymentId);
       // What this entry settled: the cash received plus any difference written off.
-      const own = isLive ? round2(r.amount + (r.difference ?? 0)) : 0;
-      const netTotal = sale ? round2(sale.grandTotal - (sale.returnedTotal ?? 0)) : 0;
-      const balance = sale ? round2(outstandingOf(sale) + own) : 0;
+      const own = isLive ? roundWhole(r.amount + (r.difference ?? 0)) : 0;
+      const netTotal = sale ? roundWhole(sale.grandTotal - (sale.returnedTotal ?? 0)) : 0;
+      const balance = sale ? roundWhole(outstandingOf(sale) + own) : 0;
       return {
         entryId: r.entryId ?? r.invoiceId,
         invoiceId: r.invoiceId,
@@ -1010,7 +1010,7 @@ export class CashReceiptsService {
         saleDate: sale ? sale.saleDate.toISOString() : receipt.date.toISOString(),
         customerBalance: customerBalance.get(r.customerId) ?? 0,
         voucherAmount: netTotal,
-        received: round2(netTotal - balance),
+        received: roundWhole(netTotal - balance),
         balance,
         amount: r.amount,
         difference: r.difference ?? 0,
@@ -1053,7 +1053,7 @@ export class CashReceiptsService {
             .select('code address city')
         : null,
     ]);
-    const total = round2(rows.reduce((sum, r) => sum + r.amount, 0));
+    const total = roundWhole(rows.reduce((sum, r) => sum + r.amount, 0));
     const customers = [...new Set(rows.map((r) => r.customerName))];
 
     return this.documentPdfService.build({
@@ -1070,7 +1070,7 @@ export class CashReceiptsService {
       partyAddress: single?.address,
       partyCity: single?.city,
       items: rows.map((r) => ({
-        name: `${r.customerName} — Invoice ${r.invoiceNumber}${r.difference ? ` (difference ${r.difference.toFixed(2)} written off)` : ''}`,
+        name: `${r.customerName} — Invoice ${r.invoiceNumber}${r.difference ? ` (difference ${wholeAmount(r.difference)} written off)` : ''}`,
         quantity: 1,
         unitPrice: r.amount,
         lineTotal: r.amount,

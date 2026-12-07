@@ -21,7 +21,7 @@ import { runWithoutBranchScope } from '../../common/tenancy/tenant-context';
 import { PartyBalanceService } from './party-balance.service';
 import { SequenceService } from '../../common/sequence/sequence.service';
 import { PaymentLinksService, paymentNumber, type PaymentLinks } from './payment-links.service';
-import { AccountingPostingService, round2, type PostLineInput } from './accounting-posting.service';
+import { AccountingPostingService, type PostLineInput } from './accounting-posting.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { AllocatePaymentDto } from './dto/allocate-payment.dto';
 import {
@@ -31,6 +31,7 @@ import {
   PaymentStatus,
 } from '@medicore/shared-types';
 import type { Payment as PaymentType } from '@medicore/shared-types';
+import { roundWhole } from '../../common/money/whole-amount';
 
 /**
  * The single shared payment-posting entry point. Every payment entry point
@@ -134,11 +135,11 @@ export class PaymentsService {
       // difference is an expense; a vendor's is income and has no Expenses-list record.
       if (isCustomer) await this.expensesService.ensureExpenseNumbers(tenantId);
     }
-    const allocatedTotal = round2(allocations.reduce((sum, a) => sum + a.amount, 0));
+    const allocatedTotal = roundWhole(allocations.reduce((sum, a) => sum + a.amount, 0));
     if (allocatedTotal > dto.amount + 0.01) {
       throw new BadRequestException('Allocated amount cannot exceed the payment amount');
     }
-    const remainder = round2(Math.max(dto.amount - allocatedTotal, 0));
+    const remainder = roundWhole(Math.max(dto.amount - allocatedTotal, 0));
 
     const account = await this.accountModel.findOne({
       _id: dto.accountId,
@@ -280,7 +281,7 @@ export class PaymentsService {
             allocation.invoiceType,
             allocation.invoiceId,
             // The invoice is settled by what was received plus what was written off.
-            round2(allocation.amount + (difference?.amount ?? 0)),
+            roundWhole(allocation.amount + (difference?.amount ?? 0)),
             session,
           );
         }
@@ -382,8 +383,8 @@ export class PaymentsService {
           .session(session);
         if (!payment) throw new NotFoundException('Payment not found');
 
-        const currentAllocated = round2(payment.allocations.reduce((sum, a) => sum + a.amount, 0));
-        const remainder = round2(payment.amount - currentAllocated);
+        const currentAllocated = roundWhole(payment.allocations.reduce((sum, a) => sum + a.amount, 0));
+        const remainder = roundWhole(payment.amount - currentAllocated);
         if (dto.amount > remainder + 0.01) {
           throw new BadRequestException(`Only ${remainder} is unapplied on this payment`);
         }
@@ -488,8 +489,8 @@ export class PaymentsService {
         const paymentBranchId = payment.branchId.toString();
 
         // Advance (unapplied) part: it must still be sitting in the party's advance balance.
-        const allocated = round2(payment.allocations.reduce((s, a) => s + a.amount, 0));
-        const unapplied = round2(payment.amount - allocated);
+        const allocated = roundWhole(payment.allocations.reduce((s, a) => s + a.amount, 0));
+        const unapplied = roundWhole(payment.amount - allocated);
         if (unapplied > 0.01) {
           const advance =
             payment.partyType === PartyType.CUSTOMER
@@ -516,7 +517,7 @@ export class PaymentsService {
           if ((invoice.returnedTotal ?? 0) > 0) {
             throw new ConflictException('Cannot void: an invoice paid by this payment has returns');
           }
-          invoice.amountPaid = round2(
+          invoice.amountPaid = roundWhole(
             Math.max(invoice.amountPaid - allocation.amount - (index === 0 ? writtenOff : 0), 0),
           );
           invoice.paymentStatus = resolvePaymentStatus(invoice.amountPaid, invoice.grandTotal);
@@ -606,7 +607,7 @@ export class PaymentsService {
     const payment = await this.liveReceiptPayment(tenantId, branchId, paymentId, session, party);
     const previousAmount = payment.amount;
     const previousDifference = payment.differenceAmount ?? 0;
-    const difference = round2(change.difference ?? previousDifference);
+    const difference = roundWhole(change.difference ?? previousDifference);
     const invoiceId = payment.allocations[0].invoiceId;
 
     payment.amount = change.amount;
@@ -719,7 +720,7 @@ export class PaymentsService {
     await this.cancelDifferenceExpense(payment, session);
     // What the invoice had counted for this payment: the cash received plus any difference written off.
     return {
-      previousAmount: round2(payment.amount + (payment.differenceAmount ?? 0)),
+      previousAmount: roundWhole(payment.amount + (payment.differenceAmount ?? 0)),
       invoiceId: payment.allocations[0].invoiceId,
     };
   }
@@ -778,7 +779,7 @@ export class PaymentsService {
       .session(session);
     if (!sale) throw new NotFoundException(`Sale ${saleId} not found`);
     const before = { amountPaid: sale.amountPaid, paymentStatus: sale.paymentStatus };
-    const next = round2(sale.amountPaid + delta);
+    const next = roundWhole(sale.amountPaid + delta);
     if (delta < 0 && next - (sale.refundedTotal ?? 0) < -0.01) {
       throw new ConflictException(
         `Cannot lower the payments on invoice ${sale.invoiceNumber}: it would drop below the refunds already paid out`,
@@ -814,7 +815,7 @@ export class PaymentsService {
       .session(session);
     if (!purchase) throw new NotFoundException(`Purchase ${purchaseId} not found`);
     const before = { amountPaid: purchase.amountPaid, paymentStatus: purchase.paymentStatus };
-    const next = round2(purchase.amountPaid + delta);
+    const next = roundWhole(purchase.amountPaid + delta);
     if (delta < 0 && next - (purchase.refundedTotal ?? 0) < -0.01) {
       throw new ConflictException(
         `Cannot lower the payments on purchase ${purchase.purchaseNumber}: it would drop below the refunds already received`,
@@ -942,7 +943,7 @@ export class PaymentsService {
         })
         .session(session);
       if (!sale) throw new NotFoundException(`Sale ${invoiceId} not found`);
-      sale.amountPaid = round2(sale.amountPaid + amount);
+      sale.amountPaid = roundWhole(sale.amountPaid + amount);
       sale.editVersion = (sale.editVersion ?? 0) + 1; // write-conflicts with a concurrent invoice edit
       // After returns the amount due is the net total, and refunds already paid out don't count as paid.
       sale.paymentStatus = resolvePaymentStatus(
@@ -959,7 +960,7 @@ export class PaymentsService {
         })
         .session(session);
       if (!purchase) throw new NotFoundException(`Purchase ${invoiceId} not found`);
-      purchase.amountPaid = round2(purchase.amountPaid + amount);
+      purchase.amountPaid = roundWhole(purchase.amountPaid + amount);
       purchase.editVersion = (purchase.editVersion ?? 0) + 1; // write-conflicts with a concurrent invoice edit
       purchase.paymentStatus = resolvePaymentStatus(
         purchase.amountPaid - (purchase.refundedTotal ?? 0),
@@ -1036,7 +1037,7 @@ export class PaymentsService {
         ...a,
         invoiceNumber: links?.invoices.find((i) => i.id === a.invoiceId)?.number ?? a.invoiceNumber,
       })),
-      unallocatedAmount: round2(obj.amount - allocated),
+      unallocatedAmount: roundWhole(obj.amount - allocated),
       differenceAmount: obj.differenceAmount ?? undefined,
       receipt: links?.receipt,
       paymentNumber: paymentNumber(obj.paymentSeq),

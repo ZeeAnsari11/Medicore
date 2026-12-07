@@ -96,6 +96,15 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     return branch.save();
   }
 
+  /** Configurations > Expiring in X days: switched on/off and the number of days, for this branch. */
+  async setExpiryConfig(tenantId: string, id: string, enabled: boolean, days: number) {
+    const branch = await this.findById(tenantId, id);
+    if (!branch) throw new NotFoundException('Branch not found');
+    branch.expiryAlertEnabled = enabled;
+    branch.expiryAlertDays = days;
+    return branch.save();
+  }
+
   async setStatus(tenantId: string, id: string, isActive: boolean) {
     const branch = await this.findById(tenantId, id);
 
@@ -167,6 +176,8 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       showPreviousBalance: obj.showPreviousBalance ?? true,
       cpPercentEnabled: obj.cpPercentEnabled ?? true,
       cpPercent: obj.cpPercent ?? 15,
+      expiryAlertEnabled: obj.expiryAlertEnabled ?? true,
+      expiryAlertDays: obj.expiryAlertDays ?? 30,
       createdAt: obj.createdAt,
       updatedAt: obj.updatedAt,
     };

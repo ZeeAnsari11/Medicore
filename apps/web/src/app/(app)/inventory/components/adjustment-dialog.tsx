@@ -167,11 +167,11 @@ export function AdjustmentDialog({ open, onOpenChange, branchId }: AdjustmentDia
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="purchasePrice">Purchase price</Label>
-              <Input id="purchasePrice" type="number" step="0.01" placeholder="Optional" {...register('purchasePrice')} />
+              <Input id="purchasePrice" type="number" step="1" placeholder="Optional" {...register('purchasePrice')} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sellingPrice">Sale price</Label>
-              <Input id="sellingPrice" type="number" step="0.01" placeholder="Optional" {...register('sellingPrice')} />
+              <Input id="sellingPrice" type="number" step="1" placeholder="Optional" {...register('sellingPrice')} />
             </div>
           </div>
 

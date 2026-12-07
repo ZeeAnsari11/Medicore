@@ -32,9 +32,10 @@ import { useBranchFieldValue } from '@/hooks/use-branch-field';
 import { useFixedAssets } from '@/hooks/use-fixed-assets';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { AssetSource, FixedAsset, FundsAccount } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
-const money = (n: number) => n.toFixed(2);
+const money = (n: number) => wholeAmount(n);
 const num = (v: string) => (v === '' ? 0 : Number(v));
 const sourceLabel: Record<AssetSource, string> = { CASH: 'Paid from Cash', BANK: 'Paid from Bank', EXISTING: 'Already owned' };
 
@@ -83,7 +84,7 @@ function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="assetCost">Cost</Label>
-            <Input id="assetCost" type="number" min="0" step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} />
+            <Input id="assetCost" type="number" min="0" step="1" value={cost} onChange={(e) => setCost(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>How it was paid</Label>
@@ -192,7 +193,7 @@ function DisposeDialog({ asset, onClose }: { asset: FixedAsset | null; onClose: 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="disposeProceeds">Sold for</Label>
-            <Input id="disposeProceeds" type="number" min="0" step="0.01" placeholder="0" value={proceeds} onChange={(e) => setProceeds(e.target.value)} />
+            <Input id="disposeProceeds" type="number" min="0" step="1" placeholder="0" value={proceeds} onChange={(e) => setProceeds(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>Received in</Label>

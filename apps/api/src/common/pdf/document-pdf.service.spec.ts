@@ -45,11 +45,11 @@ const textOf = (s: PdfDocumentSpec) => written(s).map((w) => w.text);
 
 describe('invoice PDF: customer outstanding balance', () => {
   it('prints the total outstanding balance when one is given', () => {
-    expect(textOf(spec({ partyOutstanding: 1250.5 }))).toContain('Accumulative outstanding balance: 1250.50');
+    expect(textOf(spec({ partyOutstanding: 1250.5 }))).toContain('Accumulative outstanding balance: 1,251');
   });
 
-  it('prints 0.00 for a customer with nothing outstanding, which is still "switched on"', () => {
-    expect(textOf(spec({ partyOutstanding: 0 }))).toContain('Accumulative outstanding balance: 0.00');
+  it('prints 0 for a customer with nothing outstanding, which is still "switched on"', () => {
+    expect(textOf(spec({ partyOutstanding: 0 }))).toContain('Accumulative outstanding balance: 0');
   });
 
   it('prints no balance line when it is not given (the default)', () => {
@@ -62,11 +62,11 @@ describe('invoice PDF: customer advance', () => {
     const line = written(spec({ partyAdvanceBalance: 470, advanceApplied: 30, amountPaid: 30, paymentStatus: 'PAID' })).find((w) =>
       w.text.startsWith('Remaining advance'),
     );
-    expect(line).toMatchObject({ text: 'Remaining advance: 470.00', font: 'Helvetica-Bold' });
+    expect(line).toMatchObject({ text: 'Remaining advance: 470', font: 'Helvetica-Bold' });
   });
 
-  it('prints 0.00 when the advance was used up, and nothing when it is not given', () => {
-    expect(textOf(spec({ partyAdvanceBalance: 0 }))).toContain('Remaining advance: 0.00');
+  it('prints 0 when the advance was used up, and nothing when it is not given', () => {
+    expect(textOf(spec({ partyAdvanceBalance: 0 }))).toContain('Remaining advance: 0');
     expect(textOf(spec()).some((t) => t.includes('advance balance'))).toBe(false);
   });
 });
@@ -74,7 +74,7 @@ describe('invoice PDF: customer advance', () => {
 describe('invoice PDF: balance due', () => {
   it('prints Balance due in bold', () => {
     const line = written(spec({ amountPaid: 10 })).find((w) => w.text.startsWith('Balance due:'));
-    expect(line).toMatchObject({ text: 'Balance due: 20.00', font: 'Helvetica-Bold' });
+    expect(line).toMatchObject({ text: 'Balance due: 20', font: 'Helvetica-Bold' });
   });
 
   it('prints no Balance due on a fully paid invoice, and keeps the payment status line', () => {

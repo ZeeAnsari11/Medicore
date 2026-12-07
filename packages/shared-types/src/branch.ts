@@ -15,12 +15,21 @@ export interface Branch extends TenantOwnedEntity {
    */
   cpPercentEnabled?: boolean;
   cpPercent?: number;
+  /** Configurations > "Expiring in X days": the inventory expiring filter. On with 30 days by default (absent from older servers). */
+  expiryAlertEnabled?: boolean;
+  expiryAlertDays?: number;
 }
 
 export interface UpdateBranchCpConfigRequest {
   enabled: boolean;
   /** 0-100. */
   percent: number;
+}
+
+export interface UpdateBranchExpiryConfigRequest {
+  enabled: boolean;
+  /** Whole days, 1-365. */
+  days: number;
 }
 
 export interface CreateBranchRequest {

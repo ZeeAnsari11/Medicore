@@ -14,6 +14,7 @@ import {
   Badge,
 } from '@medicore/ui';
 import { useProductBatches } from '@/hooks/use-inventory';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface BatchDetailDialogProps {
   open: boolean;
@@ -21,6 +22,8 @@ interface BatchDetailDialogProps {
   productId: string | null;
   productName?: string;
   branchId: string | null;
+  /** The branch's "Expiring in X days": batches expiring within it get the warning badge (30 when not given). */
+  expiryWarnDays?: number;
 }
 
 function daysUntil(dateIso: string): number {
@@ -28,15 +31,16 @@ function daysUntil(dateIso: string): number {
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 }
 
-export function expiryBadge(dateIso: string) {
+/** `warnDays`: batches expiring within this many days get the warning badge (the branch's "Expiring in X days"). */
+export function expiryBadge(dateIso: string, warnDays = 30) {
   const days = daysUntil(dateIso);
   if (days < 0) return <Badge variant="destructive">Expired</Badge>;
-  if (days <= 30) return <Badge variant="warning">{days}d left</Badge>;
-  if (days <= 90) return <Badge variant="outline">{days}d left</Badge>;
+  if (days <= warnDays) return <Badge variant="warning">{days}d left</Badge>;
+  if (days <= Math.max(90, warnDays)) return <Badge variant="outline">{days}d left</Badge>;
   return <Badge variant="secondary">{days}d left</Badge>;
 }
 
-export function BatchDetailDialog({ open, onOpenChange, productId, productName, branchId }: BatchDetailDialogProps) {
+export function BatchDetailDialog({ open, onOpenChange, productId, productName, branchId, expiryWarnDays }: BatchDetailDialogProps) {
   const { batches: allBatches, isLoading } = useProductBatches(productId, branchId);
   // Emptied batches (e.g. a cancelled purchase) have nothing on hand, so they aren't listed.
   const batches = allBatches.filter((b) => b.quantity > 0);
@@ -73,12 +77,12 @@ export function BatchDetailDialog({ open, onOpenChange, productId, productName, 
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span>{new Date(batch.expiryDate).toLocaleDateString()}</span>
-                        {expiryBadge(batch.expiryDate)}
+                        {expiryBadge(batch.expiryDate, expiryWarnDays)}
                       </div>
                     </TableCell>
                     <TableCell>{batch.quantity}</TableCell>
-                    <TableCell>{batch.purchasePrice?.toFixed(2) ?? '—'}</TableCell>
-                    <TableCell>{batch.sellingPrice?.toFixed(2) ?? '—'}</TableCell>
+                    <TableCell>{batch.purchasePrice != null ? wholeAmount(batch.purchasePrice) : '—'}</TableCell>
+                    <TableCell>{batch.sellingPrice != null ? wholeAmount(batch.sellingPrice) : '—'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

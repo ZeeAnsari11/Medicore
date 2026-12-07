@@ -254,8 +254,8 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
                   type="number"
                   inputMode="decimal"
                   min="0"
-                  step="0.01"
-                  placeholder="0.00"
+                  step="1"
+                  placeholder="0"
                   className="h-12 text-lg font-semibold tabular-nums"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}

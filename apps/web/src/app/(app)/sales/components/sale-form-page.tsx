@@ -35,6 +35,7 @@ import { SaleEntryRow, type EditTarget } from './sale-entry-row';
 import { SaleLinesList } from './sale-lines-list';
 import { lineTotal, mergeIdenticalSaleLines, usedByBatch, type SaleLine } from './sale-line-utils';
 import type { Customer, Sale } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface SaleFormValues {
   customerId?: string;
@@ -150,14 +151,14 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const advanceUsed = applyAdvance && advanceOffered ? advanceOffer : 0;
 
   const syncAmountToStatus = (v: PaymentStatus) => {
-    if (v === PaymentStatus.PAID) setValue('amountPaid', Number(grandTotal.toFixed(2)));
+    if (v === PaymentStatus.PAID) setValue('amountPaid', Math.round(grandTotal));
     else if (v === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   };
   const selectedCustomer = customers.find((c) => c.id === customerId);
 
   useEffect(() => {
     if (isEdit) return;
-    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', Number(grandTotal.toFixed(2)));
+    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', Math.round(grandTotal));
     else if (paymentStatus === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   }, [isEdit, paymentStatus, grandTotal, setValue]);
 
@@ -394,7 +395,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   };
 
   return (
-    <PageAccessGuard requires={isEdit ? 'sales:update' : 'sales:create'}>
+    <PageAccessGuard requires={isEdit ? 'sales:edit_return' : 'sales:create'}>
       <TopbarContent>
         <button
           type="button"
@@ -485,13 +486,13 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         {advanceOffered && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
             <p className="text-sm">
-              This customer has <span className="font-semibold tabular-nums">{advanceBalance.toFixed(2)}</span> advance.
+              This customer has <span className="font-semibold tabular-nums">{wholeAmount(advanceBalance)}</span> advance.
               {applyAdvance ? (
                 <>
                   {' '}
-                  <span className="font-semibold tabular-nums">{advanceUsed.toFixed(2)}</span> will be paid from it
+                  <span className="font-semibold tabular-nums">{wholeAmount(advanceUsed)}</span> will be paid from it
                   {advanceBalance - advanceUsed > 0.005 && (
-                    <> and <span className="font-semibold tabular-nums">{(advanceBalance - advanceUsed).toFixed(2)}</span> stays as advance</>
+                    <> and <span className="font-semibold tabular-nums">{wholeAmount(advanceBalance - advanceUsed)}</span> stays as advance</>
                   )}
                   .
                 </>
@@ -536,7 +537,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="amountPaid">Amount paid</Label>
-              <Input id="amountPaid" type="number" step="0.01" className="h-10 w-48" {...register('amountPaid')} />
+              <Input id="amountPaid" type="number" step="1" className="h-10 w-48" {...register('amountPaid')} />
             </div>
           </div>
           )}
@@ -547,7 +548,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Grand total</p>
-            <p className="text-2xl font-semibold tabular-nums">{grandTotal.toFixed(2)}</p>
+            <p className="text-2xl font-semibold tabular-nums">{wholeAmount(grandTotal)}</p>
           </div>
         </div>
 
@@ -570,8 +571,8 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             <h2 className="text-lg font-semibold">Apply customer advance?</h2>
             <p className="text-sm text-muted-foreground">
               {selectedCustomer?.name ?? 'This customer'} has{' '}
-              <span className="font-semibold tabular-nums text-foreground">{advanceBalance.toFixed(2)}</span> advance.
-              Apply <span className="font-semibold tabular-nums text-foreground">{advanceOffer.toFixed(2)}</span> to this invoice?
+              <span className="font-semibold tabular-nums text-foreground">{wholeAmount(advanceBalance)}</span> advance.
+              Apply <span className="font-semibold tabular-nums text-foreground">{wholeAmount(advanceOffer)}</span> to this invoice?
             </p>
             <div className="flex justify-end gap-2">
               <Button

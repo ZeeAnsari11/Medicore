@@ -1,4 +1,5 @@
-const round2 = (n: number) => Math.round(n * 100) / 100;
+import { roundWhole } from '../../common/money/whole-amount';
+
 
 /** Proceeds less cost: positive is a gain, negative a loss. */
-export const disposalGainLoss = (cost: number, proceeds: number): number => round2(proceeds - cost);
+export const disposalGainLoss = (cost: number, proceeds: number): number => roundWhole(proceeds - cost);

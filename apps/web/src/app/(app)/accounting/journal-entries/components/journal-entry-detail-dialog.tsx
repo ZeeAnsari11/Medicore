@@ -3,6 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, Badge, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@medicore/ui';
 import { JournalEntryStatus } from '@medicore/shared-types';
 import type { JournalEntry } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface JournalEntryDetailDialogProps {
   entry: JournalEntry | null;
@@ -59,15 +60,15 @@ export function JournalEntryDetailDialog({ entry, onOpenChange }: JournalEntryDe
                   <TableRow key={i}>
                     <TableCell>{line.accountName ?? line.accountId}</TableCell>
                     <TableCell>{line.partyName ?? '—'}</TableCell>
-                    <TableCell className="text-right tabular-nums">{line.debit > 0 ? line.debit.toFixed(2) : ''}</TableCell>
-                    <TableCell className="text-right tabular-nums">{line.credit > 0 ? line.credit.toFixed(2) : ''}</TableCell>
+                    <TableCell className="text-right tabular-nums">{line.debit > 0 ? wholeAmount(line.debit) : ''}</TableCell>
+                    <TableCell className="text-right tabular-nums">{line.credit > 0 ? wholeAmount(line.credit) : ''}</TableCell>
                   </TableRow>
                 ))}
                 <TableRow>
                   <TableCell className="font-medium">Total</TableCell>
                   <TableCell />
-                  <TableCell className="text-right font-medium tabular-nums">{entry.totalDebit.toFixed(2)}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">{entry.totalCredit.toFixed(2)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{wholeAmount(entry.totalDebit)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{wholeAmount(entry.totalCredit)}</TableCell>
                 </TableRow>
               </TableBody>
             </Table>

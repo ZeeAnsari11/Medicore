@@ -21,8 +21,9 @@ import {
 } from '@medicore/ui';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useCashFlow } from '@/hooks/use-ledger-reports';
+import { wholeAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => n.toFixed(2);
+const money = (n: number) => wholeAmount(n);
 
 export default function CashFlowPage() {
   const branchFilter = useBranchFilter();

@@ -26,13 +26,14 @@ import { ListSalesQueryDto } from './dto/list-sales-query.dto';
 import { DocumentPdfService } from '../../common/pdf/document-pdf.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { resolvePayment } from '../../common/utils/resolve-payment';
-import { AccountingPostingService, round2 } from '../accounting/accounting-posting.service';
+import { AccountingPostingService } from '../accounting/accounting-posting.service';
 import { PaymentsService } from '../accounting/payments.service';
 import { PartyBalanceService } from '../accounting/party-balance.service';
 import { OrderBookersService, type OrderBooker } from './order-bookers.service';
 import { NOT_PENDING } from './not-pending';
 import { buildSalesReportPdf } from './sales-report-pdf';
 import { allocationsOf, splitBonus } from './bonus';
+import { belowMinPriceMessage, minSalePrice } from './min-sale-price';
 import { customerFilter, isWalkInFilter } from './walk-in-filter';
 import { orderDayRange, sortOrdersForConfirmation } from './order-processing.util';
 import {
@@ -76,10 +77,11 @@ interface PlannedLine {
 
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
+import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
 
 /** A sale price is usual when it is the product's TP, or what the customer paid for it last time; anything else is unusual. */
 export const isUnusualPrice = (price: number, tp: number, lastPaid?: number) =>
-  round2(price) !== round2(tp) && (lastPaid === undefined || round2(price) !== round2(lastPaid));
+  roundWhole(price) !== roundWhole(tp) && (lastPaid === undefined || roundWhole(price) !== roundWhole(lastPaid));
 
 @Injectable()
 export class SalesService extends BranchScopedRepository<SaleDocument> {
@@ -122,7 +124,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     if (!(due > 0.005)) return 0;
     await this.customerModel.updateOne({ _id: customerId }, { $inc: { advanceSeq: 1 } }, { session });
     const available = await this.partyBalance.getCustomerAdvanceBalance(tenantId, customerId, session);
-    return round2(Math.min(Math.max(available, 0), due));
+    return roundWhole(Math.min(Math.max(available, 0), due));
   }
 
   /** The customer's unspent advance, for the "apply it to this invoice?" prompt on a new sale. */
@@ -245,11 +247,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     ]);
     return {
       orders: row?.orders ?? 0,
-      gross: round2(row?.gross ?? 0),
-      returned: round2(row?.returned ?? 0),
-      net: round2(row?.net ?? 0),
-      paid: round2(row?.paid ?? 0),
-      remaining: round2(row?.remaining ?? 0),
+      gross: roundWhole(row?.gross ?? 0),
+      returned: roundWhole(row?.returned ?? 0),
+      net: roundWhole(row?.net ?? 0),
+      paid: roundWhole(row?.paid ?? 0),
+      remaining: roundWhole(row?.remaining ?? 0),
     };
   }
 
@@ -364,6 +366,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     branchId: string,
     items: CreateSaleDto['items'],
     session: ClientSession,
+    isAdmin = false,
   ): Promise<PlannedLine[]> {
     const planned: PlannedLine[] = [];
     const errors: string[] = [];
@@ -414,20 +417,22 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           }
         }
 
-        // Sales are made at TP unless the caller overrides it, and never below CP (after discount).
-        const unitPrice = item.unitPrice ?? product.tp;
+        // Sales are made at TP unless the caller overrides it. After discount the price is never below the dealer price
+        // (DP, CP + 6%) for an order booker, or below CP for an admin (who lowers a confirmed order's price).
+        const unitPrice = roundWhole(item.unitPrice ?? product.tp);
         const netUnitPrice = unitPrice * (1 - (item.discountPercent ?? 0) / 100);
-        if (round2(netUnitPrice) < round2(product.cp)) {
+        const floor = minSalePrice(product.cp, isAdmin);
+        if (roundWhole(netUnitPrice) < floor) {
           throw new BadRequestException(
-            // The minimum is CP: it is not named here, so a user without sales:view_prices cannot read it from the error.
-            `Price for ${product.name} is below the minimum allowed price (after discount, got ${round2(netUnitPrice)})`,
+            belowMinPriceMessage(product.name, roundWhole(netUnitPrice), floor, isAdmin),
           );
         }
 
-        const lineSubtotal = item.quantity * unitPrice;
-        const lineDiscount = lineSubtotal * ((item.discountPercent ?? 0) / 100);
+        // Whole rupees at every step, so the invoice total is exactly the sum of its printed lines.
+        const lineSubtotal = roundWhole(item.quantity * unitPrice);
+        const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
         const taxable = lineSubtotal - lineDiscount;
-        const lineTax = taxable * ((item.taxPercent ?? 0) / 100);
+        const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
 
         planned.push({
           productId: item.productId,
@@ -512,6 +517,49 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
    * the product's TP now, or what this customer paid for the product the last time; anything else is flagged. Walk-in sales
    * (no customer) are compared with the TP only. `excludeSaleId`: the sale being edited, so its own old price is not "last time".
    */
+  /**
+   * The price each product was last sold to this customer at (confirmed sales only, newest first), by product id; empty
+   * for a walk-in. Sale and customer ids are string ids; the product ids in the lines are ObjectIds.
+   */
+  private async lastPaidPrices(
+    tenantId: string,
+    branchId: string | null,
+    customerId: string | undefined,
+    productIds: Types.ObjectId[],
+    excludeSaleId?: string,
+  ): Promise<Map<string, number>> {
+    const lastPaid = new Map<string, number>();
+    if (!customerId || productIds.length === 0) return lastPaid;
+    const rows = await this.saleModel.aggregate<{ _id: Types.ObjectId; price: number }>([
+      {
+        $match: this.withTenantAndBranch(tenantId, branchId, {
+          deletedAt: null,
+          ...NOT_PENDING,
+          customerId,
+          ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}),
+          'items.productId': { $in: productIds },
+        }),
+      },
+      { $unwind: '$items' },
+      { $match: { 'items.productId': { $in: productIds } } },
+      { $sort: { saleDate: -1, createdAt: -1 } },
+      { $group: { _id: '$items.productId', price: { $first: '$items.unitPrice' } } },
+    ]);
+    for (const r of rows) lastPaid.set(r._id.toString(), r.price);
+    return lastPaid;
+  }
+
+  /** A pending order's lines with the price the customer last paid for each product, so the review can show above or below it. */
+  private async withLastPrices(response: SaleType, sale: SaleDocument): Promise<SaleType> {
+    if (!response.customerId) return response;
+    const ids = [...new Set(sale.items.map((i) => i.productId.toString()))].map((p) => new Types.ObjectId(p));
+    const last = await this.lastPaidPrices(sale.tenantId.toString(), sale.branchId.toString(), response.customerId, ids, sale.id);
+    return {
+      ...response,
+      items: response.items.map((item) => (last.has(item.productId) ? { ...item, lastPrice: last.get(item.productId) } : item)),
+    };
+  }
+
   private async priceFlags(
     tenantId: string,
     branchId: string | null,
@@ -522,26 +570,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const ids = [...new Set(lines.map((l) => l.productId))].map((p) => new Types.ObjectId(p));
     const products = await this.productModel.find({ _id: { $in: ids }, tenantId: new Types.ObjectId(tenantId) }).select('tp');
     const tp = new Map(products.map((p) => [p.id as string, p.tp]));
-
-    const lastPaid = new Map<string, number>();
-    if (customerId) {
-      const rows = await this.saleModel.aggregate<{ _id: Types.ObjectId; price: number }>([
-        {
-          $match: this.withTenantAndBranch(tenantId, branchId, {
-            deletedAt: null,
-            ...NOT_PENDING,
-            customerId,
-            ...(excludeSaleId ? { _id: { $ne: excludeSaleId } } : {}),
-            'items.productId': { $in: ids },
-          }),
-        },
-        { $unwind: '$items' },
-        { $match: { 'items.productId': { $in: ids } } },
-        { $sort: { saleDate: -1, createdAt: -1 } },
-        { $group: { _id: '$items.productId', price: { $first: '$items.unitPrice' } } },
-      ]);
-      for (const r of rows) lastPaid.set(r._id.toString(), r.price);
-    }
+    const lastPaid = await this.lastPaidPrices(tenantId, branchId, customerId, ids, excludeSaleId);
 
     return lines.map((l) => {
       const trade = tp.get(l.productId);
@@ -556,6 +585,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     dto: CreateSaleDto,
     orderBooker: OrderBooker,
     pending = false,
+    isAdmin = false,
   ): Promise<SaleType> {
     // A replay of an already-applied request (offline PWA) returns the sale that request created.
     const replay = await this.findReplay(tenantId, dto.clientOpId);
@@ -583,7 +613,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           if (!customer) throw new NotFoundException('Customer not found');
         }
 
-        const planned = await this.planItems(tenantId, branchId, dto.items, session);
+        const planned = await this.planItems(tenantId, branchId, dto.items, session, isAdmin);
         const priceFlags = await this.priceFlags(tenantId, branchId, dto.customerId, planned);
         await this.applyPlan(tenantId, branchId, userId, planned, session);
 
@@ -623,7 +653,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           if (!customer) throw new BadRequestException('Choose a customer to apply an advance');
           advanceApplied = await this.spendAdvance(tenantId, customer.id, grandTotal, session);
           if (!(advanceApplied > 0)) throw new BadRequestException('This customer has no advance to apply');
-          const cashPaid = round2(Math.min(dto.amountPaid ?? 0, grandTotal - advanceApplied));
+          const cashPaid = roundWhole(Math.min(dto.amountPaid ?? 0, grandTotal - advanceApplied));
           ({ amountPaid, paymentStatus } = resolvePayment(
             grandTotal,
             undefined,
@@ -749,7 +779,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
    * recorded at the same moment (which also bumps it) write-conflicts with this transaction; the
    * retry then re-reads the sale and the lock check below rejects it with 409. The old stock is put
    * back, the new lines are planned/applied with exactly the create logic (FEFO/manual allocation,
-   * CP floor), and the sale's journal entry is updated in place. The invoice number is kept.
+   * price floor: DP for an order booker, CP for an admin), and the sale's journal entry is updated in place. The invoice number is kept.
    */
   async updateSale(
     tenantId: string,
@@ -757,6 +787,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     userId: string,
     id: string,
     dto: UpdateSaleDto,
+    isAdmin = false,
   ): Promise<SaleType> {
     const session = await this.connection.startSession();
     try {
@@ -827,7 +858,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           }
         }
 
-        const planned = await this.planItems(tenantId, saleBranchId, dto.items, session);
+        const planned = await this.planItems(tenantId, saleBranchId, dto.items, session, isAdmin);
         const priceFlags = await this.priceFlags(tenantId, saleBranchId, sale.customerId?.toString(), planned, sale.id);
         await this.applyPlan(tenantId, saleBranchId, userId, planned, session, sale.id);
 
@@ -1041,30 +1072,37 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     // What confirming would take from each customer's advance, oldest order first (as confirmOrders does), so the
     // label matches the result. Orders of other bookers confirmed in the same batch are not known here.
     const left = new Map<string, number>();
-    return Promise.all(
-      orders.map(async (o) => {
-        const obj = o.toObject() as any;
-        const customer = typeof obj.customerId === 'object' ? obj.customerId : null;
-        let advanceWouldCover = 0;
-        if (customer?._id) {
-          const key = String(customer._id);
-          if (!left.has(key)) {
-            left.set(key, Math.max(await this.partyBalance.getCustomerAdvanceBalance(tenantId, key), 0));
-          }
-          advanceWouldCover = round2(Math.min(left.get(key)!, Math.max(obj.grandTotal - (obj.amountPaid ?? 0), 0)));
-          left.set(key, round2(left.get(key)! - advanceWouldCover));
+    const advanceOf = new Map<string, number>();
+    // One order at a time (not in parallel): each order must see what the orders before it already take from the same
+    // customer's advance, or two orders would both show the whole advance.
+    const rows: PendingOrderRow[] = [];
+    for (const o of orders) {
+      const obj = o.toObject() as any;
+      const customer = typeof obj.customerId === 'object' ? obj.customerId : null;
+      let advanceWouldCover = 0;
+      if (customer?._id) {
+        const key = String(customer._id);
+        if (!left.has(key)) {
+          const balance = Math.max(await this.partyBalance.getCustomerAdvanceBalance(tenantId, key), 0);
+          left.set(key, balance);
+          advanceOf.set(key, balance);
         }
-        return {
-          id: obj._id.toString(),
-          orderNumber: obj.orderNumber ?? '',
-          placedAt: new Date(obj.createdAt).toISOString(),
-          customerName: customer?.name,
-          itemCount: obj.items.length,
-          grandTotal: obj.grandTotal,
-          advanceWouldCover: advanceWouldCover > 0.005 ? advanceWouldCover : undefined,
-        };
-      }),
-    );
+        advanceWouldCover = roundWhole(Math.min(left.get(key)!, Math.max(obj.grandTotal - (obj.amountPaid ?? 0), 0)));
+        left.set(key, roundWhole(left.get(key)! - advanceWouldCover));
+      }
+      const customerAdvance = customer?._id ? advanceOf.get(String(customer._id)) : undefined;
+      rows.push({
+        id: obj._id.toString(),
+        orderNumber: obj.orderNumber ?? '',
+        placedAt: new Date(obj.createdAt).toISOString(),
+        customerName: customer?.name,
+        itemCount: obj.items.length,
+        grandTotal: obj.grandTotal,
+        advanceWouldCover: advanceWouldCover > 0.005 ? advanceWouldCover : undefined,
+        customerAdvance: customerAdvance !== undefined && customerAdvance > 0.005 ? customerAdvance : undefined,
+      });
+    }
+    return rows;
   }
 
   /** Every pending order of one Order Booker on `date`, in full (lines included), oldest first. */
@@ -1079,7 +1117,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
       .sort({ createdAt: 1 });
     // With each product's packing (and description), as on the invoice.
-    return Promise.all(orders.map((o) => this.withProductInfo(this.toSaleResponse(o))));
+    return Promise.all(
+      orders.map(async (o) => this.withLastPrices(await this.withProductInfo(this.toSaleResponse(o)), o)),
+    );
   }
 
   /** Loads the selected orders inside the transaction; any that is missing or no longer pending fails the whole batch. */
@@ -1106,6 +1146,72 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   }
 
   /**
+   * Changes the unit prices of a pending order's lines before it is confirmed, so the invoice (and the customer's
+   * advance applied to it) is created at the new total. Only prices change: stock, quantities and batches stay as booked.
+   * The same floor as a sale applies: DP for an order booker, CP for an admin.
+   */
+  async updatePendingOrderPrices(
+    tenantId: string,
+    branchId: string | null,
+    id: string,
+    lines: Array<{ index: number; unitPrice: number }>,
+    isAdmin: boolean,
+  ): Promise<SaleType> {
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const [sale] = await this.loadPendingOrders(tenantId, branchId, [id], session);
+        const products = await this.productModel
+          .find({ _id: { $in: sale.items.map((i) => i.productId) }, tenantId: new Types.ObjectId(tenantId) })
+          .session(session);
+        const cpOf = new Map(products.map((p) => [p.id as string, p.cp]));
+
+        const errors: string[] = [];
+        for (const line of lines) {
+          const item = sale.items[line.index];
+          if (!item) throw new BadRequestException('Order line not found');
+          const floor = minSalePrice(cpOf.get(item.productId.toString()) ?? 0, isAdmin);
+          const net = roundWhole(line.unitPrice * (1 - (item.discountPercent ?? 0) / 100));
+          if (net < floor) errors.push(belowMinPriceMessage(item.productName, net, floor, isAdmin));
+          item.unitPrice = roundWhole(line.unitPrice);
+        }
+        if (errors.length) throw new BadRequestException(errors.join('; '));
+
+        // Whole rupees at every step, as when the order was booked, so the total is the sum of the printed lines.
+        let subtotal = 0;
+        let discountTotal = 0;
+        let taxTotal = 0;
+        for (const item of sale.items) {
+          const lineSubtotal = roundWhole(item.quantity * item.unitPrice);
+          const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+          const taxable = lineSubtotal - lineDiscount;
+          const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
+          item.lineTotal = taxable + lineTax;
+          subtotal += lineSubtotal;
+          discountTotal += lineDiscount;
+          taxTotal += lineTax;
+        }
+        const flags = await this.priceFlags(
+          tenantId,
+          sale.branchId.toString(),
+          sale.customerId?.toString(),
+          sale.items.map((i) => ({ productId: i.productId.toString(), unitPrice: i.unitPrice })),
+          sale.id,
+        );
+        sale.items.forEach((item, i) => (item.priceFlagged = flags[i]));
+        sale.subtotal = subtotal;
+        sale.discountTotal = discountTotal;
+        sale.taxTotal = taxTotal;
+        sale.grandTotal = subtotal - discountTotal + taxTotal;
+        await sale.save({ session });
+      });
+      return this.toSaleDetailResponse(await this.findOne(tenantId, branchId, id, null, true));
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
    * Confirms the selected orders in one transaction: each gets the next invoice number (oldest order
    * first), its sale journal entry (cash and receivable from the amount paid, revenue, COGS), and
    * becomes CONFIRMED. If any step fails, none of the orders is confirmed.
@@ -1115,7 +1221,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     branchId: string | null,
     userId: string,
     saleIds: string[],
+    noAdvanceSaleIds: string[] = [],
   ): Promise<number> {
+    const skipAdvance = new Set(noAdvanceSaleIds);
     const session = await this.connection.startSession();
     try {
       let processed = 0;
@@ -1130,12 +1238,13 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           const seq = await this.sequenceService.next(tenantId, saleBranchId, 'sale', session);
           sale.invoiceNumber = String(seq).padStart(4, '0');
           sale.status = SaleStatus.CONFIRMED;
-          // A customer's advance pays the order automatically (what the booker already collected comes off first).
-          if (sale.customerId) {
+          // A customer's advance pays the order (what the booker already collected comes off first), unless the admin
+          // chose to confirm this order without it.
+          if (sale.customerId && !skipAdvance.has(sale.id)) {
             const fromAdvance = await this.spendAdvance(
               tenantId,
               sale.customerId,
-              round2(sale.grandTotal - sale.amountPaid),
+              roundWhole(sale.grandTotal - sale.amountPaid),
               session,
             );
             if (fromAdvance > 0) {
@@ -1331,19 +1440,19 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       throw new NotFoundException('Sale not found');
     }
 
-    const delta = round2(dto.amountPaid - sale.amountPaid);
+    const delta = roundWhole(dto.amountPaid - sale.amountPaid);
     if (delta < -0.01) {
       throw new BadRequestException(
         "Reducing a recorded payment isn't supported here — void the specific payment from Accounting → Payments instead.",
       );
     }
 
-    const outstanding = round2(
+    const outstanding = roundWhole(
       sale.grandTotal - (sale.returnedTotal ?? 0) - (sale.amountPaid - (sale.refundedTotal ?? 0)),
     );
     if (delta > outstanding + 0.01) {
       throw new BadRequestException(
-        `Payment of ${delta.toFixed(2)} exceeds the outstanding balance of ${outstanding.toFixed(2)}`,
+        `Payment of ${wholeAmount(delta)} exceeds the outstanding balance of ${wholeAmount(outstanding)}`,
       );
     }
 
@@ -1405,7 +1514,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
 
         const fresh = await this.saleModel.findById(sale.id).session(session);
         if (!fresh) throw new NotFoundException('Sale not found');
-        fresh.amountPaid = round2(fresh.amountPaid + delta);
+        fresh.amountPaid = roundWhole(fresh.amountPaid + delta);
         fresh.editVersion = (fresh.editVersion ?? 0) + 1; // write-conflicts with a concurrent invoice edit
         const netTotal = fresh.grandTotal - (fresh.returnedTotal ?? 0);
         const netPaid = fresh.amountPaid - (fresh.refundedTotal ?? 0);
@@ -1449,7 +1558,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         id: obj._id.toString(),
         paymentNumber: obj.paymentSeq ? String(obj.paymentSeq) : undefined,
         paymentDate: new Date(obj.paymentDate).toISOString(),
-        amount: round2(applied),
+        amount: roundWhole(applied),
         method: obj.method,
         reference: obj.reference,
         notes: obj.notes,
@@ -1462,7 +1571,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
             {
               id: `${row.id}-difference`,
               paymentDate: row.paymentDate,
-              amount: round2(obj.differenceAmount),
+              amount: roundWhole(obj.differenceAmount),
               isDifference: true,
               expenseId: obj.differenceExpenseId,
               expenseNumber: expenseSeqById.get(obj.differenceExpenseId),
@@ -1490,22 +1599,22 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       .map((r) => ({
         id: `refund-${r.id}`,
         paymentDate: r.returnDate.toISOString(),
-        amount: round2(r.settlement!.refundAmount),
+        amount: roundWhole(r.settlement!.refundAmount),
         method: r.settlement!.method,
         reference: r.returnNumber,
         isRefund: true,
         recordedBy: nameOf(r.createdBy),
       }));
 
-    const initial = round2(sale.amountPaid - rows.reduce((sum, r) => sum + r.amount, 0));
+    const initial = roundWhole(sale.amountPaid - rows.reduce((sum, r) => sum + r.amount, 0));
     if (initial > 0.01) {
-      const fromAdvance = round2(Math.min(sale.advanceApplied ?? 0, initial));
+      const fromAdvance = roundWhole(Math.min(sale.advanceApplied ?? 0, initial));
       const at = ((sale as any).createdAt as Date).toISOString();
       if (initial - fromAdvance > 0.01) {
         rows.unshift({
           id: 'initial',
           paymentDate: at,
-          amount: round2(initial - fromAdvance),
+          amount: roundWhole(initial - fromAdvance),
           method: sale.paymentMethod,
           isInitial: true,
           recordedBy: nameOf((sale as any).createdBy),
@@ -1793,7 +1902,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   /** Detail response: the list shape plus isEditable/lockReason (needs a Payment lookup). */
   async toSaleDetailResponse(sale: SaleDocument): Promise<SaleType> {
     if (sale.status === SaleStatus.PENDING) {
-      return { ...(await this.withProductInfo(this.toSaleResponse(sale))), isEditable: false, lockReason: 'Pending order' };
+      return {
+        ...(await this.withLastPrices(await this.withProductInfo(this.toSaleResponse(sale)), sale)),
+        isEditable: false,
+        lockReason: 'Pending order',
+      };
     }
     const state = await this.invoiceLock.editState(sale.tenantId.toString(), sale.id, {
       amountPaid: sale.amountPaid,
@@ -1898,7 +2011,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       returnedTotal: obj.returnedTotal ?? 0,
       refundedTotal: obj.refundedTotal ?? 0,
       returnStatus: obj.returnStatus ?? ReturnStatus.NONE,
-      netTotal: round2(obj.grandTotal - (obj.returnedTotal ?? 0)),
+      netTotal: roundWhole(obj.grandTotal - (obj.returnedTotal ?? 0)),
       saleDate: obj.saleDate.toISOString(),
       notes: obj.notes,
       paymentTerms: obj.paymentTerms,

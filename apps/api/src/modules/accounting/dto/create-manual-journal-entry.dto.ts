@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PartyType } from '@medicore/shared-types';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class CreateManualJournalEntryLineDto {
   @IsString()
@@ -20,10 +21,12 @@ export class CreateManualJournalEntryLineDto {
 
   @IsNumber()
   @Min(0)
+  @Transform(toWhole)
   debit: number;
 
   @IsNumber()
   @Min(0)
+  @Transform(toWhole)
   credit: number;
 
   @IsEnum(PartyType)

@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
@@ -16,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMethod, PaymentStatus } from '@medicore/shared-types';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class ManualBatchAllocationDto {
   @IsString()
@@ -43,6 +44,7 @@ export class CreateSaleItemDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   unitPrice?: number;
 
   @IsNumber()
@@ -94,6 +96,7 @@ export class CreateSaleDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
+  @Transform(toWhole)
   amountPaid?: number;
 
   /** Pay (part of) the invoice from the customer's advance; the server works out how much. */

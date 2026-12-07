@@ -36,6 +36,13 @@ export class Branch {
 
   @Prop({ required: true, default: 15, min: 0, max: 100 })
   cpPercent: number;
+
+  /** Configurations > "Expiring in X days": the stock filter and expiry warnings; on by default, 30 days. */
+  @Prop({ required: true, default: true })
+  expiryAlertEnabled: boolean;
+
+  @Prop({ required: true, default: 30, min: 1, max: 365 })
+  expiryAlertDays: number;
 }
 
 export const BranchSchema = SchemaFactory.createForClass(Branch);

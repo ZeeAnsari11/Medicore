@@ -20,6 +20,7 @@ import {
   PartyType,
   PaymentMethod,
 } from '@medicore/shared-types';
+import { roundWhole } from '../../common/money/whole-amount';
 
 export type SystemAccountKey =
   | 'CASH'
@@ -272,8 +273,8 @@ export class AccountingPostingService {
 
   /** Low-level primitive — every other post* method builds `lines` and calls this. */
   async postJournalEntry(params: PostJournalEntryParams): Promise<JournalEntryDocument> {
-    const totalDebit = round2(params.lines.reduce((sum, l) => sum + l.debit, 0));
-    const totalCredit = round2(params.lines.reduce((sum, l) => sum + l.credit, 0));
+    const totalDebit = roundWhole(params.lines.reduce((sum, l) => sum + l.debit, 0));
+    const totalCredit = roundWhole(params.lines.reduce((sum, l) => sum + l.credit, 0));
 
     if (Math.abs(totalDebit - totalCredit) > BALANCE_EPSILON) {
       throw new BadRequestException(
@@ -355,8 +356,8 @@ export class AccountingPostingService {
     if (!entry) return this.postSaleEntry(params);
 
     const lines = await this.buildSaleLines(params);
-    const totalDebit = round2(lines.reduce((sum, l) => sum + l.debit, 0));
-    const totalCredit = round2(lines.reduce((sum, l) => sum + l.credit, 0));
+    const totalDebit = roundWhole(lines.reduce((sum, l) => sum + l.debit, 0));
+    const totalCredit = roundWhole(lines.reduce((sum, l) => sum + l.credit, 0));
     if (Math.abs(totalDebit - totalCredit) > BALANCE_EPSILON) {
       throw new BadRequestException(
         `Journal entry is not balanced: total debit ${totalDebit} does not equal total credit ${totalCredit}`,
@@ -372,11 +373,11 @@ export class AccountingPostingService {
 
   private async buildSaleLines(params: PostSaleEntryParams): Promise<PostLineInput[]> {
     const accounts = await this.ensureDefaultAccounts(params.tenantId, params.session);
-    const arPortion = round2(Math.max(params.grandTotal - params.amountPaid, 0));
-    const paidPortion = round2(Math.min(params.amountPaid, params.grandTotal));
-    const advancePortion = params.customerId ? round2(Math.min(params.advanceApplied ?? 0, paidPortion)) : 0;
-    const cashPortion = round2(paidPortion - advancePortion);
-    const revenue = round2(params.subtotal - params.discountTotal);
+    const arPortion = roundWhole(Math.max(params.grandTotal - params.amountPaid, 0));
+    const paidPortion = roundWhole(Math.min(params.amountPaid, params.grandTotal));
+    const advancePortion = params.customerId ? roundWhole(Math.min(params.advanceApplied ?? 0, paidPortion)) : 0;
+    const cashPortion = roundWhole(paidPortion - advancePortion);
+    const revenue = roundWhole(params.subtotal - params.discountTotal);
 
     const lines: PostLineInput[] = [];
     if (advancePortion > 0) {
@@ -417,7 +418,7 @@ export class AccountingPostingService {
       lines.push({
         accountId: accounts.get('TAX_PAYABLE')!.id,
         debit: 0,
-        credit: round2(params.taxTotal),
+        credit: roundWhole(params.taxTotal),
         description: 'Tax collected',
       });
     }
@@ -565,7 +566,7 @@ export class AccountingPostingService {
     if (!entry) return this.postPurchaseEntry(params);
 
     const lines = await this.buildPurchaseLines(params);
-    const total = round2(lines.reduce((sum, l) => sum + l.debit, 0));
+    const total = roundWhole(lines.reduce((sum, l) => sum + l.debit, 0));
     entry.set('lines', lines);
     entry.totalDebit = total;
     entry.totalCredit = total;
@@ -585,7 +586,7 @@ export class AccountingPostingService {
     const lines: PostLineInput[] = [
       {
         accountId: accounts.get('INVENTORY')!.id,
-        debit: round2(params.grandTotal),
+        debit: roundWhole(params.grandTotal),
         credit: 0,
         description: 'Stock received',
       },
@@ -655,7 +656,7 @@ export class AccountingPostingService {
         cost += (priceByBatch.get(allocation.batchId) ?? 0) * allocation.quantity;
       }
     }
-    return round2(cost);
+    return roundWhole(cost);
   }
 
   /**
@@ -716,7 +717,7 @@ export class AccountingPostingService {
       lines.push({ accountId: accounts.get('INVENTORY')!.id, debit: params.restockCost, credit: 0, description: 'Inventory restored' });
     if (params.writeOffCost > 0)
       lines.push({ accountId: accounts.get('OTHER_EXPENSES')!.id, debit: params.writeOffCost, credit: 0, description: 'Returned goods written off' });
-    const cost = round2(params.restockCost + params.writeOffCost);
+    const cost = roundWhole(params.restockCost + params.writeOffCost);
     if (cost > 0)
       lines.push({ accountId: accounts.get('COGS')!.id, debit: 0, credit: cost, description: 'COGS reversed on return' });
 
@@ -897,7 +898,7 @@ export class AccountingPostingService {
       }
     }
 
-    const total = round2(change.amount + change.difference);
+    const total = roundWhole(change.amount + change.difference);
     entry.lines = [...baseLines, ...differenceLines] as typeof entry.lines;
     entry.totalDebit = total;
     entry.totalCredit = total;
@@ -991,8 +992,4 @@ export class AccountingPostingService {
 
     return reversal;
   }
-}
-
-export function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
 }

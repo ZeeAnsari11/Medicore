@@ -32,6 +32,7 @@ import { usePayments } from '@/hooks/use-payments';
 import { ApiError } from '@/lib/api-client';
 import { PartyType, PaymentMethod, InvoiceType, AccountType } from '@medicore/shared-types';
 import type { CreatePaymentAllocationRequest } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 interface PaymentDialogProps {
   /** CUSTOMER = a sale receipt, VENDOR = a payment to a vendor. */
@@ -166,7 +167,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
   const isAdvance = !!partyId && amountNum > 0 && remainder > 0.005;
   const advanceLabel =
     allocatedTotal > 0.005
-      ? `Includes advance of ${remainder.toFixed(2)}`
+      ? `Includes advance of ${wholeAmount(remainder)}`
       : partyType === PartyType.CUSTOMER
         ? 'Advance received'
         : 'Advance payment';
@@ -208,7 +209,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Amount</Label>
-              <Input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input type="number" min="0" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label>Method</Label>
@@ -242,7 +243,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
 
           {isAdvance && (
             <div className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-              <span className="font-semibold tabular-nums">{remainder.toFixed(2)}</span>{' '}
+              <span className="font-semibold tabular-nums">{wholeAmount(remainder)}</span>{' '}
               {partyType === PartyType.CUSTOMER ? 'will be held as an advance from' : 'will be held as an advance with'} this{' '}
               {partyType === PartyType.CUSTOMER ? 'customer' : 'vendor'}. It is saved as &ldquo;{notes.trim() || advanceLabel}&rdquo;
               {partyType === PartyType.CUSTOMER ? ', and offered on their next sale.' : ', and offered on your next purchase from them.'}
@@ -254,7 +255,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-medium">Allocate to open invoices (optional)</h4>
                 <Badge variant={remainder < -0.01 ? 'destructive' : 'outline'}>
-                  {remainder >= 0 ? `Remainder → advance: ${remainder.toFixed(2)}` : `Over-allocated by ${Math.abs(remainder).toFixed(2)}`}
+                  {remainder >= 0 ? `Remainder → advance: ${wholeAmount(remainder)}` : `Over-allocated by ${wholeAmount(Math.abs(remainder))}`}
                 </Badge>
               </div>
               {openInvoices.length === 0 ? (
@@ -267,12 +268,12 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
                       <div key={inv.invoiceId} className="flex items-center gap-3 text-sm">
                         <Checkbox checked={checked} onCheckedChange={() => toggleInvoice(inv.invoiceId, inv.outstanding)} />
                         <span className="flex-1">{inv.invoiceNumber}</span>
-                        <span className="text-muted-foreground">Outstanding: {inv.outstanding.toFixed(2)}</span>
+                        <span className="text-muted-foreground">Outstanding: {wholeAmount(inv.outstanding)}</span>
                         {checked && (
                           <Input
                             type="number"
                             min="0"
-                            step="0.01"
+                            step="1"
                             className="w-28"
                             value={selectedInvoiceIds[inv.invoiceId]}
                             onChange={(e) => setInvoiceAmount(inv.invoiceId, Number(e.target.value))}

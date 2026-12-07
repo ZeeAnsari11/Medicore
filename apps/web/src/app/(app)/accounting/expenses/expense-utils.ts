@@ -1,8 +1,8 @@
 import { PaymentMethod } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
-/** 1,234.50 */
-export const formatAmount = (n: number) =>
-  n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** 1,235 */
+export const formatAmount = (n: number) => wholeAmount(n);
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   [PaymentMethod.CASH]: 'Cash',

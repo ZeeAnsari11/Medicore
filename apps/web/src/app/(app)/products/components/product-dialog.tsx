@@ -85,7 +85,7 @@ export function ProductDialog({ open, mode, product, onOpenChange, onCreated, de
 
         <ProductForm key={`${mode}-${product?.id ?? 'new'}`} formId={FORM_ID} product={product} showVendor={showVendor} lockedBranchId={lockedBranchId} onSubmit={handleSubmit} />
 
-        {mode === 'edit' && product && <VendorPricingSection productId={product.id} />}
+        {mode === 'edit' && product && <VendorPricingSection productId={product.id} cp={product.cp} />}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

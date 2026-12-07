@@ -83,6 +83,24 @@ export default function ConfigurationsPage() {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
   });
 
+  // Expiring in X days: on by default with 30 days, per branch.
+  const expiryEnabled = branch?.expiryAlertEnabled ?? true;
+  const savedDays = branch?.expiryAlertDays ?? 30;
+  const [daysText, setDaysText] = useState(String(savedDays));
+  useEffect(() => setDaysText(String(savedDays)), [savedDays, branchId]);
+  const daysValue = Number(daysText);
+  const daysValid = daysText.trim() !== '' && Number.isInteger(daysValue) && daysValue >= 1 && daysValue <= 365;
+
+  const expiry = useMutation({
+    mutationFn: (dto: { enabled: boolean; days: number }) =>
+      apiFetch(`/branches/${branchId}/expiry-config`, { method: 'PATCH', body: dto }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: BRANCHES_QUERY_KEY });
+      toast.success('Saved');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
+  });
+
   return (
     <PageAccessGuard requires="configurations:read">
       <PageHeader title="Configurations" description="Business-wide settings." />
@@ -164,6 +182,52 @@ export default function ConfigurationsPage() {
               <Button
                 disabled={!canEdit || !percentValid || percentValue === savedPercent || cp.isPending}
                 onClick={() => cp.mutate({ enabled: true, percent: percentValue })}
+              >
+                Save
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4 lg:max-w-2xl">
+        <CardContent className="space-y-4 pt-4 sm:pt-6">
+          <div className="flex items-center justify-between gap-6">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Expiring in X days</p>
+              <p className="text-sm text-muted-foreground">
+                Adds an &ldquo;Expiring in X days&rdquo; choice to the stock filter on Inventory, with its count and the warning
+                on batches close to expiry. Applies to the selected branch.
+              </p>
+            </div>
+            <Switch
+              aria-label="Expiring in X days"
+              checked={expiryEnabled}
+              disabled={!canEdit || !branchId || expiry.isPending}
+              onCheckedChange={(on) => expiry.mutate({ enabled: on, days: daysValid ? daysValue : savedDays })}
+            />
+          </div>
+          {expiryEnabled && (
+            <div className="flex items-end gap-2">
+              <div className="space-y-1.5">
+                <label htmlFor="expiryDays" className="text-sm font-medium">
+                  Days
+                </label>
+                <Input
+                  id="expiryDays"
+                  type="number"
+                  min={1}
+                  max={365}
+                  step="1"
+                  className="w-32"
+                  disabled={!canEdit}
+                  value={daysText}
+                  onChange={(e) => setDaysText(e.target.value)}
+                />
+              </div>
+              <Button
+                disabled={!canEdit || !daysValid || daysValue === savedDays || expiry.isPending}
+                onClick={() => expiry.mutate({ enabled: true, days: daysValue })}
               >
                 Save
               </Button>

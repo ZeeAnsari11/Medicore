@@ -3,7 +3,6 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Account, AccountDocument } from './schemas/account.schema';
 import { JournalEntry, JournalEntryDocument, LEDGER_VISIBLE_STATUSES } from './schemas/journal-entry.schema';
-import { round2 } from './accounting-posting.service';
 import { AccountType, JournalEntryStatus } from '@medicore/shared-types';
 import type {
   ProfitLossResponse,
@@ -12,6 +11,7 @@ import type {
   CashFlowResponse,
 } from '@medicore/shared-types';
 import { buildCashFlow } from './cash-flow';
+import { roundWhole } from '../../common/money/whole-amount';
 
 @Injectable()
 export class LedgerReportsService {
@@ -67,12 +67,12 @@ export class LedgerReportsService {
       const account = accountById.get(t._id);
       if (!account) continue;
       if (account.type === AccountType.REVENUE) {
-        const amount = round2(t.credit - t.debit);
+        const amount = roundWhole(t.credit - t.debit);
         if (amount === 0) continue;
         revenue.push({ accountId: account.id, accountName: account.name, amount });
         totalRevenue += amount;
       } else if (account.type === AccountType.EXPENSE) {
-        const amount = round2(t.debit - t.credit);
+        const amount = roundWhole(t.debit - t.credit);
         if (amount === 0) continue;
         expenses.push({ accountId: account.id, accountName: account.name, amount });
         totalExpenses += amount;
@@ -81,10 +81,10 @@ export class LedgerReportsService {
 
     return {
       revenue,
-      totalRevenue: round2(totalRevenue),
+      totalRevenue: roundWhole(totalRevenue),
       expenses,
-      totalExpenses: round2(totalExpenses),
-      netIncome: round2(totalRevenue - totalExpenses),
+      totalExpenses: roundWhole(totalExpenses),
+      netIncome: roundWhole(totalRevenue - totalExpenses),
     };
   }
 
@@ -132,17 +132,17 @@ export class LedgerReportsService {
       const account = accountById.get(t._id);
       if (!account) continue;
       if (account.type === AccountType.ASSET) {
-        const amount = round2(t.debit - t.credit);
+        const amount = roundWhole(t.debit - t.credit);
         if (amount === 0) continue;
         assets.push({ accountId: account.id, accountName: account.name, amount });
         totalAssets += amount;
       } else if (account.type === AccountType.LIABILITY) {
-        const amount = round2(t.credit - t.debit);
+        const amount = roundWhole(t.credit - t.debit);
         if (amount === 0) continue;
         liabilities.push({ accountId: account.id, accountName: account.name, amount });
         totalLiabilities += amount;
       } else if (account.type === AccountType.EQUITY) {
-        const amount = round2(t.credit - t.debit);
+        const amount = roundWhole(t.credit - t.debit);
         if (amount === 0) continue;
         equity.push({ accountId: account.id, accountName: account.name, amount });
         totalEquity += amount;
@@ -152,17 +152,17 @@ export class LedgerReportsService {
         netIncome -= t.debit - t.credit;
       }
     }
-    netIncome = round2(netIncome);
+    netIncome = roundWhole(netIncome);
 
     const isBalanced = Math.abs(totalAssets - (totalLiabilities + totalEquity + netIncome)) < 0.01;
 
     return {
       assets,
-      totalAssets: round2(totalAssets),
+      totalAssets: roundWhole(totalAssets),
       liabilities,
-      totalLiabilities: round2(totalLiabilities),
+      totalLiabilities: roundWhole(totalLiabilities),
       equity,
-      totalEquity: round2(totalEquity),
+      totalEquity: roundWhole(totalEquity),
       netIncome,
       isBalanced,
     };
@@ -262,8 +262,8 @@ export class LedgerReportsService {
       ]);
       if (!result) return 0;
       return direction === 'debitCredit'
-        ? round2(result.debit - result.credit)
-        : round2(result.credit - result.debit);
+        ? roundWhole(result.debit - result.credit)
+        : roundWhole(result.credit - result.debit);
     };
 
     const [totalReceivable, totalPayable, cashBalance, bankBalance] = await Promise.all([
@@ -287,7 +287,7 @@ export class LedgerReportsService {
     return {
       totalReceivable,
       totalPayable,
-      cashAndBankBalance: round2(cashBalance + bankBalance),
+      cashAndBankBalance: roundWhole(cashBalance + bankBalance),
       netIncomeThisMonth: pl.netIncome,
       netIncome: net.netIncome,
     };

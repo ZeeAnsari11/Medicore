@@ -16,8 +16,9 @@ import {
 } from '@medicore/ui';
 import { InvoiceType } from '@medicore/shared-types';
 import type { Payment } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => n.toFixed(2);
+const money = (n: number) => wholeAmount(n);
 
 /** Where an allocated invoice opens: its detail dialog on the Sales or Purchases page. */
 const invoiceHref = (type: InvoiceType, id: string) => (type === InvoiceType.SALE ? `/sales?open=${id}` : `/purchases?open=${id}`);

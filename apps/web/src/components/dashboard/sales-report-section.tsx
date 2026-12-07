@@ -30,6 +30,7 @@ import {
 import { useSalesReport } from '@/hooks/use-reports';
 import { exportToCsv } from '@/lib/export-csv';
 import type { SalesReportTopProduct } from '@medicore/shared-types';
+import { wholeAmount } from '@/lib/whole-amount';
 
 const PIE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
 
@@ -51,7 +52,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
       {
         accessorKey: 'revenue',
         header: 'Revenue',
-        cell: ({ getValue }) => (getValue() as number).toFixed(2),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
     ],
     [],
@@ -64,7 +65,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
       report.topProducts.map((p) => ({
         Product: p.productName,
         'Units sold': p.quantity,
-        Revenue: p.revenue.toFixed(2),
+        Revenue: Math.round(p.revenue),
       })),
     );
   };

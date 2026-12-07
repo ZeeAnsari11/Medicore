@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -12,6 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class UpdateCashPaymentTransactionRowDto {
   /** Present for an existing entry of the transaction; absent for a new row. */
@@ -24,12 +25,14 @@ export class UpdateCashPaymentTransactionRowDto {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
+  @Transform(toWhole)
   amount: number;
 
   /** Difference written off with this entry. Omitted on an existing entry = keep the stored one; 0 takes it off. */
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Transform(toWhole)
   difference?: number;
 }
 
