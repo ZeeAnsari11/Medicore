@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { AlertCircle, Plus } from 'lucide-react';
 import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
@@ -49,6 +51,29 @@ function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const [notes, setNotes] = useState('');
   const canSave = !!branch.value && name.trim() !== '' && num(cost) > 0;
 
+  // What was typed is kept if the dialog is closed without saving, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    'fixed-asset',
+    open,
+    { name, cost, purchaseDate, source, notes },
+    (saved) => {
+      setName(saved.name);
+      setCost(saved.cost);
+      setPurchaseDate(saved.purchaseDate);
+      setSource(saved.source);
+      setNotes(saved.notes);
+    },
+    (v) => !v.name.trim() && !v.cost && !v.notes.trim(),
+  );
+  const discard = () => {
+    draft.clear();
+    setName('');
+    setCost('');
+    setPurchaseDate(todayISO());
+    setSource('CASH');
+    setNotes('');
+  };
+
   const save = () =>
     create.mutate(
       {
@@ -61,6 +86,7 @@ function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
       },
       {
         onSuccess: () => {
+          draft.clear();
           setName('');
           setCost('');
           setNotes('');
@@ -75,6 +101,7 @@ function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <DialogHeader>
           <DialogTitle>Add a Fixed Asset</DialogTitle>
         </DialogHeader>
+        {draft.resumed && <DraftNotice what="asset" onDiscard={discard} />}
         <p className="text-sm text-muted-foreground">Something long-lived you own, such as a vehicle, a fridge or shop fittings.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <BranchField field={branch.field} value={branch.value} onChange={branch.setValue} error={branch.error} id="assetBranch" />
@@ -111,7 +138,7 @@ function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => { discard(); onOpenChange(false); }}>
             Cancel
           </Button>
           <Button disabled={!canSave || create.isPending} onClick={save}>

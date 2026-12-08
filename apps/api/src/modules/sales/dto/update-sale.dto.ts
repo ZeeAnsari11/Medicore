@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsDateString, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsDateString, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { CreateSaleItemDto } from './create-sale.dto';
 
 /** Editable fields of an unpaid sale. The invoice number, branch and payment fields never change. */
@@ -20,8 +20,8 @@ export class UpdateSaleDto {
   @IsOptional()
   paymentTerms?: string;
 
+  /** The lines added or edited on this sale; lines that came from a delivery challan are not sent (they stay as they are). */
   @IsArray()
-  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CreateSaleItemDto)
   items: CreateSaleItemDto[];

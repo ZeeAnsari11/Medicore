@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import ExcelJS from 'exceljs';
 import type {
   BonusClaimCreated,
+  BonusClaimDetail,
+  BonusClaimSummary,
   ClaimBonusFilters,
   ClaimBonusReport,
   ClaimBonusRow,
@@ -148,7 +150,7 @@ export class ClaimBonusService {
 
     const [products, batches, customers, claims] = await Promise.all([
       this.productModel.find({ _id: { $in: productIds.map((p) => new Types.ObjectId(p)) }, tenantId: scope.tenantOid }).select('name packing manufacturerId tp').lean(),
-      this.batchModel.find({ _id: { $in: batchIds }, tenantId: scope.tenantOid }).select('batchNumber expiryDate purchasePrice sellingPrice purchaseId').lean(),
+      this.batchModel.find({ _id: { $in: batchIds }, tenantId: scope.tenantOid }).select('batchNumber expiryDate purchasePrice sellingPrice').lean(),
       customerIds.length ? this.customerModel.find({ _id: { $in: customerIds }, tenantId: scope.tenantOid }).select('name').lean() : [],
       this.claimModel.find({ tenantId: scope.tenantOid, 'items.key': { $in: [...net.keys()] } }).select('claimNumber items.key').lean(),
     ]);
@@ -160,18 +162,30 @@ export class ClaimBonusService {
     for (const c of claims) for (const item of c.items) claimOf.set(item.key, c.claimNumber);
 
     const manufacturerIds = [...new Set(products.map((p) => (p.manufacturerId ? String(p.manufacturerId) : '')).filter(Boolean))];
-    const purchaseIds = [...new Set(batches.map((b) => b.purchaseId).filter((id): id is string => !!id))];
+    // Vendors are found like the SSR and Profit reports do: every purchase that holds the batch, so a batch bought
+    // from two vendors lists both.
     const [manufacturers, purchases] = await Promise.all([
       manufacturerIds.length ? this.manufacturerModel.find({ _id: { $in: manufacturerIds.map((m) => new Types.ObjectId(m)) }, tenantId: scope.tenantOid }).select('name').lean() : [],
-      purchaseIds.length ? this.purchaseModel.find({ _id: { $in: purchaseIds }, tenantId: scope.tenantOid }).select('vendorId').lean() : [],
+      batchIds.length
+        ? this.purchaseModel.aggregate<{ _id: { b: string; v: Types.ObjectId } }>([
+            { $match: { tenantId: scope.tenantOid, deletedAt: null, status: { $ne: 'CANCELLED' }, 'items.batchId': { $in: batchIds } } },
+            { $unwind: '$items' },
+            { $match: { 'items.batchId': { $in: batchIds } } },
+            { $group: { _id: { b: '$items.batchId', v: '$vendorId' } } },
+          ])
+        : [],
     ]);
-    const vendorIds = [...new Set(purchases.map((p) => String(p.vendorId)))];
+    const vendorIds = [...new Set(purchases.map((p) => String(p._id.v)))];
     const vendors = vendorIds.length
       ? await this.vendorModel.find({ _id: { $in: vendorIds.map((v) => new Types.ObjectId(v)) }, tenantId: scope.tenantOid }).select('company').lean()
       : [];
     const manufacturerName = new Map(manufacturers.map((m): [string, string] => [String(m._id), m.name]));
     const vendorName = new Map(vendors.map((v): [string, string] => [String(v._id), v.company]));
-    const vendorOfPurchase = new Map(purchases.map((p): [string, string | undefined] => [String(p._id), vendorName.get(String(p.vendorId))]));
+    const vendorsOfBatch = new Map<string, string[]>();
+    for (const p of purchases) {
+      const name = vendorName.get(String(p._id.v));
+      if (name) vendorsOfBatch.set(p._id.b, [...(vendorsOfBatch.get(p._id.b) ?? []), name]);
+    }
 
     const rows: ClaimBonusRow[] = [];
     for (const [key, quantity] of net) {
@@ -182,7 +196,6 @@ export class ClaimBonusService {
       const manufacturerId = product?.manufacturerId ? String(product.manufacturerId) : undefined;
       const cp = batch?.purchasePrice;
       const tp = batch?.sellingPrice ?? product?.tp;
-      const vendor = batch?.purchaseId ? vendorOfPurchase.get(batch.purchaseId) : undefined;
       const claimNumber = claimOf.get(key);
       rows.push({
         key,
@@ -208,7 +221,7 @@ export class ClaimBonusService {
               valueTp: tp === undefined ? undefined : round2(tp * quantity),
             }
           : {}),
-        vendors: vendor ? [vendor] : [],
+        vendors: (vendorsOfBatch.get(batchId) ?? []).sort((a, b) => a.localeCompare(b)),
         claimed: claimNumber !== undefined,
         claimNumber,
       });
@@ -313,6 +326,134 @@ export class ClaimBonusService {
       claims.push({ claimNumber, manufacturerName: group[0].manufacturerName, quantity: group.reduce((n, r) => n + r.quantity, 0) });
     }
     return { claims };
+  }
+
+  /** Sale ids (as strings) the caller may see: inside their branch and, for an Order Booker, their own sales. */
+  private async visibleSaleIds(scope: Scope, saleIds: string[]): Promise<Set<string>> {
+    if (saleIds.length === 0) return new Set();
+    const sales = await this.saleModel
+      .find({
+        _id: { $in: saleIds },
+        tenantId: scope.tenantOid,
+        ...(scope.branchOid ? { branchId: scope.branchOid } : {}),
+        ...(scope.ownBookerId ? { orderBookerId: new Types.ObjectId(scope.ownBookerId) } : {}),
+      })
+      .select('_id')
+      .lean();
+    return new Set(sales.map((s) => String(s._id)));
+  }
+
+  /** Every claim the caller can see, newest first: number, date, manufacturer, units and (with permission) values. */
+  async listClaims(tenantId: string, branchId: string | null, ownBookerId: string | null, canViewCost: boolean): Promise<BonusClaimSummary[]> {
+    const scope = this.scope(tenantId, branchId, ownBookerId);
+    const claims = await this.claimModel.find({ tenantId: scope.tenantOid }).sort({ claimNumber: -1 }).lean();
+    const visible = await this.visibleSaleIds(scope, [...new Set(claims.flatMap((c) => c.items.map((i) => i.saleId)))]);
+    const out: BonusClaimSummary[] = [];
+    for (const c of claims) {
+      const items = c.items.filter((i) => visible.has(i.saleId));
+      if (items.length === 0) continue;
+      out.push(this.summary(c, items, canViewCost));
+    }
+    return out;
+  }
+
+  private summary(c: { claimNumber: number; manufacturerName: string; note?: string; createdAt?: Date }, items: Array<{ quantity: number; cp?: number; tp?: number }>, canViewCost: boolean): BonusClaimSummary {
+    return {
+      claimNumber: c.claimNumber,
+      createdAt: new Date(c.createdAt ?? 0).toISOString(),
+      manufacturerName: c.manufacturerName,
+      note: c.note || undefined,
+      lines: items.length,
+      quantity: items.reduce((n, i) => n + i.quantity, 0),
+      ...(canViewCost
+        ? {
+            valueCp: round2(items.reduce((n, i) => n + (i.cp ?? 0) * i.quantity, 0)),
+            valueTp: round2(items.reduce((n, i) => n + (i.tp ?? 0) * i.quantity, 0)),
+          }
+        : {}),
+    };
+  }
+
+  /** One claim opened like an invoice: its header and the bonus lines it covers, with the values stored when it was made. */
+  async getClaim(tenantId: string, branchId: string | null, ownBookerId: string | null, claimNumber: number, canViewCost: boolean): Promise<BonusClaimDetail> {
+    const scope = this.scope(tenantId, branchId, ownBookerId);
+    const claim = await this.claimModel.findOne({ tenantId: scope.tenantOid, claimNumber }).lean();
+    if (!claim) throw new NotFoundException('Claim not found');
+    const visible = await this.visibleSaleIds(scope, [...new Set(claim.items.map((i) => i.saleId))]);
+    const items = claim.items.filter((i) => visible.has(i.saleId));
+    if (items.length === 0) throw new NotFoundException('Claim not found');
+
+    // The report's own row builder supplies customer, product, batch and vendors, so they match the Claim Bonus list.
+    const rows = new Map((await this.collect(scope, { _id: { $in: [...new Set(items.map((i) => i.saleId))] } }, true)).map((r) => [r.key, r]));
+    return {
+      ...this.summary(claim, items, canViewCost),
+      canViewCost,
+      items: items.map((i) => {
+        const r = rows.get(i.key);
+        return {
+          invoiceNumber: i.invoiceNumber,
+          saleDate: r?.saleDate,
+          customerName: r?.customerName,
+          productName: r?.productName ?? 'Unknown product',
+          packing: r?.packing,
+          batchNumber: r?.batchNumber ?? '',
+          expiry: r?.expiry,
+          quantity: i.quantity,
+          ...(canViewCost
+            ? {
+                cp: i.cp,
+                tp: i.tp,
+                valueCp: i.cp === undefined ? undefined : round2(i.cp * i.quantity),
+                valueTp: i.tp === undefined ? undefined : round2(i.tp * i.quantity),
+              }
+            : {}),
+          vendors: r?.vendors ?? [],
+        };
+      }),
+    };
+  }
+
+  async companyName(tenantId: string): Promise<string> {
+    return (await this.tenantsService.findById(tenantId))?.name ?? 'Medicore';
+  }
+
+  /** One claim as an Excel file: its lines, then the total. */
+  async claimToXlsx(claim: BonusClaimDetail): Promise<Buffer> {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet(`Claim ${claim.claimNumber}`);
+    const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
+    const heads = ['Date', 'Invoice #', 'Customer', 'Product', 'Packing', 'Batch #', 'Expiry', 'Bonus qty', ...(claim.canViewCost ? ['CP', 'Value at CP', 'TP', 'Value at TP'] : []), 'Vendor'];
+    ws.addRow([`Bonus Claim #${claim.claimNumber} · ${claim.manufacturerName} · ${day(claim.createdAt)}`]).font = { bold: true, size: 14 };
+    if (claim.note) ws.addRow([`Note: ${claim.note}`]);
+    ws.addRow([]);
+    ws.addRow(heads).font = { bold: true };
+    for (const r of claim.items) {
+      ws.addRow([
+        r.saleDate ? day(r.saleDate) : '',
+        r.invoiceNumber,
+        r.customerName ?? '',
+        r.productName,
+        r.packing ?? '',
+        r.batchNumber,
+        r.expiry ? day(r.expiry) : '',
+        r.quantity,
+        ...(claim.canViewCost ? [r.cp ?? '', r.valueCp ?? '', r.tp ?? '', r.valueTp ?? ''] : []),
+        r.vendors.join(', '),
+      ]);
+    }
+    ws.addRow([]);
+    ws.addRow(['Total', '', '', '', '', '', '', claim.quantity, ...(claim.canViewCost ? ['', claim.valueCp ?? 0, '', claim.valueTp ?? 0] : [])]).font = { bold: true };
+    ws.columns.forEach((c) => (c.width = 16));
+    // CP, Value at CP, TP and Value at TP (columns 9 to 12 when costs are shown): whole rupees with thousands separators.
+    if (claim.canViewCost) {
+      ws.eachRow((row) => {
+        for (let col = 9; col <= 12; col++) {
+          const cell = row.getCell(col);
+          if (typeof cell.value === 'number') cell.numFmt = '#,##0';
+        }
+      });
+    }
+    return Buffer.from(await wb.xlsx.writeBuffer());
   }
 
   /** The report as an Excel file: one row per line, then the totals. */

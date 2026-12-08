@@ -39,7 +39,9 @@ const COLS: Col[] = [
   { key: 'purchased', label: 'Pur Qty', sortKey: 'purchased', render: (r) => qty(r.purchased) },
   { key: 'totalStock', label: 'Total Stock', sortKey: 'totalStock', render: (r) => qty(r.totalStock) },
   { key: 'grossSale', label: 'Gross Sale', sortKey: 'grossSale', render: (r) => qty(r.grossSale) },
-  { key: 'bonus', label: 'Bonus N. Sale', render: (r) => qty(r.bonus) },
+  { key: 'bonus', label: 'Bonus', render: (r) => qty(r.bonus) },
+  { key: 'bonusClaimed', label: 'Bonus Claimed', render: (r) => (r.bonusClaimed === 'yes' ? 'Yes' : r.bonusClaimed === 'no' ? 'No' : '') },
+  { key: 'discountClaimed', label: 'Discount Claimed', render: (r) => (r.discountClaimed === 'yes' ? 'Yes' : r.discountClaimed === 'no' ? 'No' : '') },
   { key: 'netSale', label: 'Net Sale', sortKey: 'netSale', render: (r) => qty(r.netSale) },
   { key: 'netSaleValue', label: 'Net Sale Value', sortKey: 'netSaleValue', render: (r) => <b>{money(r.netSaleValue)}</b> },
   { key: 'closingQty', label: 'Closing Qty', sortKey: 'closingQty', render: (r) => qty(r.closingQty) },
@@ -140,7 +142,7 @@ export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvo
             </div>
           </TableCell>
           {shown.map((c) => (
-            <TableCell key={c.key} className="text-right tabular-nums">
+            <TableCell key={c.key} className="text-center tabular-nums">
               {c.render(row)}
             </TableCell>
           ))}
@@ -202,8 +204,8 @@ export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvo
             <TableRow>
               <TableHead className="min-w-64">{firstHeader[report.view]}</TableHead>
               {shown.map((c) => (
-                <TableHead key={c.key} className="text-right whitespace-nowrap">
-                  <button type="button" className="inline-flex items-center gap-1" onClick={() => sortBy(c.sortKey)}>
+                <TableHead key={c.key} className="text-center whitespace-nowrap">
+                  <button type="button" className="inline-flex items-center justify-center gap-1" onClick={() => sortBy(c.sortKey)}>
                     {c.label}
                     {sortField === c.sortKey ? (
                       sortDir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
@@ -228,7 +230,7 @@ export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvo
                 <TableRow className="border-t-2 bg-muted/50 font-semibold">
                   <TableCell>{search.trim() ? 'Total (matching search)' : 'Grand total'}</TableCell>
                   {shown.map((c) => (
-                    <TableCell key={c.key} className="text-right tabular-nums">
+                    <TableCell key={c.key} className="text-center tabular-nums">
                       {c.render(report.totals)}
                     </TableCell>
                   ))}

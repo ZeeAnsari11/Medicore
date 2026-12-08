@@ -23,6 +23,8 @@ import { useLocations } from '@/hooks/use-locations';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ApiError } from '@/lib/api-client';
 import { CityQuickCreateDialog, TerritoryQuickCreateDialog } from './location-quick-create-dialogs';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import type { Customer, UpdateCustomerRequest } from '@medicore/shared-types';
 
 interface CustomerDialogProps {
@@ -127,6 +129,15 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
   ).map((n) => ({ value: n, label: n }));
   const canCreateLocations = has('locations:create');
 
+  // A new customer that was typed but not saved is kept when the dialog is closed, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    'customer',
+    open && mode === 'create',
+    watch(),
+    (saved) => reset({ ...saved, branchId: watch('branchId') }),
+    (v) => !(v.name ?? '').toString().trim() && !(v.phone ?? '').toString().trim() && !(v.address ?? '').toString().trim() && !(v.code ?? '').toString().trim() && !(v.ntn ?? '').toString().trim() && !(v.licenseNumber ?? '').toString().trim(),
+  );
+
   const onSubmit = async (values: CustomerFormValues) => {
     const { branchId, ...rest } = values;
     if (mode === 'create') {
@@ -146,6 +157,7 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
       const dto: UpdateCustomerRequest = { ...rest, licenseNumber: rest.licenseNumber?.trim() ?? '', licenseExpiry: rest.licenseExpiry || null };
       await update(customer.id, dto);
     }
+    if (mode === 'create') draft.clear();
     onOpenChange(false);
     reset();
   };
@@ -158,6 +170,8 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? 'Create Customer' : 'Edit Customer'}</DialogTitle>
         </DialogHeader>
+
+        {draft.resumed && <DraftNotice what="customer" onDiscard={() => { draft.clear(); reset(); }} />}
 
         {createError && (
           <Alert variant="destructive">
@@ -307,7 +321,7 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
         </form>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => { if (mode === 'create') draft.clear(); onOpenChange(false); }}>
             Cancel
           </Button>
           <Button onClick={handleSubmit(onSubmit)} disabled={isLoading}>

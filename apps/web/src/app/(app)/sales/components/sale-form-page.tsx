@@ -1,7 +1,7 @@
 'use client';
 
 import { customerOption } from '@/lib/party-label';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
@@ -25,6 +25,9 @@ import { useCustomerAdvance, useOrderBookers, useSales } from '@/hooks/use-sales
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useCustomers } from '@/hooks/use-customers';
+import { useFormDraft } from '@/hooks/use-form-draft';
+import { CHALLANS_KEY, useCreateChallan, useOpenChallans } from '@/hooks/use-delivery-challans';
+import { useTenantQueryClient } from '@/lib/tenant-query';
 import { useProducts } from '@/hooks/use-products';
 import { useBranchField } from '@/hooks/use-branch-field';
 import { useBranches } from '@/hooks/use-branches';
@@ -34,7 +37,7 @@ import { CustomerDialog } from '../../customers/components/customer-dialog';
 import { SaleEntryRow, type EditTarget } from './sale-entry-row';
 import { SaleLinesList } from './sale-lines-list';
 import { lineTotal, mergeIdenticalSaleLines, usedByBatch, type SaleLine } from './sale-line-utils';
-import type { Customer, Sale } from '@medicore/shared-types';
+import type { Customer, DeliveryChallan, Sale, SaleItem } from '@medicore/shared-types';
 import { wholeAmount } from '@/lib/whole-amount';
 
 interface SaleFormValues {
@@ -46,15 +49,33 @@ interface SaleFormValues {
   notes?: string;
 }
 
+/** What is kept when a new sale is left unfinished (entry row excluded: only added lines and the header fields). */
+interface SaleDraft {
+  values: SaleFormValues;
+  lines: SaleLine[];
+  branch: string;
+  booker: string;
+  challanIds: string[];
+}
+
 /** Lines of an existing sale, one per batch allocation; allocations of one item share a groupId. */
 function linesFromSale(sale: Sale): SaleLine[] {
-  return sale.items.flatMap((item, index) => {
+  return linesFromItems(sale.items, 'existing');
+}
+
+/** The locked lines of a delivery challan: their stock is already out, so the sale takes none for them. */
+function linesFromChallan(challan: DeliveryChallan): SaleLine[] {
+  return linesFromItems(challan.items, `dc-${challan.id}`).map((line) => ({ ...line, fromChallan: true, challanNumber: challan.challanNumber }));
+}
+
+function linesFromItems(items: SaleItem[], prefix: string): SaleLine[] {
+  return items.flatMap((item, index) => {
     // Free units ride on the line of their own batch; a batch with only bonus gets a line of its own.
     const bonusOf = new Map<string, number>();
     for (const b of item.bonusAllocations ?? []) bonusOf.set(b.batchId, (bonusOf.get(b.batchId) ?? 0) + b.quantity);
     const at = (allocation: { batchId: string; batchNumber: string }, quantity: number, bonus: number): SaleLine => ({
-      key: `${index}-${allocation.batchId}`,
-      groupId: `existing-${index}`,
+      key: `${prefix}-${index}-${allocation.batchId}`,
+      groupId: `${prefix}-${index}`,
       productId: item.productId,
       productName: item.productName,
       batchId: allocation.batchId,
@@ -64,6 +85,7 @@ function linesFromSale(sale: Sale): SaleLine[] {
       unitPrice: item.unitPrice,
       discountPercent: item.discountPercent,
       taxPercent: item.taxPercent,
+      ...(item.fromChallan ? { fromChallan: true } : {}),
     });
     const paidLines = item.batchAllocations.map((allocation) => {
       const bonus = bonusOf.get(allocation.batchId) ?? 0;
@@ -91,7 +113,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const branchId = editSale?.branchId ?? (pickedBranch || branchField.defaultBranchId || mainBranchId || null);
   // Products are per branch: the picker lists the sale's own branch, not the top-bar one.
   const { user } = useAuth();
-  const { isAdmin } = usePermissions();
+  const { isAdmin, has } = usePermissions();
   // Order Booker: whoever placed the sale. Everyone defaults to themselves; only admins get a select to book for
   // others. The server stamps the name from the user record, so only the id is ever sent.
   const canPickBooker = isAdmin;
@@ -117,6 +139,15 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
   const [lines, setLines] = useState<SaleLine[]>(() => (editSale ? linesFromSale(editSale) : []));
   const [editing, setEditing] = useState<EditTarget | null>(null);
+  // Delivery challans of the customer already put into this sale, and the confirm pop-up for making a new one.
+  const [challanIds, setChallanIds] = useState<string[]>([]);
+  const [challanPrompt, setChallanPrompt] = useState(false);
+  // An unfinished new sale is kept as a draft: leave for another menu and come back to find it as it was.
+  const draft = useFormDraft<SaleDraft>('sale', !editSale);
+  const [draftReady, setDraftReady] = useState(false);
+  const [resumed, setResumed] = useState(false);
+  // Set while a restored customer is applied, so the customer-change effect does not wipe the restored challan lines.
+  const restoringCustomer = useRef(false);
   // Bumped after each completed sale to remount the entry row (clears it and refocuses Product).
   const [resetToken, setResetToken] = useState(0);
 
@@ -131,6 +162,9 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   });
 
   const customerId = watch('customerId');
+  const { openChallans } = useOpenChallans(branchId, customerId, !isEdit);
+  const createChallan = useCreateChallan();
+  const queryClient = useTenantQueryClient();
   const paymentMethod = watch('paymentMethod');
   const paymentStatus = watch('paymentStatus');
 
@@ -145,7 +179,65 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   useEffect(() => {
     setApplyAdvance(false);
     setAdvanceDeclined(false);
-  }, [customerId]);
+    // Challan lines belong to the customer they were made for.
+    if (restoringCustomer.current) {
+      restoringCustomer.current = false;
+      return;
+    }
+    if (!isEdit) {
+      setChallanIds([]);
+      setLines((prev) => (prev.some((l) => l.fromChallan) ? prev.filter((l) => !l.fromChallan) : prev));
+    }
+  }, [customerId, isEdit]);
+  // Resume the draft once, as soon as the user is known.
+  useEffect(() => {
+    if (!draft.enabled || draftReady) return;
+    const saved = draft.read();
+    if (saved && (saved.lines.length > 0 || saved.values.customerId)) {
+      if (saved.values.customerId) restoringCustomer.current = true;
+      setPickedBranch(saved.branch);
+      setPickedBooker(saved.booker);
+      setLines(saved.lines);
+      setChallanIds(saved.challanIds);
+      reset(saved.values);
+      setResumed(true);
+    }
+    setDraftReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.enabled, draftReady]);
+
+  const draftNotes = watch('notes');
+  const draftAmountPaid = watch('amountPaid');
+  useEffect(() => {
+    if (!draft.enabled || !draftReady) return;
+    const empty = lines.length === 0 && !customerId && !(draftNotes ?? '').trim();
+    draft.write(
+      empty
+        ? null
+        : {
+            values: { customerId, paymentMethod, paymentStatus, amountPaid: Number(draftAmountPaid) || 0, notes: draftNotes },
+            lines,
+            branch: pickedBranch,
+            booker: pickedBooker,
+            challanIds,
+          },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.enabled, draftReady, lines, customerId, paymentMethod, paymentStatus, draftAmountPaid, draftNotes, pickedBranch, pickedBooker, challanIds]);
+
+  // Throws the draft away and starts the form again from empty.
+  const discardDraft = () => {
+    reset({ paymentMethod: PaymentMethod.CASH, paymentStatus: PaymentStatus.UNPAID, amountPaid: 0, customerId: undefined, notes: '' });
+    setLines([]);
+    setChallanIds([]);
+    setEditing(null);
+    setPickedBranch('');
+    setPickedBooker('');
+    setResumed(false);
+    setResetToken((t) => t + 1);
+    draft.clear();
+  };
+
   const advanceOffer = Math.min(advanceBalance, grandTotal);
   const advanceOffered = !isEdit && canApplyAdvance && advanceBalance > 0.005 && advanceOffer > 0.005;
   const advanceUsed = applyAdvance && advanceOffered ? advanceOffer : 0;
@@ -186,12 +278,21 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     const combined = withNew(lines);
     const next = mergeIdenticalSaleLines(combined.map((l) => ({ ...l })));
     if (next.length < combined.length) toast.success('Added to the identical line already in the list');
-    setLines(next);
+    // First product for a customer who has delivery challans: their items come in too, locked.
+    const waiting = !isEdit && challanIds.length === 0 ? openChallans : [];
+    if (waiting.length > 0) {
+      setLines([...waiting.flatMap(linesFromChallan), ...next]);
+      setChallanIds(waiting.map((c) => c.id));
+      toast.info(`${selectedCustomer?.name ?? 'This customer'} has delivery challan ${waiting.map((c) => c.challanNumber).join(', ')}. Its items were added and are locked.`);
+    } else {
+      setLines(next);
+    }
     setEditing(null);
   };
 
   // A line split across batches is edited as one entry: combined qty, starting at its first batch.
   const handleEdit = (line: SaleLine) => {
+    if (line.fromChallan) return;
     const at = lines.findIndex((l) => l.groupId === line.groupId);
     const group = lines.filter((l) => l.groupId === line.groupId);
     const first = group[0];
@@ -211,12 +312,13 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   };
 
   const handleRemove = (key: string) => {
-    setLines((prev) => prev.filter((l) => l.key !== key));
+    setLines((prev) => prev.filter((l) => l.key !== key || l.fromChallan));
   };
 
   const onSubmit = async (values: SaleFormValues, applyOverride?: boolean) => {
     if (!branchId || lines.length === 0 || isSaving) return;
-    const items = lines.map((line) => ({
+    // Challan lines are not sent as lines: the server adds them from their challans without taking the stock again.
+    const items = lines.filter((line) => !line.fromChallan).map((line) => ({
       productId: line.productId,
       // A bonus-only row (quantity 0) has no paid batch pick.
       manualAllocations: line.quantity > 0 ? [{ batchId: line.batchId, quantity: line.quantity }] : [],
@@ -249,18 +351,52 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         notes: values.notes?.trim() || undefined,
         applyAdvance: (applyOverride ?? advanceUsed > 0) && advanceOffered ? true : undefined,
         items,
+        deliveryChallanIds: challanIds.length > 0 ? challanIds : undefined,
       });
     } catch {
       // The mutation already toasted the error and createError shows below; keep the form as entered.
       return;
     }
+    if (challanIds.length > 0) queryClient.invalidateQueries({ queryKey: CHALLANS_KEY });
     // Stay on the page for the next sale, on the same branch.
     reset({ paymentMethod: PaymentMethod.CASH, paymentStatus: PaymentStatus.UNPAID, amountPaid: 0, customerId: undefined, notes: '' });
     setLines([]);
+    setChallanIds([]);
     setEditing(null);
     setApplyAdvance(false);
     setAdvanceDeclined(false);
     setResetToken((t) => t + 1);
+  };
+
+  // Hands the goods over without placing an order: the stock leaves, nothing is billed, and the items wait for this
+  // customer's next sale. Only the lines added on this screen go into the challan (earlier challan lines stay theirs).
+  const newLines = lines.filter((l) => !l.fromChallan);
+  const onCreateChallan = async (values: SaleFormValues) => {
+    if (!branchId || !values.customerId || newLines.length === 0 || createChallan.isPending) return;
+    try {
+      await createChallan.mutateAsync({
+        branchId,
+        orderBookerId: canPickBooker ? orderBookerId : undefined,
+        customerId: values.customerId,
+        notes: values.notes?.trim() || undefined,
+        items: newLines.map((line) => ({
+          productId: line.productId,
+          manualAllocations: line.quantity > 0 ? [{ batchId: line.batchId, quantity: line.quantity }] : [],
+          quantity: line.quantity,
+          bonusQuantity: line.bonus || undefined,
+          bonusManualAllocations: line.bonus > 0 ? [{ batchId: line.batchId, quantity: line.bonus }] : undefined,
+          unitPrice: line.unitPrice,
+          discountPercent: line.discountPercent,
+          taxPercent: line.taxPercent,
+        })),
+      });
+    } catch {
+      return; // the hook already toasted the error; keep the form as entered
+    }
+    setChallanPrompt(false);
+    // The lines now live in the challan, so the draft must not bring them back.
+    draft.clear(true);
+    router.push('/delivery-challans');
   };
 
   // Customers and products belong to a branch, so changing it clears the customer and the lines.
@@ -424,6 +560,15 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         </Alert>
       )}
 
+      {resumed && (
+        <Alert className="mb-3 flex items-center justify-between gap-3">
+          <span>Resumed your unfinished sale.</span>
+          <Button type="button" variant="outline" size="sm" onClick={discardDraft}>
+            Discard draft
+          </Button>
+        </Alert>
+      )}
+
       <form
         onSubmit={handleSubmit((values) => {
           // Ask before posting: an unspent advance should not be skipped by accident.
@@ -433,7 +578,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           }
           return onSubmit(values);
         })}
-        className="space-y-4 sm:space-y-6"
+        className="-mt-2 space-y-3 sm:-mt-3 sm:space-y-4"
       >
         {/* When the top bar has no room for these, so they sit above the line items instead. */}
         <CollapsibleSection
@@ -455,7 +600,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           {renderCustomerAndMethod(false)}
         </CollapsibleSection>
 
-        <div className="space-y-3">
+        <div className="space-y-1.5">
           <Label>Line items</Label>
 
           <div className="overflow-hidden rounded-lg border">
@@ -477,6 +622,14 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
               onRemove={handleRemove}
             />
           </div>
+          {!isEdit && openChallans.length > 0 && challanIds.length === 0 && (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <span>
+                {selectedCustomer?.name ?? 'This customer'} has delivery challan {openChallans.map((c) => c.challanNumber).join(', ')}. Its items are added, locked, when you enter the first product.
+              </span>
+            </Alert>
+          )}
           <p className="text-xs text-muted-foreground">
             Each line defaults to the nearest-expiry batch; a quantity beyond that batch&apos;s stock splits into the next batches.
             Press Enter in Tax % to add the line, Esc to clear the entry row.
@@ -553,9 +706,28 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         </div>
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={goToSales}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              // Cancel means "abandon this sale": the draft goes too (the back arrow keeps it).
+              draft.clear(true);
+              goToSales();
+            }}
+          >
             Cancel
           </Button>
+          {!isEdit && has('delivery_challan:create') && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving || createChallan.isPending || !branchId || !customerId || newLines.length === 0}
+              title={customerId ? undefined : 'Choose a customer first'}
+              onClick={() => setChallanPrompt(true)}
+            >
+              Delivery Challan
+            </Button>
+          )}
           <Button
             type="submit"
             disabled={isSaving || !branchId || lines.length === 0}
@@ -564,6 +736,26 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           </Button>
         </div>
       </form>
+
+      {challanPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-lg border bg-background p-6 shadow-lg">
+            <h2 className="text-lg font-semibold">Create delivery challan?</h2>
+            <p className="text-sm text-muted-foreground">
+              {newLines.length} line{newLines.length === 1 ? '' : 's'} for {selectedCustomer?.name ?? 'this customer'} will leave stock now.
+              No order or invoice is made and nothing is charged. The items are added to this customer&apos;s next sale.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={createChallan.isPending} onClick={() => setChallanPrompt(false)}>
+                No
+              </Button>
+              <Button type="button" disabled={createChallan.isPending} onClick={() => void handleSubmit((v) => onCreateChallan(v))()}>
+                {createChallan.isPending ? 'Creating...' : 'Yes, create challan'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {advancePrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

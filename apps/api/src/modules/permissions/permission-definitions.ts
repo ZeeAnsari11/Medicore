@@ -61,6 +61,8 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
   },
   // Its own menu: ticking Sales must not hand out the right to confirm or reject pending orders.
   { key: 'process_orders', label: 'Process Orders', group: OPERATIONS, actions: [VIEW] },
+  // Goods handed over before a sale is placed: the stock leaves at once, with no amount or ledger entry.
+  { key: 'delivery_challan', label: 'Delivery Challan', group: OPERATIONS, actions: [VIEW, CREATE, { key: 'cancel', label: 'Cancel' }] },
   // Its own menu, not part of Sales: a ticked Sales menu must not skip processing. Orders placed by a user with
   // it become invoices straight away instead of waiting on the Process Orders screen.
   { key: 'skip_process_order', label: 'Skip process order', group: OPERATIONS, actions: [VIEW] },
@@ -109,6 +111,12 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
     label: 'Claim Bonus',
     group: INSIGHTS,
     actions: [VIEW, EXPORT, { key: 'update', label: 'Mark as claimed' }, { key: 'view_cost', label: 'View CP/TP values' }],
+  },
+  {
+    key: 'claim_discount',
+    label: 'Claim Discount',
+    group: INSIGHTS,
+    actions: [VIEW, EXPORT, { key: 'update', label: 'Mark as claimed' }],
   },
   { key: 'acc_customer_ledger', label: 'Customer Ledger', group: FINANCE, actions: [VIEW, EXPORT] },
   { key: 'acc_vendor_ledger', label: 'Vendor Ledger', group: FINANCE, actions: [VIEW, EXPORT] },
@@ -160,6 +168,8 @@ export const ROLE_TEMPLATES: Array<{ key: string; label: string; permissions: st
       'sales:read',
       'sales:create',
       'sales:record_payment',
+      'delivery_challan:read',
+      'delivery_challan:create',
       'cash_receipt:read',
       'cash_receipt:create',
     ],
@@ -178,6 +188,8 @@ export const ROLE_TEMPLATES: Array<{ key: string; label: string; permissions: st
       'sales:read',
       'sales:create',
       'sales:record_payment',
+      'delivery_challan:read',
+      'delivery_challan:create',
       'cash_receipt:read',
       'cash_receipt:create',
     ],
@@ -211,6 +223,9 @@ export const ROLE_TEMPLATES: Array<{ key: string; label: string; permissions: st
       'claim_bonus:export',
       'claim_bonus:update',
       'claim_bonus:view_cost',
+      'claim_discount:read',
+      'claim_discount:export',
+      'claim_discount:update',
       'sales:read',
       'sales:view_all',
       'process_orders:read',

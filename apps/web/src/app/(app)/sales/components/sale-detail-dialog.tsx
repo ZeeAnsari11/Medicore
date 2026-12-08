@@ -192,7 +192,10 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent expandable className="flex max-h-[95vh] min-h-[85vh] max-w-3xl flex-col overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{sale.invoiceNumber}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            {sale.invoiceNumber}
+            {sale.items.some((i) => i.fromChallan) && <Badge variant="secondary" title="Has delivery challan items">DC</Badge>}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -312,7 +315,10 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                   // A line with a discount, a bonus or an unusual price (not TP, not the customer's last price) is highlighted.
                   <TableRow key={i} className={(item.discountPercent ?? 0) > 0 || (item.bonusQuantity ?? 0) > 0 || item.priceFlagged ? 'bg-amber-100/70 hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20' : undefined}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
-                    <TableCell className="font-medium">{item.productName}</TableCell>
+                    <TableCell className="font-medium">
+                      {item.productName}
+                      {item.fromChallan && <Badge variant="secondary" className="ml-2" title="From a delivery challan">DC</Badge>}
+                    </TableCell>
                     {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
                     {showPacking && <TableCell className="whitespace-nowrap">{item.packing ?? ''}</TableCell>}
                     <TableCell className="whitespace-nowrap text-muted-foreground">

@@ -5,14 +5,17 @@ import type { DashboardSummary } from '@medicore/shared-types';
 import { apiFetch } from '@/lib/api-client';
 import { useTenantQuery } from '@/lib/tenant-query';
 
-export function useDashboardSummary(branchId: string | null) {
+/**
+ * `from` / `to` (yyyy-mm-dd, the viewer's local days) are the period behind the "today" figures; without them it is today.
+ * The viewer's local day is used, not the server's.
+ */
+export function useDashboardSummary(branchId: string | null, from?: string, to?: string) {
   return useTenantQuery({
-    queryKey: ['dashboard', 'summary', branchId],
+    queryKey: ['dashboard', 'summary', branchId, from, to],
     queryFn: () => {
-      // "Today" is the viewer's local day, not the server's.
-      const start = new Date();
+      const start = from ? new Date(`${from}T00:00:00`) : new Date();
       start.setHours(0, 0, 0, 0);
-      const end = new Date();
+      const end = to ? new Date(`${to}T00:00:00`) : new Date();
       end.setHours(23, 59, 59, 999);
       const params = new URLSearchParams({ todayStart: start.toISOString(), todayEnd: end.toISOString() });
       if (branchId) params.set('branchId', branchId);

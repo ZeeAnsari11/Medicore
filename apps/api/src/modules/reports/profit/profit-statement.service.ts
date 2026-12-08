@@ -14,6 +14,8 @@ import { Account, AccountDocument } from '../../accounting/schemas/account.schem
 import { JournalEntry, JournalEntryDocument, LEDGER_VISIBLE_STATUSES } from '../../accounting/schemas/journal-entry.schema';
 import { TenantsService } from '../../tenants/tenants.service';
 import { NOT_PENDING } from '../../sales/not-pending';
+import { ClaimBonusService } from '../claim-bonus/claim-bonus.service';
+import { ClaimDiscountService } from '../claim-discount/claim-discount.service';
 import { round2 } from '../ssr/ssr-rollup';
 import { rangeOf } from '../ssr/tz';
 import type { ProfitStatementQueryDto } from './profit-statement.dto';
@@ -50,6 +52,8 @@ export class ProfitStatementService {
     @InjectModel(Account.name) private readonly accountModel: Model<AccountDocument>,
     @InjectModel(JournalEntry.name) private readonly journalEntryModel: Model<JournalEntryDocument>,
     private readonly tenantsService: TenantsService,
+    private readonly claimBonus: ClaimBonusService,
+    private readonly claimDiscount: ClaimDiscountService,
   ) {}
 
   async statement(tenantId: string, branchId: string | null, dto: ProfitStatementQueryDto): Promise<ProfitStatement> {
@@ -72,13 +76,17 @@ export class ProfitStatementService {
     const productMatch = (path: string, asStrings = false): PipelineStage[] =>
       productOids ? [{ $match: { [path]: { $in: asStrings ? [...productOids, ...productOids.map(String)] : productOids } } }] : [];
 
-    const [sales, returns, stock, expenses, tenant, branch] = await Promise.all([
+    const [sales, returns, stock, expenses, tenant, branch, bonusClaimed, bonusNotClaimed, discountClaimed, discountNotClaimed] = await Promise.all([
       this.salesFigures(tenantOid, branchScope, range, productMatch('items.productId')),
       excludeReturns ? Promise.resolve(0) : this.returnsFigure(tenantOid, branchScope, range, productMatch('items.productId', true)),
       this.stockFigures(tenantOid, branchScope, range, productOids),
       this.expenseLines(tenantId, branchScope, range),
       this.tenantsService.findById(tenantId),
       branchId ? this.branchModel.findOne({ _id: branchId, tenantId: tenantOid }).select('address').lean() : null,
+      this.bonusCp(tenantId, branchId, dto, 'claimed'),
+      this.bonusCp(tenantId, branchId, dto, 'unclaimed'),
+      this.discountAmount(tenantId, branchId, dto, 'claimed'),
+      this.discountAmount(tenantId, branchId, dto, 'unclaimed'),
     ]);
 
     const netSales = round2(sales.gross - sales.discount - returns);
@@ -110,8 +118,37 @@ export class ProfitStatementService {
       grossProfit,
       expenses,
       totalExpenses,
+      bonusClaimedCp: bonusClaimed,
+      bonusNotClaimedCp: bonusNotClaimed,
+      discountClaimed,
+      discountNotClaimed,
       netProfit: round2(grossProfit - totalExpenses),
     };
+  }
+
+  /** Bonus units given in the period at cost price: the Claim Bonus report's own total, so both always agree. */
+  /** Discount given in the period: the Claim Discount report's own total, so both always agree. */
+  private async discountAmount(tenantId: string, branchId: string | null, dto: ProfitStatementQueryDto, status: 'claimed' | 'unclaimed'): Promise<number> {
+    const report = await this.claimDiscount.report(
+      tenantId,
+      branchId,
+      null,
+      { from: dto.from, to: dto.to, manufacturerId: dto.manufacturerId, status },
+      '',
+    );
+    return round2(report.totals.amount);
+  }
+
+  private async bonusCp(tenantId: string, branchId: string | null, dto: ProfitStatementQueryDto, status: 'claimed' | 'unclaimed'): Promise<number> {
+    const report = await this.claimBonus.report(
+      tenantId,
+      branchId,
+      null,
+      { from: dto.from, to: dto.to, manufacturerId: dto.manufacturerId, status },
+      true,
+      '',
+    );
+    return round2(report.totals.valueCp ?? 0);
   }
 
   private async salesFigures(

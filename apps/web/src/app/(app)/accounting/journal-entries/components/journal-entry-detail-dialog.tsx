@@ -1,9 +1,11 @@
 'use client';
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, Badge, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@medicore/ui';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, Badge } from '@medicore/ui';
 import { JournalEntryStatus } from '@medicore/shared-types';
 import type { JournalEntry } from '@medicore/shared-types';
 import { wholeAmount } from '@/lib/whole-amount';
+import { useAccounts } from '@/hooks/use-accounts';
+import { useBranches } from '@/hooks/use-branches';
 
 interface JournalEntryDetailDialogProps {
   entry: JournalEntry | null;
@@ -11,9 +13,19 @@ interface JournalEntryDetailDialogProps {
 }
 
 export function JournalEntryDetailDialog({ entry, onOpenChange }: JournalEntryDetailDialogProps) {
+  const { accounts } = useAccounts();
+  const { branches } = useBranches();
+
+  // A receipt moves money through the Cash account: debit is money in, credit is money out.
+  const cashId = accounts.find((a) => a.systemKey === 'CASH')?.id;
+  const cashLine = entry?.lines.find((l) => l.accountId === cashId);
+  const type = cashLine ? (cashLine.debit > 0 ? 'Cash In' : 'Cash Out') : '—';
+  const amount = cashLine ? Math.max(cashLine.debit, cashLine.credit) : (entry?.totalDebit ?? 0);
+  const branch = branches.find((b) => b.id === entry?.branchId)?.name ?? '—';
+
   return (
     <Dialog open={!!entry} onOpenChange={(open) => !open && onOpenChange(false)}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {entry?.entryNumber}
@@ -24,54 +36,33 @@ export function JournalEntryDetailDialog({ entry, onOpenChange }: JournalEntryDe
         </DialogHeader>
 
         {entry && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <div>
-                <span className="text-muted-foreground">Date: </span>
-                {new Date(entry.entryDate).toLocaleDateString()}
-              </div>
-              <div>
-                <span className="text-muted-foreground">Source: </span>
-                {entry.sourceType.replace(/_/g, ' ')}
-              </div>
-              <div className="col-span-2">
-                <span className="text-muted-foreground">Description: </span>
-                {entry.description}
-              </div>
-              {entry.reversalOfEntryId && (
-                <div className="col-span-2 text-muted-foreground">Reverses entry {entry.reversalOfEntryId}</div>
-              )}
-              {entry.reversedByEntryId && (
-                <div className="col-span-2 text-muted-foreground">Reversed by entry {entry.reversedByEntryId}</div>
-              )}
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <span className="text-muted-foreground">Type: </span>
+              {type}
             </div>
-
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Party</TableHead>
-                  <TableHead className="text-right">Debit</TableHead>
-                  <TableHead className="text-right">Credit</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {entry.lines.map((line, i) => (
-                  <TableRow key={i}>
-                    <TableCell>{line.accountName ?? line.accountId}</TableCell>
-                    <TableCell>{line.partyName ?? '—'}</TableCell>
-                    <TableCell className="text-right tabular-nums">{line.debit > 0 ? wholeAmount(line.debit) : ''}</TableCell>
-                    <TableCell className="text-right tabular-nums">{line.credit > 0 ? wholeAmount(line.credit) : ''}</TableCell>
-                  </TableRow>
-                ))}
-                <TableRow>
-                  <TableCell className="font-medium">Total</TableCell>
-                  <TableCell />
-                  <TableCell className="text-right font-medium tabular-nums">{wholeAmount(entry.totalDebit)}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">{wholeAmount(entry.totalCredit)}</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
+            <div>
+              <span className="text-muted-foreground">Amount: </span>
+              {wholeAmount(amount)}
+            </div>
+            <div>
+              <span className="text-muted-foreground">Date: </span>
+              {new Date(entry.entryDate).toLocaleDateString()}
+            </div>
+            <div>
+              <span className="text-muted-foreground">Branch: </span>
+              {branch}
+            </div>
+            <div className="col-span-2">
+              <span className="text-muted-foreground">Description: </span>
+              {entry.description}
+            </div>
+            {entry.reversalOfEntryId && (
+              <div className="col-span-2 text-muted-foreground">Reverses entry {entry.reversalOfEntryId}</div>
+            )}
+            {entry.reversedByEntryId && (
+              <div className="col-span-2 text-muted-foreground">Reversed by entry {entry.reversedByEntryId}</div>
+            )}
           </div>
         )}
       </DialogContent>

@@ -21,6 +21,11 @@ export interface Metrics {
   voidedValue: number;
   /** Free (bonus) units given less those returned. */
   bonusUnits: number;
+  /** Free units given that were marked as claimed from the manufacturer (shown only, no money effect here). */
+  bonusClaimedUnits: number;
+  /** Discount that can be claimed from manufacturers, and the part already claimed (a flag only, no money effect here). */
+  discountClaimable: number;
+  discountClaimedAmount: number;
   /** Closing quantity (as at the end of the period when stock flows are supplied). */
   closingStock: number;
   opening: number;
@@ -46,6 +51,9 @@ export const zeroMetrics = (): Metrics => ({
   voidedUnits: 0,
   voidedValue: 0,
   bonusUnits: 0,
+  bonusClaimedUnits: 0,
+  discountClaimable: 0,
+  discountClaimedAmount: 0,
   closingStock: 0,
   opening: 0,
   purchased: 0,
@@ -127,6 +135,10 @@ export interface RollupInput {
   /** Free units sold / returned; they cost stock (so count in COGS) but carry no revenue. */
   bonusSold?: BonusBase[];
   bonusReturned?: BonusBase[];
+  /** Free units already marked as claimed (by the date of the sale that gave them). */
+  bonusClaimed?: BonusBase[];
+  /** Discount lines of the sales (net of returns) and whether each is claimed. */
+  discountLines?: Array<BonusBase & { amount: number; claimed: boolean }>;
   stock: StockBase[];
   batchCost: Map<string, number>;
   vendorWeights: Map<string, VendorWeight[]>;
@@ -230,6 +242,18 @@ export function buildCells(input: RollupInput): Map<string, Cell> {
       }
     }
   }
+  for (const b of input.bonusClaimed ?? []) {
+    for (const { vendorId, w } of weightsOf(b.batchId)) {
+      const cell = cellFor(b.productId, vendorId, true)!;
+      touch(cell, b.batchId, b.customerId, { bonusClaimedUnits: b.qty }, w);
+    }
+  }
+  for (const d of input.discountLines ?? []) {
+    for (const { vendorId, w } of weightsOf(d.batchId)) {
+      const cell = cellFor(d.productId, vendorId, true)!;
+      touch(cell, d.batchId, d.customerId, { discountClaimable: d.amount, discountClaimedAmount: d.claimed ? d.amount : 0 }, w);
+    }
+  }
   for (const v of input.voided) {
     for (const { vendorId, w } of weightsOf(v.batchId)) {
       const cell = cellFor(v.productId, vendorId, true)!;
@@ -292,6 +316,10 @@ export interface Derived {
   grossSale: number;
   /** Free (bonus) units given less those returned. */
   bonus: number;
+  /** Whether the free units were claimed from the manufacturer: all of them, not all, or none given. */
+  bonusClaimed: 'yes' | 'no' | null;
+  /** Whether the discount given was claimed from the manufacturers: all of it, not all, or no discount given. */
+  discountClaimed: 'yes' | 'no' | null;
   netSale: number;
   netSaleValue: number;
   /** Not recorded separately yet. */
@@ -333,6 +361,8 @@ export function derive(m: Metrics): Derived {
     totalStock: round2(m.opening + m.purchased),
     grossSale: round2(netUnits),
     bonus: round2(m.bonusUnits),
+    discountClaimed: m.discountClaimable > 0.005 ? (m.discountClaimedAmount >= m.discountClaimable - 0.005 ? 'yes' : 'no') : null,
+    bonusClaimed: m.bonusUnits > 0.0001 ? (m.bonusClaimedUnits >= m.bonusUnits - 0.0001 ? 'yes' : 'no') : null,
     netSale: round2(netUnits),
     netSaleValue: round2(netSales),
     expBrk: 0,

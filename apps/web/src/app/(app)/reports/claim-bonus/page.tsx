@@ -1,11 +1,13 @@
 'use client';
 
 import { Suspense, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { BranchFilter } from '@/components/branch-filter';
 import { StatCards } from '@/components/layout/stat-cards';
+import { ColumnsMenu } from '@/components/layout/columns-menu';
 import {
   Alert,
   Button,
@@ -35,7 +37,7 @@ import { useUrlState } from '@/hooks/use-url-state';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useClaimBonus, useClaimBonusExport, useClaimBonusFilters, useMarkClaimed } from '@/hooks/use-claim-bonus';
-import type { ClaimBonusQuery, ClaimBonusStatus } from '@medicore/shared-types';
+import type { ClaimBonusQuery, ClaimBonusRow, ClaimBonusStatus } from '@medicore/shared-types';
 
 const ALL = '__all__';
 
@@ -58,6 +60,46 @@ const spinner = (
 );
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
+
+const amount = (n?: number) => (n === undefined ? '—' : wholeAmount(n));
+
+interface Col {
+  key: string;
+  label: string;
+  /** CP/TP columns: only with the view-cost permission. */
+  cost?: boolean;
+  right?: boolean;
+  cell: (r: ClaimBonusRow) => React.ReactNode;
+  cellClass?: string;
+}
+
+const COLS: Col[] = [
+  {
+    key: 'claim',
+    label: 'Claim #',
+    cell: (r) =>
+      r.claimNumber === undefined ? (
+        '—'
+      ) : (
+        <Link href={`/reports/claim-bonus/claims/${r.claimNumber}`} className="font-medium text-primary hover:underline">
+          {r.claimNumber}
+        </Link>
+      ),
+  },
+  { key: 'date', label: 'Date', cell: (r) => fmtDate(r.saleDate), cellClass: 'whitespace-nowrap' },
+  { key: 'invoice', label: 'Invoice #', cell: (r) => r.invoiceNumber },
+  { key: 'customer', label: 'Customer', cell: (r) => r.customerName ?? 'Walk-in' },
+  { key: 'product', label: 'Product', cell: (r) => r.productName, cellClass: 'font-medium' },
+  { key: 'packing', label: 'Packing', cell: (r) => r.packing ?? '—' },
+  { key: 'batch', label: 'Batch #', cell: (r) => r.batchNumber, cellClass: 'text-muted-foreground' },
+  { key: 'expiry', label: 'Expiry', cell: (r) => (r.expiry ? fmtDate(r.expiry) : '—'), cellClass: 'whitespace-nowrap' },
+  { key: 'qty', label: 'Bonus qty', right: true, cell: (r) => r.quantity, cellClass: 'font-medium' },
+  { key: 'cp', label: 'CP', cost: true, right: true, cell: (r) => amount(r.cp) },
+  { key: 'vcp', label: 'Value at CP', cost: true, right: true, cell: (r) => amount(r.valueCp) },
+  { key: 'tp', label: 'TP', cost: true, right: true, cell: (r) => amount(r.tp) },
+  { key: 'vtp', label: 'Value at TP', cost: true, right: true, cell: (r) => amount(r.valueTp) },
+  { key: 'vendor', label: 'Vendor', cell: (r) => r.vendors.join(', ') || '—' },
+];
 
 export default function ClaimBonusPage() {
   return (
@@ -96,6 +138,7 @@ function ClaimBonusContent() {
   const { report, isLoading, isFetching, error } = useClaimBonus(query, !rangeInvalid);
   const canMark = has('claim_bonus:update');
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
 
   // Only unclaimed rows can be picked; anything no longer on the report drops out of the selection.
   const pickable = useMemo(() => (report?.rows ?? []).filter((r) => !r.claimed), [report]);
@@ -109,7 +152,19 @@ function ClaimBonusContent() {
     });
   const activePreset = PRESETS.find((p) => p.range().from === from && p.range().to === to)?.key;
   const withValues = !!report?.canViewCost;
-  const columnCount = 10 + (withValues ? 4 : 0) + (canMark ? 1 : 0);
+  const cols = COLS.filter((c) => !c.cost || withValues);
+  const shown = cols.filter((c) => !hidden.has(c.key));
+  const columnCount = shown.length + (canMark ? 1 : 0);
+  // Group and grand totals: the label sits in the first shown column unless that column carries a total itself.
+  const labelKey = shown.find((c) => c.key !== 'claim')?.key;
+  const totalCell = (c: Col, _i: number, label: string, t: { quantity: number; valueCp?: number; valueTp?: number }) => {
+    const value = c.key === 'qty' ? t.quantity : c.key === 'vcp' && withValues ? wholeAmount(t.valueCp ?? 0) : c.key === 'vtp' && withValues ? wholeAmount(t.valueTp ?? 0) : null;
+    return (
+      <TableCell key={c.key} className={c.right ? 'text-right' : undefined}>
+        {value ?? (c.key === labelKey ? label : null)}
+      </TableCell>
+    );
+  };
 
   return (
     <div>
@@ -117,7 +172,11 @@ function ClaimBonusContent() {
         title="Claim Bonus"
         description="Bonus units given to customers on sales, to claim back from the manufacturer."
         actions={
-          has('claim_bonus:export') && (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" asChild>
+              <Link href="/reports/claim-bonus/claims">Claims</Link>
+            </Button>
+            {has('claim_bonus:export') && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={!report || rangeInvalid}>
@@ -129,7 +188,8 @@ function ClaimBonusContent() {
                 <DropdownMenuItem onSelect={() => exportReport(query, 'xlsx', `claim-bonus-${from}-to-${to}`)}>Excel (.xlsx)</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          )
+            )}
+          </div>
         }
       />
 
@@ -215,43 +275,37 @@ function ClaimBonusContent() {
             ]}
           />
 
-          {canMark && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-muted-foreground">
-                {selected.length > 0 ? `${selected.length} line${selected.length === 1 ? '' : 's'} selected` : 'Tick the lines you are claiming, then mark them as claimed.'}
-              </p>
-              <Button
-                disabled={selected.length === 0 || markClaimed.isPending}
-                onClick={() => markClaimed.mutate({ keys: selected.map((r) => r.key) }, { onSuccess: () => setPicked(new Set()) })}
-              >
-                {markClaimed.isPending ? 'Saving...' : 'Mark as claimed'}
-              </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              {canMark
+                ? selected.length > 0
+                  ? `${selected.length} line${selected.length === 1 ? '' : 's'} selected`
+                  : 'Tick the lines you are claiming, then mark them as claimed.'
+                : ''}
+            </p>
+            <div className="flex items-center gap-2">
+              <ColumnsMenu columns={cols} hidden={hidden} onChange={setHidden} />
+              {canMark && (
+                <Button
+                  disabled={selected.length === 0 || markClaimed.isPending}
+                  onClick={() => markClaimed.mutate({ keys: selected.map((r) => r.key) }, { onSuccess: () => setPicked(new Set()) })}
+                >
+                  {markClaimed.isPending ? 'Saving...' : 'Mark as claimed'}
+                </Button>
+              )}
             </div>
-          )}
+          </div>
 
           <div className="overflow-x-auto rounded-md border">
             <Table className="[&_th]:h-9 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-xs [&_th]:text-xs">
               <TableHeader>
                 <TableRow>
                   {canMark && <TableHead className="w-8" />}
-                  <TableHead>Date</TableHead>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Packing</TableHead>
-                  <TableHead>Batch #</TableHead>
-                  <TableHead>Expiry</TableHead>
-                  <TableHead className="text-right">Bonus qty</TableHead>
-                  {withValues && (
-                    <>
-                      <TableHead className="text-right">CP</TableHead>
-                      <TableHead className="text-right">Value at CP</TableHead>
-                      <TableHead className="text-right">TP</TableHead>
-                      <TableHead className="text-right">Value at TP</TableHead>
-                    </>
-                  )}
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Claim #</TableHead>
+                  {shown.map((c) => (
+                    <TableHead key={c.key} className={c.right ? 'text-right' : undefined}>
+                      {c.label}
+                    </TableHead>
+                  ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -267,17 +321,8 @@ function ClaimBonusContent() {
                 ))}
                 {report.groups.length > 1 && (
                   <TableRow className="bg-muted/50 font-semibold">
-                    <TableCell colSpan={(canMark ? 1 : 0) + 7}>Grand Total</TableCell>
-                    <TableCell className="text-right">{report.totals.quantity}</TableCell>
-                    {withValues && (
-                      <>
-                        <TableCell />
-                        <TableCell className="text-right">{wholeAmount(report.totals.valueCp ?? 0)}</TableCell>
-                        <TableCell />
-                        <TableCell className="text-right">{wholeAmount(report.totals.valueTp ?? 0)}</TableCell>
-                      </>
-                    )}
-                    <TableCell colSpan={2} />
+                    {canMark && <TableCell />}
+                    {shown.map((c, i) => totalCell(c, i, 'Grand Total', report.totals))}
                   </TableRow>
                 )}
               </TableBody>
@@ -304,38 +349,16 @@ function ClaimBonusContent() {
                 {!r.claimed && <Checkbox checked={picked.has(r.key)} onCheckedChange={() => toggle(r.key)} aria-label={`Select invoice ${r.invoiceNumber}`} />}
               </TableCell>
             )}
-            <TableCell className="whitespace-nowrap">{fmtDate(r.saleDate)}</TableCell>
-            <TableCell>{r.invoiceNumber}</TableCell>
-            <TableCell>{r.customerName ?? 'Walk-in'}</TableCell>
-            <TableCell className="font-medium">{r.productName}</TableCell>
-            <TableCell>{r.packing ?? '—'}</TableCell>
-            <TableCell className="text-muted-foreground">{r.batchNumber}</TableCell>
-            <TableCell className="whitespace-nowrap">{r.expiry ? fmtDate(r.expiry) : '—'}</TableCell>
-            <TableCell className="text-right font-medium">{r.quantity}</TableCell>
-            {withValues && (
-              <>
-                <TableCell className="text-right">{r.cp === undefined ? '—' : wholeAmount(r.cp)}</TableCell>
-                <TableCell className="text-right">{r.valueCp === undefined ? '—' : wholeAmount(r.valueCp)}</TableCell>
-                <TableCell className="text-right">{r.tp === undefined ? '—' : wholeAmount(r.tp)}</TableCell>
-                <TableCell className="text-right">{r.valueTp === undefined ? '—' : wholeAmount(r.valueTp)}</TableCell>
-              </>
-            )}
-            <TableCell>{r.vendors.join(', ') || '—'}</TableCell>
-            <TableCell>{r.claimNumber ?? '—'}</TableCell>
+            {shown.map((c) => (
+              <TableCell key={c.key} className={[c.right ? 'text-right' : '', c.cellClass ?? ''].join(' ').trim() || undefined}>
+                {c.cell(r)}
+              </TableCell>
+            ))}
           </TableRow>
         ))}
         <TableRow className="font-semibold">
-          <TableCell colSpan={(canMark ? 1 : 0) + 7}>Total: {group.manufacturerName}</TableCell>
-          <TableCell className="text-right">{group.quantity}</TableCell>
-          {withValues && (
-            <>
-              <TableCell />
-              <TableCell className="text-right">{wholeAmount(group.valueCp ?? 0)}</TableCell>
-              <TableCell />
-              <TableCell className="text-right">{wholeAmount(group.valueTp ?? 0)}</TableCell>
-            </>
-          )}
-          <TableCell colSpan={2} />
+          {canMark && <TableCell />}
+          {shown.map((c, i) => totalCell(c, i, `Total: ${group.manufacturerName}`, group))}
         </TableRow>
       </>
     );

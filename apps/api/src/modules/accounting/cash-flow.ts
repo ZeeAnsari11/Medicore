@@ -14,7 +14,7 @@ const CASH_FLOW_KINDS: Record<string, { section: CashFlowSection; label: string 
   PURCHASE_RETURN: { section: 'OPERATING', label: 'Refunds from vendors' },
   PAYMENT_MADE: { section: 'OPERATING', label: 'Paid to vendors' },
   EXPENSE: { section: 'OPERATING', label: 'Expenses' },
-  MANUAL: { section: 'OPERATING', label: 'Manual journal entries' },
+  MANUAL: { section: 'OPERATING', label: 'General Receipts' },
   OPENING_BALANCE: { section: 'FINANCING', label: 'Opening balances' },
   LOAN: { section: 'FINANCING', label: 'Loans received' },
   LOAN_REPAYMENT: { section: 'FINANCING', label: 'Loan repayments (principal and interest)' },

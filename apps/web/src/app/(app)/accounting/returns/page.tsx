@@ -1,6 +1,8 @@
 'use client';
 
 import { Suspense, useMemo, useState } from 'react';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { AlertCircle } from 'lucide-react';
 import { DateRangeFilter, StatCards, inDateRange } from '@/components/layout/stat-cards';
 import { ReportButton } from '@/components/layout/report-button';
@@ -54,6 +56,28 @@ export default function ReturnsPage() {
   const [range, setRange] = useState({ from: '', to: '' });
   const history = useMemo(() => allHistory.filter((r) => inDateRange(r.returnDate, range.from, range.to)), [allHistory, range]);
   const shown = useShownRows(history);
+
+  // An unfinished return is kept when you leave for another menu, and comes back when you return.
+  const draft = useDialogDraft(
+    'return',
+    true,
+    { mode, invoiceId, reason, returnDate, quantities },
+    (saved) => {
+      setMode(saved.mode);
+      setInvoiceId(saved.invoiceId);
+      setReason(saved.reason);
+      setReturnDate(saved.returnDate);
+      setQuantities(saved.quantities);
+    },
+    (v) => !v.invoiceId && !v.reason.trim() && !Object.values(v.quantities).some((q) => q > 0),
+  );
+  const discardDraft = () => {
+    draft.clear();
+    setInvoiceId('');
+    setReason('');
+    setReturnDate(todayISO());
+    setQuantities({});
+  };
 
   const handleModeChange = (next: Mode) => {
     setMode(next);
@@ -118,6 +142,7 @@ export default function ReturnsPage() {
       if (items.length === 0) return;
       await createPurchaseReturn({ purchaseId: invoiceId, items, reason: reason || undefined, returnDate });
     }
+    draft.clear();
     setInvoiceId('');
     setQuantities({});
     setReason('');
@@ -154,6 +179,12 @@ export default function ReturnsPage() {
         title="Returns"
         description="Return sold or purchased stock, with cumulative quantity tracking so the same stock can never be returned twice."
       />
+
+      {draft.resumed && (
+        <div className="mb-4">
+          <DraftNotice what="return" onDiscard={discardDraft} />
+        </div>
+      )}
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex overflow-hidden rounded-md border">

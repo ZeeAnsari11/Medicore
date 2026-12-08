@@ -17,6 +17,11 @@ export class ClaimBonusExportQueryDto extends ClaimBonusQueryDto {
   @IsIn(['pdf', 'xlsx']) format: 'pdf' | 'xlsx';
 }
 
+export class ClaimExportQueryDto {
+  @IsIn(['pdf', 'xlsx']) format: 'pdf' | 'xlsx';
+  @IsOptional() @IsMongoId() branchId?: string;
+}
+
 export class CreateBonusClaimDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2000) @IsString({ each: true }) keys: string[];
 

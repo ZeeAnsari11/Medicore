@@ -3,6 +3,8 @@
 import { useMutation } from '@tanstack/react-query';
 import type {
   BonusClaimCreated,
+  BonusClaimDetail,
+  BonusClaimSummary,
   ClaimBonusFilters,
   ClaimBonusQuery,
   ClaimBonusReport,
@@ -38,6 +40,23 @@ export function useClaimBonus(q: ClaimBonusQuery, enabled: boolean) {
   return { report: result.data, isLoading: result.isLoading, isFetching: result.isFetching, error: result.error as Error | null };
 }
 
+export function useBonusClaims(branchId: string | null) {
+  const result = useTenantQuery({
+    queryKey: [...KEY, 'claims', branchId],
+    queryFn: () => apiFetch<BonusClaimSummary[]>(`/reports/claim-bonus/claims${branchId ? `?branchId=${branchId}` : ''}`),
+  });
+  return { claims: result.data ?? [], isLoading: result.isLoading, error: result.error as Error | null };
+}
+
+export function useBonusClaim(claimNumber: number, branchId: string | null) {
+  const result = useTenantQuery({
+    queryKey: [...KEY, 'claim', claimNumber, branchId],
+    queryFn: () => apiFetch<BonusClaimDetail>(`/reports/claim-bonus/claims/${claimNumber}${branchId ? `?branchId=${branchId}` : ''}`),
+    enabled: Number.isInteger(claimNumber),
+  });
+  return { claim: result.data, isLoading: result.isLoading, error: result.error as Error | null };
+}
+
 export function useMarkClaimed(branchId: string | null) {
   const queryClient = useTenantQueryClient();
   return useMutation({
@@ -49,6 +68,31 @@ export function useMarkClaimed(branchId: string | null) {
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not mark the bonus as claimed'),
   });
+}
+
+export function useClaimExport() {
+  return async (claimNumber: number, branchId: string | null, format: 'pdf' | 'xlsx') => {
+    const tab = format === 'pdf' ? window.open('', '_blank') : null;
+    try {
+      const blob = await apiFetchBlob(`/reports/claim-bonus/claims/${claimNumber}/export?${query({ format, branchId: branchId ?? undefined })}`);
+      const url = URL.createObjectURL(blob);
+      if (tab) {
+        tab.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } else {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `claim-${claimNumber}.${format}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+    } catch (err) {
+      tab?.close();
+      toast.error(err instanceof ApiError ? err.message : 'Export failed');
+    }
+  };
 }
 
 export function useClaimBonusExport() {

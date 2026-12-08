@@ -26,6 +26,7 @@ import {
 import { TopbarContent, useTopbarRoom } from '@/components/layout/topbar-slot';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { usePurchases, useVendorAdvance } from '@/hooks/use-purchases';
+import { useFormDraft } from '@/hooks/use-form-draft';
 import { useVendors } from '@/hooks/use-vendors';
 import { useVendorProductsForVendor } from '@/hooks/use-vendor-products';
 import { useProducts } from '@/hooks/use-products';
@@ -46,6 +47,14 @@ interface PurchaseFormValues {
   purchaseDate: string;
   paymentStatus: PaymentStatus;
   amountPaid: number;
+}
+
+/** What is kept when a new purchase is left unfinished (the entry row excluded: only added lines and the header fields). */
+interface PurchaseDraft {
+  values: PurchaseFormValues;
+  lines: PurchaseLine[];
+  branch: string;
+  rateBasis: PurchaseRateBasis;
 }
 
 /** Lines of an existing purchase, one per item. */
@@ -115,6 +124,54 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
   const vendorId = watch('vendorId');
   const purchaseDate = watch('purchaseDate');
   const paymentStatus = watch('paymentStatus');
+
+  // An unfinished new purchase is kept as a draft: leave for another menu and come back to find it as it was.
+  const draft = useFormDraft<PurchaseDraft>('purchase', !editPurchase);
+  const [draftReady, setDraftReady] = useState(false);
+  const [resumed, setResumed] = useState(false);
+  const invoiceNo = watch('vendorInvoiceNumber');
+  const draftAmountPaid = watch('amountPaid');
+  // Resume the draft once, as soon as the user is known.
+  useEffect(() => {
+    if (!draft.enabled || draftReady) return;
+    const saved = draft.read();
+    if (saved && (saved.lines.length > 0 || saved.values.vendorId)) {
+      setPickedBranch(saved.branch);
+      setRateBasis(saved.rateBasis);
+      setLines(saved.lines);
+      reset(saved.values);
+      setResumed(true);
+    }
+    setDraftReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.enabled, draftReady]);
+  useEffect(() => {
+    if (!draft.enabled || !draftReady) return;
+    const empty = lines.length === 0 && !vendorId && !(invoiceNo ?? '').trim();
+    draft.write(
+      empty
+        ? null
+        : {
+            values: { vendorId, vendorInvoiceNumber: invoiceNo, purchaseDate, paymentStatus, amountPaid: Number(draftAmountPaid) || 0 },
+            lines,
+            branch: pickedBranch,
+            rateBasis,
+          },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.enabled, draftReady, lines, vendorId, invoiceNo, purchaseDate, paymentStatus, draftAmountPaid, pickedBranch, rateBasis]);
+
+  // Throws the draft away and starts the form again from empty.
+  const discardDraft = () => {
+    reset(freshFormValues());
+    setLines([]);
+    setEditing(null);
+    setPickedBranch('');
+    setRateBasis('TP');
+    setResumed(false);
+    setResetToken((t) => t + 1);
+    draft.clear();
+  };
 
   // Only products linked (and active) for the selected vendor can be received.
   const { vendorProducts } = useVendorProductsForVendor(vendorId || null);
@@ -474,7 +531,16 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6">
+      {resumed && (
+        <Alert className="mb-3 flex items-center justify-between gap-3">
+          <span>Resumed your unfinished purchase.</span>
+          <Button type="button" variant="outline" size="sm" onClick={discardDraft}>
+            Discard draft
+          </Button>
+        </Alert>
+      )}
+
+      <form onSubmit={handleSubmit(onSubmit)} className="-mt-2 space-y-3 sm:-mt-3 sm:space-y-4">
         {/* Below xl the top bar has no room for these, so they sit above the line items instead. */}
         <CollapsibleSection
           className={`rounded-lg border p-2 sm:p-3 ${headerFits ? 'hidden' : ''}`}
@@ -495,7 +561,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
           {renderPurchaseFields(false)}
         </CollapsibleSection>
 
-        <div className="space-y-3">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Label>Line items</Label>
             <div role="radiogroup" aria-label="Rate basis" className="flex items-center gap-4 text-sm">
@@ -606,7 +672,15 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         </div>
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={goToPurchases}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              // Cancel means "abandon this purchase": the draft goes too (the back arrow keeps it).
+              draft.clear(true);
+              goToPurchases();
+            }}
+          >
             Cancel
           </Button>
           <Button type="submit" disabled={isSaving || !branchId || lines.length === 0}>

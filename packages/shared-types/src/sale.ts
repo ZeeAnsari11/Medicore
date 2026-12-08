@@ -26,6 +26,8 @@ export interface SaleItem {
   bonusQuantity?: number;
   /** Batches the bonus units were taken from. */
   bonusAllocations?: SaleBatchAllocation[];
+  /** This line came from a delivery challan: its stock was taken out when the challan was made, so the sale did not take it again. */
+  fromChallan?: boolean;
   /** The product's current description and packing, added on the detail response for the invoice (absent when empty). */
   productDescription?: string;
   packing?: string;
@@ -123,7 +125,10 @@ export interface CreateSaleRequest {
   /** Pay (part of) the invoice from the customer's advance; the server decides the amount. */
   applyAdvance?: boolean;
   saleDate?: string;
+  /** Lines added on this sale; the lines of the delivery challans below are added by the server. May be empty when challans are given. */
   items: CreateSaleItemRequest[];
+  /** Open delivery challans of this customer to put into the sale (their stock is already out, so it is not taken again). */
+  deliveryChallanIds?: string[];
 }
 
 /** What a cashier needs to offer a customer's advance on a new invoice. */

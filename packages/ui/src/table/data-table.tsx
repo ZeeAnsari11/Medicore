@@ -60,6 +60,10 @@ export interface DataTableProps<TData, TValue> {
   onClearFilters?: () => void;
   /** For pages that already render their own Clear filters button. */
   hideClearFilters?: boolean;
+  /** Keeps "Rows per page" right after the other filters instead of pushing it to the far right. */
+  rowsPerPageInline?: boolean;
+  /** Replaces the search box's width classes (default max-w-sm), for filter rows that are already full. */
+  searchClassName?: string;
   /**
    * Called with the rows left after the table's own search (all pages, not just the visible one), so a report can match
    * what the person searched for. Pass a stable function (e.g. from useShownRows).
@@ -86,6 +90,8 @@ export function DataTable<TData, TValue>({
   filtersActive,
   onClearFilters,
   hideClearFilters,
+  rowsPerPageInline,
+  searchClassName,
   onFilteredRowsChange,
   defaultHiddenColumns,
 }: DataTableProps<TData, TValue>) {
@@ -140,7 +146,7 @@ export function DataTable<TData, TValue>({
           placeholder={searchPlaceholder}
           value={searchValue}
           onChange={(e) => setSearchValue(e.target.value)}
-          className="max-w-sm max-md:min-w-0 max-md:flex-1"
+          className={`${searchClassName ?? 'max-w-sm'} max-md:min-w-0 max-md:flex-1`}
         />
           {hasFilterControls && (
           <FilterPanel activeCount={filtersActive ? 1 : 0}>
@@ -159,7 +165,7 @@ export function DataTable<TData, TValue>({
               </Button>
             )}
             {pageSizeOptions && !pagination && (
-              <div className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+              <div className={`${rowsPerPageInline ? '' : 'ml-auto '}flex items-center gap-2 text-sm text-muted-foreground`}>
                 <span>Rows per page</span>
                 <Select
                   value={String(table.getState().pagination.pageSize)}

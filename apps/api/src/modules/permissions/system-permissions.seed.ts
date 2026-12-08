@@ -297,7 +297,25 @@ export const SYSTEM_PERMISSION_SEED: Array<{
     name: 'View Claim Bonus CP/TP values',
     description: 'See cost and trade price values in the Claim Bonus report',
     module: 'Reports',
+  },  {
+    key: 'claim_discount:read',
+    name: 'View Claim Discount',
+    description: 'See the discount given to customers that can be claimed from manufacturers',
+    module: 'Reports',
   },
+  {
+    key: 'claim_discount:export',
+    name: 'Export Claim Discount',
+    description: 'Download the Claim Discount report as PDF or Excel',
+    module: 'Reports',
+  },
+  {
+    key: 'claim_discount:update',
+    name: 'Mark discount as claimed',
+    description: 'Mark discount lines as claimed from a manufacturer',
+    module: 'Reports',
+  },
+
   {
     key: 'accounting:read',
     name: 'View accounting',

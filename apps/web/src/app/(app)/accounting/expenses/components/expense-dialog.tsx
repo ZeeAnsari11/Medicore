@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { AlertCircle } from 'lucide-react';
 import {
   Dialog,
@@ -73,6 +75,24 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
     null,
   );
 
+  // What was typed is kept if the dialog is closed without saving, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    'expense',
+    open,
+    { categoryId, subCategoryId, amount, expenseDate, paymentMethod, paidFromPicked, description, reference },
+    (saved) => {
+      setCategoryId(saved.categoryId);
+      setSubCategoryId(saved.subCategoryId);
+      setAmount(saved.amount);
+      setExpenseDate(saved.expenseDate);
+      setPaymentMethod(saved.paymentMethod);
+      setPaidFromPicked(saved.paidFromPicked);
+      setDescription(saved.description);
+      setReference(saved.reference);
+    },
+    (v) => !v.categoryId && !v.amount && !v.description.trim() && !v.reference,
+  );
+
   const resetForm = () => {
     setCategoryId('');
     setSubCategoryId('');
@@ -137,6 +157,7 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
       description: description.trim(),
       reference: reference || undefined,
     });
+    draft.clear();
     resetForm();
     onOpenChange(false);
   };
@@ -162,6 +183,8 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
               </span>
             </Alert>
           )}
+
+          {draft.resumed && <DraftNotice what="expense" onDiscard={() => { draft.clear(); resetForm(); }} />}
 
           <div className="space-y-6 pt-2">
             <section className="space-y-3">
@@ -327,7 +350,7 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => { draft.clear(); handleOpenChange(false); }}>
               Cancel
             </Button>
             <Button type="button" disabled={!canSubmit || isCreating} onClick={handleSubmit}>

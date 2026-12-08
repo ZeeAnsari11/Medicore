@@ -9,6 +9,7 @@ import {
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { Sale, SaleDocument } from './schemas/sale.schema';
+import { DeliveryChallan, DeliveryChallanDocument } from './schemas/delivery-challan.schema';
 import { Batch, BatchDocument } from '../inventory/schemas/batch.schema';
 import { StockMovement, StockMovementDocument } from '../inventory/schemas/stock-movement.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
@@ -57,7 +58,7 @@ import type {
 /** Most sales one PDF report lists; the totals always cover every match. */
 const SALES_REPORT_LIMIT = 2000;
 
-interface PlannedLine {
+export interface PlannedLine {
   productId: string;
   productName: string;
   quantity: number;
@@ -73,6 +74,45 @@ interface PlannedLine {
   /** Free units on top of `quantity`, and the batches they come from. */
   bonusQuantity: number;
   bonusAllocations: AllocationLine[];
+  /** Came from a delivery challan: its stock is already out, so nothing is taken for it. */
+  fromChallan?: boolean;
+}
+
+/** A stored line (of a delivery challan or an invoice) as a planned line: same prices and batches, no stock to take. */
+export function plannedFromItem(item: {
+  productId: Types.ObjectId | string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  discountPercent?: number;
+  taxPercent?: number;
+  allocationMode: string;
+  batchAllocations: AllocationLine[];
+  bonusQuantity?: number;
+  bonusAllocations?: AllocationLine[];
+}): PlannedLine {
+  // The same whole-rupee steps as planItems, so the line total is exactly what was printed on the challan.
+  const lineSubtotal = roundWhole(item.quantity * item.unitPrice);
+  const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+  const taxable = lineSubtotal - lineDiscount;
+  const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
+  const copy = (a: AllocationLine): AllocationLine => ({ batchId: a.batchId, batchNumber: a.batchNumber, expiryDate: a.expiryDate, quantity: a.quantity });
+  return {
+    productId: item.productId.toString(),
+    productName: item.productName,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    discountPercent: item.discountPercent,
+    taxPercent: item.taxPercent,
+    lineSubtotal,
+    lineDiscount,
+    lineTax,
+    lineTotal: taxable + lineTax,
+    allocationMode: item.allocationMode as PlannedLine['allocationMode'],
+    allocations: item.batchAllocations.map(copy),
+    bonusQuantity: item.bonusQuantity ?? 0,
+    bonusAllocations: (item.bonusAllocations ?? []).map(copy),
+  };
 }
 
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
@@ -94,6 +134,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
     @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @InjectModel(DeliveryChallan.name) private readonly challanModel: Model<DeliveryChallanDocument>,
     @InjectConnection() private readonly connection: Connection,
     private readonly sequenceService: SequenceService,
     private readonly batchAllocationService: BatchAllocationService,
@@ -361,7 +402,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   }
 
   /** Pass 1: plan every line (pure reads), aggregating every failure into one error. */
-  private async planItems(
+  async planItems(
     tenantId: string,
     branchId: string,
     items: CreateSaleDto['items'],
@@ -462,8 +503,54 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     return planned;
   }
 
+  /** A planned line as stored on an invoice or a delivery challan. */
+  storedItem(l: PlannedLine, priceFlagged?: boolean) {
+    const copy = (a: AllocationLine) => ({ batchId: a.batchId, batchNumber: a.batchNumber, expiryDate: a.expiryDate, quantity: a.quantity });
+    return {
+      productId: new Types.ObjectId(l.productId),
+      productName: l.productName,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      priceFlagged,
+      discountPercent: l.discountPercent,
+      taxPercent: l.taxPercent,
+      lineTotal: l.lineTotal,
+      allocationMode: l.allocationMode,
+      batchAllocations: l.allocations.map(copy),
+      bonusQuantity: l.bonusQuantity,
+      bonusAllocations: l.bonusAllocations.map(copy),
+      ...(l.fromChallan ? { fromChallan: true } : {}),
+    };
+  }
+
+  /** The OPEN delivery challans of this customer, in this branch; anything else is refused. */
+  private async loadOpenChallans(
+    tenantId: string,
+    branchId: string,
+    customerId: string | undefined,
+    ids: string[],
+    session: ClientSession,
+  ): Promise<DeliveryChallanDocument[]> {
+    const unique = [...new Set(ids)];
+    if (!customerId) throw new BadRequestException('Choose the customer of the delivery challan');
+    const challans = await this.challanModel
+      .find({
+        _id: { $in: unique },
+        tenantId: new Types.ObjectId(tenantId),
+        branchId: new Types.ObjectId(branchId),
+        customerId,
+        status: 'OPEN',
+        deletedAt: null,
+      })
+      .session(session);
+    if (challans.length !== unique.length) {
+      throw new ConflictException('A delivery challan is no longer open for this customer. Refresh and try again.');
+    }
+    return challans;
+  }
+
   /** Pass 2: apply every allocation with a guarded conditional update, writing the SALE_OUT movements. */
-  private async applyPlan(
+  async applyPlan(
     tenantId: string,
     branchId: string,
     userId: string,
@@ -613,9 +700,18 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           if (!customer) throw new NotFoundException('Customer not found');
         }
 
-        const planned = await this.planItems(tenantId, branchId, dto.items, session, isAdmin);
-        const priceFlags = await this.priceFlags(tenantId, branchId, dto.customerId, planned);
-        await this.applyPlan(tenantId, branchId, userId, planned, session);
+        // Lines of delivery challans come with their stock already out: they are added to the sale as they are, and only
+        // the lines added now are planned and taken from stock.
+        const challans = dto.deliveryChallanIds?.length
+          ? await this.loadOpenChallans(tenantId, branchId, dto.customerId, dto.deliveryChallanIds, session)
+          : [];
+        const challanLines = challans.flatMap((c) => c.items.map((item) => ({ ...plannedFromItem(item as never), fromChallan: true })));
+        if (dto.items.length + challanLines.length === 0) throw new BadRequestException('Add at least one item');
+        const newLines = await this.planItems(tenantId, branchId, dto.items, session, isAdmin);
+        const newFlags = await this.priceFlags(tenantId, branchId, dto.customerId, newLines);
+        await this.applyPlan(tenantId, branchId, userId, newLines, session);
+        const planned = [...challanLines, ...newLines];
+        const priceFlags = [...challanLines.map(() => false), ...newFlags];
 
         const subtotal = planned.reduce((sum, l) => sum + l.lineSubtotal, 0);
         const discountTotal = planned.reduce((sum, l) => sum + l.lineDiscount, 0);
@@ -676,30 +772,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
               invoiceNumber,
               orderNumber,
               status: pending ? SaleStatus.PENDING : SaleStatus.CONFIRMED,
-              items: planned.map((l, i) => ({
-                productId: new Types.ObjectId(l.productId),
-                productName: l.productName,
-                quantity: l.quantity,
-                unitPrice: l.unitPrice,
-                priceFlagged: priceFlags[i],
-                discountPercent: l.discountPercent,
-                taxPercent: l.taxPercent,
-                lineTotal: l.lineTotal,
-                allocationMode: l.allocationMode,
-                batchAllocations: l.allocations.map((a) => ({
-                  batchId: a.batchId,
-                  batchNumber: a.batchNumber,
-                  expiryDate: a.expiryDate,
-                  quantity: a.quantity,
-                })),
-                bonusQuantity: l.bonusQuantity,
-                bonusAllocations: l.bonusAllocations.map((a) => ({
-                  batchId: a.batchId,
-                  batchNumber: a.batchNumber,
-                  expiryDate: a.expiryDate,
-                  quantity: a.quantity,
-                })),
-              })),
+              items: planned.map((l, i) => this.storedItem(l, priceFlags[i])),
               subtotal,
               discountTotal,
               taxTotal,
@@ -720,6 +793,17 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           ],
           { session },
         );
+
+        if (challans.length > 0) {
+          const closed = await this.challanModel.updateMany(
+            { _id: { $in: challans.map((c) => c._id) }, status: 'OPEN' },
+            { $set: { status: 'INVOICED', saleId: created.id } },
+            { session },
+          );
+          if (closed.modifiedCount !== challans.length) {
+            throw new ConflictException('A delivery challan was just used by another sale. Refresh and try again.');
+          }
+        }
 
         if (!pending) {
           await this.postingService.postSaleEntry({
@@ -830,8 +914,13 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
 
         const before = this.auditSnapshot(sale);
 
+        // Lines that came from a delivery challan stay exactly as they are: their stock was taken by the challan.
+        const keptLines = sale.items.filter((item) => item.fromChallan).map((item) => ({ ...plannedFromItem(item as never), fromChallan: true }));
+        const keptItems = sale.items.filter((item) => item.fromChallan);
+        if (dto.items.length + keptLines.length === 0) throw new BadRequestException('Add at least one item');
+
         // Put the old stock back so the new plan does not compete with this sale's own batches.
-        for (const item of sale.items) {
+        for (const item of sale.items.filter((i) => !i.fromChallan)) {
           for (const allocation of allocationsOf(item)) {
             await this.batchModel.updateOne(
               { _id: allocation.batchId },
@@ -858,39 +947,17 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           }
         }
 
-        const planned = await this.planItems(tenantId, saleBranchId, dto.items, session, isAdmin);
-        const priceFlags = await this.priceFlags(tenantId, saleBranchId, sale.customerId?.toString(), planned, sale.id);
-        await this.applyPlan(tenantId, saleBranchId, userId, planned, session, sale.id);
+        const newLines = await this.planItems(tenantId, saleBranchId, dto.items, session, isAdmin);
+        const newFlags = await this.priceFlags(tenantId, saleBranchId, sale.customerId?.toString(), newLines, sale.id);
+        await this.applyPlan(tenantId, saleBranchId, userId, newLines, session, sale.id);
+        const planned = [...keptLines, ...newLines];
 
         const subtotal = planned.reduce((sum, l) => sum + l.lineSubtotal, 0);
         const discountTotal = planned.reduce((sum, l) => sum + l.lineDiscount, 0);
         const taxTotal = planned.reduce((sum, l) => sum + l.lineTax, 0);
         const grandTotal = planned.reduce((sum, l) => sum + l.lineTotal, 0);
 
-        sale.items = planned.map((l, i) => ({
-          productId: new Types.ObjectId(l.productId),
-          productName: l.productName,
-          quantity: l.quantity,
-          unitPrice: l.unitPrice,
-          priceFlagged: priceFlags[i],
-          discountPercent: l.discountPercent,
-          taxPercent: l.taxPercent,
-          lineTotal: l.lineTotal,
-          allocationMode: l.allocationMode,
-          batchAllocations: l.allocations.map((a) => ({
-            batchId: a.batchId,
-            batchNumber: a.batchNumber,
-            expiryDate: a.expiryDate,
-            quantity: a.quantity,
-          })),
-          bonusQuantity: l.bonusQuantity,
-          bonusAllocations: l.bonusAllocations.map((a) => ({
-            batchId: a.batchId,
-            batchNumber: a.batchNumber,
-            expiryDate: a.expiryDate,
-            quantity: a.quantity,
-          })),
-        })) as typeof sale.items;
+        sale.items = [...keptItems, ...newLines.map((l, i) => this.storedItem(l, newFlags[i]))] as typeof sale.items;
         sale.subtotal = subtotal;
         sale.discountTotal = discountTotal;
         sale.taxTotal = taxTotal;
@@ -1308,7 +1375,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         const orders = await this.loadPendingOrders(tenantId, branchId, saleIds, session);
         processed = 0;
         for (const sale of orders) {
-          for (const item of sale.items) {
+          // Lines from a delivery challan keep their stock out: the challan opens again for the customer.
+          for (const item of sale.items.filter((i) => !i.fromChallan)) {
             for (const allocation of allocationsOf(item)) {
               await this.batchModel.updateOne(
                 { _id: allocation.batchId },
@@ -1334,6 +1402,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
               );
             }
           }
+          await this.challanModel.updateMany(
+            { saleId: sale._id, status: 'INVOICED' },
+            { $set: { status: 'OPEN' }, $unset: { saleId: '' } },
+            { session },
+          );
           await this.saleModel.deleteOne({ _id: sale._id }, { session });
           processed += 1;
         }
@@ -1998,6 +2071,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           expiryDate: a.expiryDate.toISOString(),
           quantity: a.quantity,
         })),
+        fromChallan: item.fromChallan || undefined,
       })),
       subtotal: obj.subtotal,
       discountTotal: obj.discountTotal,

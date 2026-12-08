@@ -29,6 +29,8 @@ interface Column {
   compare?: boolean;
 }
 
+const yesNo = (v: 'yes' | 'no' | null | undefined) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '');
+
 const COLUMNS: Column[] = [
   { key: 'pack', header: 'Pack', width: 12, value: (r) => r.pack ?? null },
   { key: 'rate', header: 'Rate (TP)', width: 11, value: (r) => r.rate ?? null, numeric: true, money: true },
@@ -36,7 +38,9 @@ const COLUMNS: Column[] = [
   { key: 'purchased', header: 'Pur Qty', width: 10, value: (r) => r.purchased, numeric: true },
   { key: 'totalStock', header: 'Total Stock', width: 12, value: (r) => r.totalStock, numeric: true },
   { key: 'grossSale', header: 'Gross Sale', width: 11, value: (r) => r.grossSale, numeric: true },
-  { key: 'bonus', header: 'Bonus N. Sale', width: 12, value: (r) => r.bonus, numeric: true },
+  { key: 'bonus', header: 'Bonus', width: 12, value: (r) => r.bonus, numeric: true },
+  { key: 'bonusClaimed', header: 'Bonus Claimed', width: 14, value: (r) => yesNo(r.bonusClaimed) },
+  { key: 'discountClaimed', header: 'Discount Claimed', width: 16, value: (r) => yesNo(r.discountClaimed) },
   { key: 'netSale', header: 'Net Sale', width: 10, value: (r) => r.netSale, numeric: true },
   { key: 'netSaleValue', header: 'Net Sale Value', width: 14, value: (r) => r.netSaleValue, numeric: true, money: true },
   { key: 'closingQty', header: 'Closing Qty', width: 12, value: (r) => r.closingQty, numeric: true },
@@ -229,6 +233,8 @@ export class SsrExportService {
       { key: 'totalStock', h1: 'Total', h2: 'Stock', w: 45, get: (i) => num(i.totalStock) },
       { key: 'grossSale', h1: 'Gross', h2: 'Sale', w: 42, get: (i) => num(i.grossSale) },
       { key: 'bonus', h1: 'Bonus', h2: 'N. Sale', w: 38, get: (i) => num(i.bonus) },
+      { key: 'bonusClaimed', h1: 'Bonus', h2: 'Claimed', w: 42, get: (i) => yesNo(i.bonusClaimed) },
+      { key: 'discountClaimed', h1: 'Discount', h2: 'Claimed', w: 46, get: (i) => yesNo(i.discountClaimed) },
       { key: 'netSale', h1: 'Net', h2: 'Sale', w: 38, get: (i) => num(i.netSale) },
       { key: 'netSaleValue', h1: 'Net Sale', h2: 'Value', w: 62, get: (i) => wholeAmount(i.netSaleValue) },
       { key: 'closingQty', h1: 'Closing', h2: 'Qty', w: 42, get: (i) => num(i.closingQty) },

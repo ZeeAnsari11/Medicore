@@ -34,6 +34,10 @@ export interface SsrRow {
   totalStock: number;
   grossSale: number;
   bonus: number;
+  /** Free units claimed from the manufacturer: all (yes), not all (no), or none given (null). */
+  bonusClaimed: 'yes' | 'no' | null;
+  /** Discount given claimed from manufacturers: all (yes), not all (no), or no discount given (null). */
+  discountClaimed: 'yes' | 'no' | null;
   netSale: number;
   netSaleValue: number;
   expBrk: number;

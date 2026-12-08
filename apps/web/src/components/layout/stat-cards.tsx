@@ -57,25 +57,28 @@ export function DateRangeFilter({
   to,
   onChange,
   inline,
+  compact,
 }: {
   from: string;
   to: string;
   onChange: (range: { from: string; to: string }) => void;
   /** Sits inside another filter row instead of forming its own. */
   inline?: boolean;
+  /** Narrower date boxes and a short "Clear" button, for filter rows that are already full. */
+  compact?: boolean;
 }) {
   return (
     <div className={cn('flex flex-wrap items-center gap-3', !inline && 'mb-4')}>
       <label className="flex items-center gap-2 text-sm text-muted-foreground">
         From
-        <Input type="date" value={from} max={to || undefined} onChange={(e) => onChange({ from: e.target.value, to: toAfterFrom(e.target.value, to) })} className="w-40" />
+        <Input type="date" value={from} max={to || undefined} onChange={(e) => onChange({ from: e.target.value, to: toAfterFrom(e.target.value, to) })} className={compact ? 'w-36' : 'w-40'} />
       </label>
       <label className="flex items-center gap-2 text-sm text-muted-foreground">
         To
-        <Input type="date" value={to} min={from || undefined} onChange={(e) => onChange({ from, to: e.target.value })} className="w-40" />
+        <Input type="date" value={to} min={from || undefined} onChange={(e) => onChange({ from, to: e.target.value })} className={compact ? 'w-36' : 'w-40'} />
       </label>
       <Button variant="outline" size="sm" disabled={!from && !to} onClick={() => onChange({ from: '', to: '' })}>
-        Clear dates
+        {compact ? 'Clear' : 'Clear dates'}
       </Button>
     </div>
   );

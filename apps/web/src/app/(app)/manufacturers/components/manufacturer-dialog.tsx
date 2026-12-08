@@ -4,6 +4,8 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { AlertCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button, Input, Label, Alert } from '@medicore/ui';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { useManufacturers } from '@/hooks/use-manufacturers';
 import { usePermissions } from '@/hooks/use-permissions';
 import { BranchField } from '@/components/branch-field';
@@ -64,6 +66,15 @@ export function ManufacturerDialog({ open, mode, manufacturer, onOpenChange, onC
     }
   }, [open, manufacturer, reset, branchField.defaultBranchId, defaultBranchId]);
 
+  // A new manufacturer that was typed but not saved is kept when the dialog is closed, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    'manufacturer',
+    open && mode === 'create',
+    watch(),
+    (saved) => reset({ ...saved, branchId: watch('branchId') }),
+    (v) => !(v.name ?? '').trim() && !(v.country ?? '').trim() && !(v.contactPhone ?? '').trim() && !(v.website ?? '').trim(),
+  );
+
   const onSubmit = async (values: ManufacturerFormValues, alsoCreateVendor = false) => {
     if (mode === 'create' && !values.branchId) {
       setError('branchId', { message: 'Branch is required' });
@@ -81,6 +92,7 @@ export function ManufacturerDialog({ open, mode, manufacturer, onOpenChange, onC
       if (values.branchId && values.branchId !== manufacturer.branchId) dto.branchId = values.branchId;
       await update(manufacturer.id, dto);
     }
+    if (mode === 'create') draft.clear();
     onOpenChange(false);
     reset();
   };
@@ -94,6 +106,8 @@ export function ManufacturerDialog({ open, mode, manufacturer, onOpenChange, onC
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? 'Create Manufacturer' : 'Edit Manufacturer'}</DialogTitle>
         </DialogHeader>
+
+        {draft.resumed && <DraftNotice what="manufacturer" onDiscard={() => { draft.clear(); reset(); }} />}
 
         {error && (
           <Alert variant="destructive">
@@ -138,7 +152,7 @@ export function ManufacturerDialog({ open, mode, manufacturer, onOpenChange, onC
         </form>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => { if (mode === 'create') draft.clear(); onOpenChange(false); }}>
             Cancel
           </Button>
           {mode === 'create' && has('vendors:create') && (

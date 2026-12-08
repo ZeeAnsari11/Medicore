@@ -20,6 +20,10 @@ const statement: ProfitStatement = {
   grossProfit: 270591.37,
   expenses: [{ name: 'OFFICE EXPENSES', amount: 500303 }],
   totalExpenses: 500303,
+  bonusClaimedCp: 19,
+  bonusNotClaimedCp: 48,
+  discountClaimed: 10,
+  discountNotClaimed: 20,
   netProfit: -229711.63,
 };
 

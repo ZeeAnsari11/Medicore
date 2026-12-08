@@ -146,6 +146,48 @@ describe('SSR roll-up', () => {
     expect(d.cogs).toBe(66);
   });
 
+  it('flags the bonus as claimed only when every free unit is claimed, and changes no money', () => {
+    const bonus = (qty: number) => ({ productId: 'p1', batchId: 'b1', customerId: 'c1' as string | null, qty });
+    const none = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(2)] })).m);
+    expect(none.bonusClaimed).toBe('no');
+    const part = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(2)], bonusClaimed: [bonus(1)] })).m);
+    expect(part.bonusClaimed).toBe('no');
+    const all = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(2)], bonusClaimed: [bonus(2)] })).m);
+    expect(all.bonusClaimed).toBe('yes');
+    expect(all.cogs).toBe(none.cogs);
+    expect(all.netSales).toBe(none.netSales);
+    expect(all.grossProfit).toBe(none.grossProfit);
+    expect(derive(firstCell(base({ sales: [sale(10, 100)] })).m).bonusClaimed).toBeNull();
+  });
+
+  it('gives each vendor its own share of the claimed flag', () => {
+    const bonus = (qty: number) => ({ productId: 'p1', batchId: 'b1', customerId: 'c1' as string | null, qty });
+    const cells = buildCells(
+      base({
+        sales: [sale(10, 100)],
+        bonusSold: [bonus(4)],
+        bonusClaimed: [bonus(4)],
+        vendorWeights: new Map([['b1', [{ vendorId: 'v1', w: 0.5 }, { vendorId: 'v2', w: 0.5 }]]]),
+      }),
+    );
+    const byVendor = groupCells(cells.values(), (c) => c.vendorId);
+    expect(derive(byVendor.get('v1')!.m).bonusClaimed).toBe('yes');
+    expect(derive(byVendor.get('v2')!.m).bonusClaimed).toBe('yes');
+  });
+
+  it('flags the discount as claimed only when all of it is claimed, and changes no money', () => {
+    const line = (amount: number, claimed: boolean) => ({ productId: 'p1', batchId: 'b1', customerId: 'c1' as string | null, qty: 5, amount, claimed });
+    const none = derive(firstCell(base({ sales: [sale(10, 100)], discountLines: [line(10, false)] })).m);
+    expect(none.discountClaimed).toBe('no');
+    const part = derive(firstCell(base({ sales: [sale(10, 100)], discountLines: [line(10, true), line(5, false)] })).m);
+    expect(part.discountClaimed).toBe('no');
+    const all = derive(firstCell(base({ sales: [sale(10, 100)], discountLines: [line(10, true), line(5, true)] })).m);
+    expect(all.discountClaimed).toBe('yes');
+    expect(all.netSales).toBe(none.netSales);
+    expect(all.grossProfit).toBe(none.grossProfit);
+    expect(derive(firstCell(base({ sales: [sale(10, 100)] })).m).discountClaimed).toBeNull();
+  });
+
   it('reports margin only when there is net revenue', () => {
     expect(derive(zero()).marginPct).toBeNull();
   });
@@ -154,7 +196,7 @@ describe('SSR roll-up', () => {
 function zero() {
   return {
     unitsSold: 0, unitsReturned: 0, gross: 0, discounts: 0, tax: 0, salesNet: 0, returnsValue: 0, returnsTax: 0,
-    cogsSold: 0, cogsReturned: 0, voidedUnits: 0, voidedValue: 0, bonusUnits: 0, closingStock: 0,
+    cogsSold: 0, cogsReturned: 0, voidedUnits: 0, voidedValue: 0, bonusUnits: 0, bonusClaimedUnits: 0, discountClaimable: 0, discountClaimedAmount: 0, closingStock: 0,
     opening: 0, purchased: 0, purchaseValue: 0, transferIn: 0, transferOut: 0, closingValue: 0, closingValueCp: 0,
   };
 }

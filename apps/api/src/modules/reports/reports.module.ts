@@ -28,6 +28,9 @@ import { SupplyReportsService } from './supply/supply-reports.service';
 import { BonusClaim, BonusClaimSchema } from './claim-bonus/bonus-claim.schema';
 import { ClaimBonusController } from './claim-bonus/claim-bonus.controller';
 import { ClaimBonusService } from './claim-bonus/claim-bonus.service';
+import { DiscountClaim, DiscountClaimSchema } from './claim-discount/discount-claim.schema';
+import { ClaimDiscountController } from './claim-discount/claim-discount.controller';
+import { ClaimDiscountService } from './claim-discount/claim-discount.service';
 import { SequenceModule } from '../../common/sequence/sequence.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -53,10 +56,11 @@ import { RolesModule } from '../roles/roles.module';
       { name: Account.name, schema: AccountSchema },
       { name: JournalEntry.name, schema: JournalEntrySchema },
       { name: BonusClaim.name, schema: BonusClaimSchema },
+      { name: DiscountClaim.name, schema: DiscountClaimSchema },
     ]),
     InventoryModule,
   ],
-  providers: [ReportsService, DashboardService, SsrService, SsrExportService, SupplyReportsService, ClaimBonusService, ProfitBreakdownService, ProfitStatementService],
-  controllers: [ReportsController, SsrController, SupplyReportsController, ClaimBonusController, ProfitBreakdownController, ProfitStatementController],
+  providers: [ReportsService, DashboardService, SsrService, SsrExportService, SupplyReportsService, ClaimBonusService, ClaimDiscountService, ProfitBreakdownService, ProfitStatementService],
+  controllers: [ReportsController, SsrController, SupplyReportsController, ClaimBonusController, ClaimDiscountController, ProfitBreakdownController, ProfitStatementController],
 })
 export class ReportsModule {}

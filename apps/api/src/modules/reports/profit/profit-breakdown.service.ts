@@ -11,6 +11,10 @@ import { Manufacturer, ManufacturerDocument } from '../../manufacturers/schemas/
 import { Vendor, VendorDocument } from '../../vendors/schemas/vendor.schema';
 import { Customer, CustomerDocument } from '../../customers/schemas/customer.schema';
 import { NOT_PENDING } from '../../sales/not-pending';
+import { BonusClaim, BonusClaimDocument } from '../claim-bonus/bonus-claim.schema';
+import { claimedBonusRows } from '../claim-bonus/claimed-bonus';
+import { DiscountClaim, DiscountClaimDocument } from '../claim-discount/discount-claim.schema';
+import { claimedDiscountRows } from '../claim-discount/claimed-discount';
 import { Metrics, addMetrics, derive, round2, zeroMetrics } from '../ssr/ssr-rollup';
 import { rangeOf } from '../ssr/tz';
 import type { ProfitBreakdownQueryDto } from './profit-breakdown.dto';
@@ -32,6 +36,8 @@ interface Fact {
   /** Units whose purchase cost is charged (paid + free) and units whose cost comes back (returned + free returned). */
   costUnits: number;
   costBackUnits: number;
+  /** Money that comes back against the cost, e.g. a discount claimed from the manufacturer. */
+  costCredit?: number;
   saleIds: string[];
 }
 
@@ -41,7 +47,8 @@ type FactKey = { p: Types.ObjectId; b: string; c: string | null; o: Types.Object
  * Gross profit for a period grouped by one dimension at a time (customer, vendor, manufacturer, order booker, city,
  * territory, product). Uses the same basis as the Sales/Stock report: net sales (after returns, ex tax) less the purchase
  * cost of the batches sold; free (bonus) units cost stock but carry no revenue, and returns give their cost back.
- * A batch supplied by several vendors is split between them pro-rata to what each supplied.
+ * A batch supplied by several vendors is split between them pro-rata to what each supplied. Free units that were marked
+ * as claimed from the manufacturer give their cost back (like a return), in the period of the sale that gave them.
  */
 @Injectable()
 export class ProfitBreakdownService {
@@ -54,6 +61,8 @@ export class ProfitBreakdownService {
     @InjectModel(Manufacturer.name) private readonly manufacturerModel: Model<ManufacturerDocument>,
     @InjectModel(Vendor.name) private readonly vendorModel: Model<VendorDocument>,
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
+    @InjectModel(BonusClaim.name) private readonly claimModel: Model<BonusClaimDocument>,
+    @InjectModel(DiscountClaim.name) private readonly discountClaimModel: Model<DiscountClaimDocument>,
   ) {}
 
   async report(tenantId: string, branchId: string | null, dto: ProfitBreakdownQueryDto): Promise<ProfitBreakdownResponse> {
@@ -75,7 +84,7 @@ export class ProfitBreakdownService {
       o: { $ifNull: ['$orderBookerId', null] },
     };
 
-    const [salesRaw, bonusRaw, returnsRaw, bonusReturnsRaw] = await Promise.all([
+    const [salesRaw, bonusRaw, returnsRaw, bonusReturnsRaw, claimedRaw, claimedDiscountRaw] = await Promise.all([
       this.saleModel.aggregate<{
         _id: FactKey; qty: number; gross: number; discount: number; tax: number; net: number; saleIds: string[]; ob: string | null;
       }>([
@@ -143,6 +152,8 @@ export class ProfitBreakdownService {
         tenantOid, branchScope, range, 'bonusAllocations',
         { qty: { $sum: '$items.bonusAllocations.quantity' } },
       ),
+      claimedBonusRows(this.claimModel, tenantOid, saleMatch),
+      claimedDiscountRows(this.discountClaimModel, tenantOid, saleMatch),
     ]);
 
     const ident = (id: FactKey) => ({
@@ -166,6 +177,14 @@ export class ProfitBreakdownService {
       })),
       ...bonusReturnsRaw.map((r): Fact => ({
         ...ident(r._id), orderBookerName: r.ob ?? null, saleIds: [], costUnits: 0, costBackUnits: r.qty, m: { bonusUnits: -r.qty },
+      })),
+      // Claimed from the manufacturer: the company pays the cost of those free units back.
+      ...claimedRaw.map((r): Fact => ({
+        ...ident(r._id), orderBookerName: r.ob ?? null, saleIds: [], costUnits: 0, costBackUnits: r.qty, m: {},
+      })),
+      // Discount claimed from the manufacturer: the company pays that discount back, so it comes off the cost.
+      ...claimedDiscountRaw.map((r): Fact => ({
+        ...ident(r._id), orderBookerName: r.ob ?? null, saleIds: [], costUnits: 0, costBackUnits: 0, costCredit: r.amount, m: {},
       })),
     ];
 
@@ -248,7 +267,7 @@ export class ProfitBreakdownService {
     const total: Acc = { m: zeroMetrics(), invoices: new Set() };
     const apply = (key: string, f: Fact, weight: number) => {
       const unit = cost.get(f.batchId) ?? 0;
-      const add: Partial<Metrics> = { ...f.m, cogsSold: f.costUnits * unit, cogsReturned: f.costBackUnits * unit };
+      const add: Partial<Metrics> = { ...f.m, cogsSold: f.costUnits * unit, cogsReturned: f.costBackUnits * unit + (f.costCredit ?? 0) };
       const acc = groups.get(key) ?? { m: zeroMetrics(), invoices: new Set<string>() };
       addMetrics(acc.m, add, weight);
       f.saleIds.forEach((id) => acc.invoices.add(id));

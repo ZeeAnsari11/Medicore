@@ -8,16 +8,22 @@ import { wholeAmount } from '@/lib/whole-amount';
 
 const money = (n: number) => wholeAmount(n);
 
-export function OverviewSection({ branchId }: { branchId: string | null }) {
+/** Local calendar day, yyyy-mm-dd. */
+const localDay = (d = new Date()) => d.toLocaleDateString('en-CA');
+
+/** The "today" figures follow the period picked above; they read "today" only while that period is today. */
+export function OverviewSection({ branchId, from, to }: { branchId: string | null; from?: string; to?: string }) {
   const { has } = usePermissions();
-  const { data } = useDashboardSummary(branchId);
+  const { data } = useDashboardSummary(branchId, from, to);
+  const isToday = !from || !to || (from === to && from === localDay());
+  const period = isToday ? 'today' : 'in period';
   const t = data?.totals;
   const c = data?.catalog;
 
   const cards = [
-    { title: 'Sales orders', value: t?.salesOrders, sub: `${t?.salesOrdersToday ?? 0} today · ${money(t?.salesAmount ?? 0)}`, href: '/sales' },
-    { title: "Today's sales", value: money(t?.salesAmountToday ?? 0), sub: `${t?.salesOrdersToday ?? 0} orders`, href: '/sales' },
-    { title: 'Purchase orders', value: t?.purchaseOrders, sub: `${t?.purchaseOrdersToday ?? 0} today`, href: '/purchases' },
+    { title: 'Sales orders', value: t?.salesOrders, sub: `${t?.salesOrdersToday ?? 0} ${period} · ${money(t?.salesAmount ?? 0)}`, href: '/sales' },
+    { title: isToday ? "Today's sales" : 'Sales in period', value: money(t?.salesAmountToday ?? 0), sub: `${t?.salesOrdersToday ?? 0} orders`, href: '/sales' },
+    { title: 'Purchase orders', value: t?.purchaseOrders, sub: `${t?.purchaseOrdersToday ?? 0} ${period}`, href: '/purchases' },
     { title: 'Open invoices', value: t?.openInvoices, sub: 'Unpaid or partly paid', href: '/sales' },
     { title: 'Customers', value: c?.customers, href: '/customers' },
     { title: 'Vendors', value: c?.vendors, href: '/vendors' },
@@ -46,11 +52,11 @@ export function OverviewSection({ branchId }: { branchId: string | null }) {
                 <tr className="border-b text-left text-muted-foreground">
                   <th className="py-2 pr-4 font-medium">Branch</th>
                   <th className="px-2 text-right font-medium">Sales orders</th>
-                  <th className="px-2 text-right font-medium">Today</th>
+                  <th className="px-2 text-right font-medium">{isToday ? 'Today' : 'In period'}</th>
                   <th className="px-2 text-right font-medium">Sales amount</th>
-                  <th className="px-2 text-right font-medium">Today amount</th>
+                  <th className="px-2 text-right font-medium">{isToday ? 'Today amount' : 'Period amount'}</th>
                   <th className="px-2 text-right font-medium">Purchase orders</th>
-                  <th className="pl-2 text-right font-medium">Today</th>
+                  <th className="pl-2 text-right font-medium">{isToday ? 'Today' : 'In period'}</th>
                 </tr>
               </thead>
               <tbody>

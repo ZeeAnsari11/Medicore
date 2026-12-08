@@ -73,6 +73,7 @@ export type {
   ProcessOrdersResult,
 } from './sale';
 export { WALK_IN_CUSTOMER_ID } from './sale';
+export type { DeliveryChallan, DeliveryChallanStatus, CreateDeliveryChallanRequest } from './delivery-challan';
 export { DEALER_PRICE_PERCENT, dealerPriceFromCp } from './product';
 export type { Permission, CreatePermissionRequest, UpdatePermissionRequest, UpdatePermissionStatusRequest } from './permission';
 export type { Role, CreateRoleRequest, UpdateRoleRequest, UpdateRoleStatusRequest } from './role';
@@ -218,4 +219,21 @@ export type {
   ClaimBonusFilters,
   CreateBonusClaimRequest,
   BonusClaimCreated,
+  BonusClaimSummary,
+  BonusClaimLine,
+  BonusClaimDetail,
 } from './claim-bonus';
+export type {
+  ClaimDiscountStatus,
+  ClaimDiscountQuery,
+  ClaimDiscountRow,
+  ClaimDiscountProductTotal,
+  ClaimDiscountManufacturerGroup,
+  ClaimDiscountReport,
+  ClaimDiscountFilters,
+  CreateDiscountClaimRequest,
+  DiscountClaimCreated,
+  DiscountClaimSummary,
+  DiscountClaimLine,
+  DiscountClaimDetail,
+} from './claim-discount';

@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { AlertCircle } from 'lucide-react';
 import {
   Dialog,
@@ -72,6 +74,22 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
     setNotes('');
     setSelectedInvoiceIds({});
   };
+
+  // What was typed is kept if the dialog is closed without saving, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    isReceipt ? 'sale-receipt' : 'vendor-payment',
+    open,
+    { partyId, amount, method, paymentDate, notes, selectedInvoiceIds },
+    (saved) => {
+      setPartyId(saved.partyId);
+      setAmount(saved.amount);
+      setMethod(saved.method);
+      setPaymentDate(saved.paymentDate);
+      setNotes(saved.notes);
+      setSelectedInvoiceIds(saved.selectedInvoiceIds);
+    },
+    (v) => !v.partyId && !v.amount && !v.notes.trim(),
+  );
 
   const handleBranchChange = (next: string) => {
     branch.setValue(next);
@@ -157,6 +175,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
       notes: notes || undefined,
       allocations: allocations.length > 0 ? allocations : undefined,
     });
+    draft.clear();
     resetForm();
     onOpenChange(false);
   };
@@ -185,6 +204,8 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
             <span>{createError instanceof ApiError ? createError.message : 'An error occurred'}</span>
           </Alert>
         )}
+
+        {draft.resumed && <DraftNotice what={isReceipt ? 'receipt' : 'payment'} onDiscard={() => { draft.clear(); resetForm(); }} />}
 
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -289,7 +310,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={() => { draft.clear(); handleOpenChange(false); }}>
             Cancel
           </Button>
           <Button type="button" disabled={!canSubmit || isCreating} onClick={handleSubmit}>

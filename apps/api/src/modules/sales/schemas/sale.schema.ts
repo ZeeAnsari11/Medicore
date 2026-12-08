@@ -65,6 +65,10 @@ export class SaleItem {
 
   @Prop({ type: [SaleBatchAllocationSchema], default: [] })
   bonusAllocations?: SaleBatchAllocation[];
+
+  /** Came from a delivery challan: its stock was taken out when the challan was made, so the sale did not take it again. */
+  @Prop()
+  fromChallan?: boolean;
 }
 
 export const SaleItemSchema = SchemaFactory.createForClass(SaleItem);

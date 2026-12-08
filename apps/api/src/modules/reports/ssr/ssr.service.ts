@@ -14,6 +14,9 @@ import { Customer, CustomerDocument } from '../../customers/schemas/customer.sch
 import { SsrQueryDto, type SsrView } from './ssr.dto';
 import { DateRange, previousRange, rangeOf } from './tz';
 import { NOT_PENDING } from '../../sales/not-pending';
+import { BonusClaim, BonusClaimDocument } from '../claim-bonus/bonus-claim.schema';
+import { claimedBonusRows } from '../claim-bonus/claimed-bonus';
+import { ClaimDiscountService } from '../claim-discount/claim-discount.service';
 import {
   Cell,
   Derived,
@@ -163,6 +166,8 @@ export class SsrService {
     @InjectModel(Manufacturer.name) private readonly manufacturerModel: Model<ManufacturerDocument>,
     @InjectModel(Vendor.name) private readonly vendorModel: Model<VendorDocument>,
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
+    @InjectModel(BonusClaim.name) private readonly claimModel: Model<BonusClaimDocument>,
+    private readonly claimDiscount: ClaimDiscountService,
   ) {}
 
   /**
@@ -726,6 +731,29 @@ export class SsrService {
       },
     ]);
 
+    // Free units already marked as claimed from the manufacturer: shown as a Yes/No flag only, no money changes.
+    const claimedRaw = await claimedBonusRows(
+      this.claimModel,
+      ctx.tenantOid,
+      this.saleMatch(ctx, range),
+      this.itemProductMatch(ctx, 'items.productId'),
+    );
+
+    // The discount given and whether it is claimed: a Yes/No flag only, no money changes here. Its lines come from the
+    // Claim Discount report itself, so both always agree.
+    const discountRows = await this.claimDiscount.linesOfSales(ctx.tenantOid, ctx.branchOid ?? null, this.saleMatch(ctx, range));
+    const productFilter = ctx.productOids ? new Set(ctx.productOids.map((p) => p.toString())) : null;
+    const discountLines = discountRows
+      .filter((r) => !productFilter || productFilter.has(r.productId))
+      .map((r): BonusBase & { amount: number; claimed: boolean } => ({
+        productId: r.productId,
+        batchId: r.batchId,
+        customerId: r.customerId ?? null,
+        qty: r.quantity,
+        amount: r.amount,
+        claimed: r.claimed,
+      }));
+
     const voidedRaw = dto.includeVoided
       ? await this.saleModel.aggregate<{ _id: { p: Types.ObjectId; b: string; c: string | null }; qty: number; net: number }>([
           ...salesPipeline({ ...this.saleMatch(ctx, range), deletedAt: { $ne: null } }),
@@ -907,6 +935,9 @@ export class SsrService {
     });
     const bonusSold = bonusRaw.map(toBonus);
     const bonusReturned = bonusReturnsRaw.map(toBonus);
+    const bonusClaimed = claimedRaw.map(
+      (r): BonusBase => ({ productId: r._id.p.toString(), batchId: r._id.b, customerId: r._id.c || null, qty: r.qty }),
+    );
     const voided: VoidedBase[] = voidedRaw.map((r) => ({
       productId: r._id.p.toString(),
       batchId: r._id.b,
@@ -915,7 +946,7 @@ export class SsrService {
       net: r.net,
     }));
 
-    const batchIds = [...new Set([...sales, ...returns, ...voided, ...stock, ...bonusSold, ...bonusReturned].map((r) => r.batchId))];
+    const batchIds = [...new Set([...sales, ...returns, ...voided, ...stock, ...bonusSold, ...bonusReturned, ...bonusClaimed].map((r) => r.batchId))];
     const [batches, purchaseRows]: [BatchDocument[], Array<{ _id: { b: string; v: Types.ObjectId }; qty: number }>] =
       await Promise.all([
       batchIds.length
@@ -954,7 +985,7 @@ export class SsrService {
     }
 
     // Product info for every product in play (plus, for "zero sales", the candidate catalogue).
-    const productIds = new Set<string>([...sales, ...returns, ...voided, ...stock, ...bonusSold, ...bonusReturned].map((r) => r.productId));
+    const productIds = new Set<string>([...sales, ...returns, ...voided, ...stock, ...bonusSold, ...bonusReturned, ...bonusClaimed].map((r) => r.productId));
     const soldOids = [...productIds].map(oid);
     const catalogue: Record<string, unknown> = {
       ...(ctx.productOids ? { _id: { $in: ctx.productOids } } : {}),
@@ -990,6 +1021,8 @@ export class SsrService {
       voided,
       bonusSold,
       bonusReturned,
+      bonusClaimed,
+      discountLines,
       stock,
       batchCost,
       vendorWeights,

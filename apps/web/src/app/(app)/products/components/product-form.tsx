@@ -16,6 +16,8 @@ import { CategoryQuickCreateDialog } from './category-quick-create-dialog';
 import { DEALER_PRICE_PERCENT, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Product } from '@medicore/shared-types';
 import { wholeAmount } from '@/lib/whole-amount';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 
 const PRICE_FIELDS = [
   { name: 'tp', label: 'TP', hint: 'trade, sale' },
@@ -79,6 +81,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
     getValues,
     trigger,
     watch,
+    reset,
     formState: { errors },
   } = useForm<ProductFormValues>({
     defaultValues: {
@@ -100,6 +103,17 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
   });
 
   const branchId = watch('branchId');
+
+  // A new product that was typed but not saved is kept when the dialog is closed, and comes back when it is opened again.
+  // The branch (and a locked branch) always stays what this form was opened with.
+  const draft = useDialogDraft(
+    'product',
+    !product,
+    watch(),
+    (saved) => reset({ ...saved, branchId: getValues('branchId') }),
+    (v) => !(v.name ?? '').trim() && !(v.genericName ?? '').trim() && !(v.barcode ?? '').trim() && !(v.packing ?? '').trim() && !(v.description ?? '').trim(),
+  );
+
   // DP follows the CP being typed, like the other prices.
   const cpValue = Number(watch('cp'));
   const { vendors } = useVendors(undefined, branchId);
@@ -110,7 +124,15 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
 
   return (
     <>
-      <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {draft.resumed && <DraftNotice what="product" onDiscard={() => { draft.clear(); reset(); }} />}
+      <form
+        id={formId}
+        onSubmit={handleSubmit(async (values) => {
+          await onSubmit(values);
+          if (!product) draft.clear();
+        })}
+        className="space-y-4"
+      >
         {product || lockedBranchId ? (
           <div className="space-y-1.5">
             <Label htmlFor="branchName">Branch</Label>

@@ -11,8 +11,15 @@ import {
   Badge,
   Button,
   DataTable,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   type ColumnDef,
 } from '@medicore/ui';
+import { useAccounts } from '@/hooks/use-accounts';
+import { DateRangeFilter } from '@/components/layout/stat-cards';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useJournalEntries } from '@/hooks/use-journal-entries';
@@ -36,6 +43,22 @@ export default function JournalEntriesPage() {
   const receipts = useMemo(() => entries.filter((e) => e.sourceType === 'MANUAL'), [entries]);
   const shown = useShownRows(receipts);
 
+  // Download Report filters: date range and Credit (Cash In) / Debit (Cash Out), applied on top of the table's search.
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [kind, setKind] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL');
+  const { accounts } = useAccounts();
+  const cashId = accounts.find((a) => a.systemKey === 'CASH')?.id;
+  const isCashIn = (e: JournalEntry) => !!e.lines.find((l) => l.accountId === cashId && l.debit > 0);
+  const day = (e: JournalEntry) => new Date(e.entryDate).toLocaleDateString('en-CA');
+  const reportEntries = shown.rows.filter(
+    (e) =>
+      (!from || day(e) >= from) &&
+      (!to || day(e) <= to) &&
+      (kind === 'ALL' || (kind === 'CREDIT' ? isCashIn(e) : !isCashIn(e))),
+  );
+  const ranged = !!(from || to);
+
   // Opened from a link elsewhere (?open=<id>), e.g. a ledger row.
   const [openId, setOpenId] = useState<string | null>(null);
   useEffect(() => {
@@ -52,11 +75,6 @@ export default function JournalEntriesPage() {
     () => [
       { accessorKey: 'entryNumber', header: 'Entry #' },
       { accessorKey: 'entryDate', header: 'Date', cell: ({ getValue }) => new Date(getValue() as string).toLocaleDateString() },
-      {
-        accessorKey: 'sourceType',
-        header: 'Source',
-        cell: ({ getValue }) => <Badge variant="outline">{(getValue() as string).replace(/_/g, ' ')}</Badge>,
-      },
       { accessorKey: 'description', header: 'Description' },
       { accessorKey: 'totalDebit', header: 'Debit', cell: ({ getValue }) => wholeAmount(getValue() as number) },
       { accessorKey: 'totalCredit', header: 'Credit', cell: ({ getValue }) => wholeAmount(getValue() as number) },
@@ -78,11 +96,12 @@ export default function JournalEntriesPage() {
       <PageHeader
         report={<ReportButton
           title="General Receipts"
+          subtitle={ranged ? `${from || 'start'} to ${to || 'today'}` : 'All dates'}
+          info={kind === 'ALL' ? undefined : [`Type: ${kind === 'CREDIT' ? 'Credit (Cash In)' : 'Debit (Cash Out)'}`]}
           totalColumns={['Debit', 'Credit']}
-          rows={shown.rows.map((e) => ({
+          rows={reportEntries.map((e) => ({
             'Entry #': e.entryNumber,
-            Date: new Date(e.entryDate).toLocaleDateString('en-CA'),
-            Source: e.sourceType.replace(/_/g, ' '),
+            Date: day(e),
             Description: e.description,
             Debit: Math.round(e.totalDebit),
             Credit: Math.round(e.totalCredit),
@@ -118,6 +137,24 @@ export default function JournalEntriesPage() {
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={receipts}
+          hideClearFilters
+          rowsPerPageInline
+          searchClassName="w-52"
+          toolbar={
+            <>
+              <DateRangeFilter inline compact from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); }} />
+              <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
+                <SelectTrigger className="w-36">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All types</SelectItem>
+                  <SelectItem value="CREDIT">Credit (Cash In)</SelectItem>
+                  <SelectItem value="DEBIT">Debit (Cash Out)</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          }
           searchPlaceholder="Search entries..."
           onRowClick={(row) => setDetailEntry(row)}
         />

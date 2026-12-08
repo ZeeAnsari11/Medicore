@@ -1,0 +1,357 @@
+'use client';
+
+import { Suspense, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Download } from 'lucide-react';
+import { PageHeader } from '@/components/layout/page-header';
+import { PageAccessGuard } from '@/components/layout/page-access-guard';
+import { BranchFilter } from '@/components/branch-filter';
+import { StatCards } from '@/components/layout/stat-cards';
+import { ColumnsMenu } from '@/components/layout/columns-menu';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  ComboboxWithCreate,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  FilterPanel,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@medicore/ui';
+import { toAfterFrom } from '@/lib/date-range';
+import { wholeAmount } from '@/lib/whole-amount';
+import { useUrlState } from '@/hooks/use-url-state';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useBranchFilter } from '@/hooks/use-branch-filter';
+import { useClaimDiscount, useClaimDiscountExport, useClaimDiscountFilters, useMarkClaimed } from '@/hooks/use-claim-discount';
+import type { ClaimDiscountQuery, ClaimDiscountRow, ClaimDiscountStatus } from '@medicore/shared-types';
+
+const ALL = '__all__';
+
+/** Calendar day in Pakistan time (UTC+5, no DST), matching the server's day boundaries. */
+const karachiDay = (offsetDays = 0) => new Date(Date.now() + 5 * 3600_000 + offsetDays * 86400_000).toISOString().slice(0, 10);
+const monthStart = (day: string) => `${day.slice(0, 8)}01`;
+
+const PRESETS: Array<{ key: string; label: string; range: () => { from: string; to: string } }> = [
+  { key: 'today', label: 'Today', range: () => ({ from: karachiDay(), to: karachiDay() }) },
+  { key: '7d', label: 'Last 7 days', range: () => ({ from: karachiDay(-6), to: karachiDay() }) },
+  { key: '30d', label: 'Last 30 days', range: () => ({ from: karachiDay(-29), to: karachiDay() }) },
+  { key: 'month', label: 'This month', range: () => ({ from: monthStart(karachiDay()), to: karachiDay() }) },
+  { key: 'year', label: 'This year', range: () => ({ from: `${karachiDay().slice(0, 4)}-01-01`, to: karachiDay() }) },
+];
+
+const spinner = (
+  <div className="flex h-96 items-center justify-center">
+    <div className="size-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />
+  </div>
+);
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
+
+const amount = (n?: number) => (n === undefined ? '—' : wholeAmount(n));
+
+interface Col {
+  key: string;
+  label: string;
+  right?: boolean;
+  cell: (r: ClaimDiscountRow) => React.ReactNode;
+  cellClass?: string;
+}
+
+const COLS: Col[] = [
+  {
+    key: 'claim',
+    label: 'Claim #',
+    cell: (r) =>
+      r.claimNumber === undefined ? (
+        '—'
+      ) : (
+        <Link href={`/reports/claim-discount/claims/${r.claimNumber}`} className="font-medium text-primary hover:underline">
+          {r.claimNumber}
+        </Link>
+      ),
+  },
+  { key: 'date', label: 'Date', cell: (r) => fmtDate(r.saleDate), cellClass: 'whitespace-nowrap' },
+  { key: 'invoice', label: 'Invoice #', cell: (r) => r.invoiceNumber },
+  { key: 'customer', label: 'Customer', cell: (r) => r.customerName ?? 'Walk-in' },
+  { key: 'product', label: 'Product', cell: (r) => r.productName, cellClass: 'font-medium' },
+  { key: 'packing', label: 'Packing', cell: (r) => r.packing ?? '—' },
+  { key: 'batch', label: 'Batch #', cell: (r) => r.batchNumber, cellClass: 'text-muted-foreground' },
+  { key: 'expiry', label: 'Expiry', cell: (r) => (r.expiry ? fmtDate(r.expiry) : '—'), cellClass: 'whitespace-nowrap' },
+  { key: 'qty', label: 'Qty', right: true, cell: (r) => r.quantity, cellClass: 'font-medium' },
+  { key: 'rate', label: 'Rate', right: true, cell: (r) => amount(r.unitPrice) },
+  { key: 'pct', label: 'Disc %', right: true, cell: (r) => r.discountPercent },
+  { key: 'discount', label: 'Discount', right: true, cell: (r) => amount(r.amount), cellClass: 'font-medium' },
+  { key: 'vendor', label: 'Vendor', cell: (r) => r.vendors.join(', ') || '—' },
+];
+
+export default function ClaimDiscountPage() {
+  return (
+    <PageAccessGuard requires="claim_discount:read">
+      <Suspense fallback={spinner}>
+        <ClaimDiscountContent />
+      </Suspense>
+    </PageAccessGuard>
+  );
+}
+
+function ClaimDiscountContent() {
+  const url = useUrlState();
+  const { has } = usePermissions();
+  const branchFilter = useBranchFilter(url.get('branch'));
+  const exportReport = useClaimDiscountExport();
+  const markClaimed = useMarkClaimed(branchFilter.branchId);
+  const { manufacturers, products } = useClaimDiscountFilters(branchFilter.branchId);
+
+  const def = PRESETS[3].range();
+  const from = url.get('from') || def.from;
+  const to = url.get('to') || def.to;
+  const manufacturerId = url.get('manufacturer') || '';
+  const productId = url.get('product') || '';
+  const status = (url.get('status') || 'unclaimed') as ClaimDiscountStatus;
+  const rangeInvalid = from > to;
+
+  const query: ClaimDiscountQuery = {
+    from,
+    to,
+    branchId: branchFilter.branchId || undefined,
+    manufacturerId: manufacturerId || undefined,
+    productId: productId || undefined,
+    status,
+  };
+  const { report, isLoading, isFetching, error } = useClaimDiscount(query, !rangeInvalid);
+  const canMark = has('claim_discount:update');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+
+  // Only unclaimed rows can be picked; anything no longer on the report drops out of the selection.
+  const pickable = useMemo(() => (report?.rows ?? []).filter((r) => !r.claimed), [report]);
+  const selected = pickable.filter((r) => picked.has(r.key));
+  const toggle = (key: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const activePreset = PRESETS.find((p) => p.range().from === from && p.range().to === to)?.key;
+  const cols = COLS;
+  const shown = cols.filter((c) => !hidden.has(c.key));
+  const columnCount = shown.length + (canMark ? 1 : 0);
+  // Group and grand totals: the label sits in the first shown column unless that column carries a total itself.
+  const labelKey = shown.find((c) => c.key !== 'claim')?.key;
+  const totalCell = (c: Col, _i: number, label: string, t: { quantity: number; amount: number }) => {
+    const value = c.key === 'qty' ? t.quantity : c.key === 'discount' ? wholeAmount(t.amount) : null;
+    return (
+      <TableCell key={c.key} className={c.right ? 'text-right' : undefined}>
+        {value ?? (c.key === labelKey ? label : null)}
+      </TableCell>
+    );
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Claim Discount"
+        description="Discount given to customers on sales, to claim back from the manufacturer."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" asChild>
+              <Link href="/reports/claim-discount/claims">Claims</Link>
+            </Button>
+            {has('claim_discount:export') && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={!report || rangeInvalid}>
+                  <Download className="mr-2 size-4" /> Download Report
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => exportReport(query, 'pdf', `claim-discount-${from}-to-${to}`)}>PDF</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => exportReport(query, 'xlsx', `claim-discount-${from}-to-${to}`)}>Excel (.xlsx)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            )}
+          </div>
+        }
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <FilterPanel activeCount={[from !== def.from || to !== def.to, !!manufacturerId, !!productId, status !== 'unclaimed'].filter(Boolean).length}>
+          <div className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1 md:mr-1" role="group" aria-label="Period">
+            {PRESETS.map((p) => (
+              <Button key={p.key} size="sm" variant={activePreset === p.key ? 'default' : 'outline'} onClick={() => url.set({ ...p.range() })}>
+                {p.label}
+              </Button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            From
+            <Input type="date" value={from} max={to} onChange={(e) => url.set({ from: e.target.value, to: toAfterFrom(e.target.value, to) })} className="w-40" />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            To
+            <Input type="date" value={to} min={from} onChange={(e) => url.set({ from, to: e.target.value })} className="w-40" />
+          </label>
+          <BranchFilter filter={branchFilter} />
+          <Select value={manufacturerId || ALL} onValueChange={(v) => url.set({ manufacturer: v === ALL ? null : v, product: null })}>
+            <SelectTrigger className="w-52" aria-label="Manufacturer">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All manufacturers</SelectItem>
+              {manufacturers.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="w-64">
+            <ComboboxWithCreate
+              options={[
+                { value: ALL, label: 'All products' },
+                ...products
+                  .filter((p) => !manufacturerId || p.manufacturerId === manufacturerId)
+                  .map((p) => ({ value: p.id, label: p.name, detail: p.packing })),
+              ]}
+              value={productId || ALL}
+              onChange={(v) => url.set({ product: v === ALL ? null : v })}
+              placeholder="All products"
+              searchPlaceholder="Search products..."
+              emptyMessage="No products."
+            />
+          </div>
+          <Select value={status} onValueChange={(v) => url.set({ status: v === 'unclaimed' ? null : v })}>
+            <SelectTrigger className="w-44" aria-label="Status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unclaimed">Unclaimed</SelectItem>
+              <SelectItem value="claimed">Claimed</SelectItem>
+              <SelectItem value="all">All</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline" size="sm" onClick={() => url.set({ from: null, to: null, manufacturer: null, product: null, status: null })}>
+            Clear filters
+          </Button>
+        </FilterPanel>
+      </div>
+
+      {rangeInvalid && <Alert variant="destructive" className="mb-4">The From date must be on or before the To date.</Alert>}
+      {error && !rangeInvalid && <Alert variant="destructive" className="mb-4">{error.message}</Alert>}
+
+      {isLoading && !rangeInvalid ? (
+        spinner
+      ) : report ? (
+        <div className={`space-y-4 ${isFetching ? 'opacity-70' : ''}`}>
+          <StatCards
+            items={[
+              { title: 'Units with discount', value: report.totals.quantity, count: true },
+              { title: 'Discount to claim', value: report.totals.amount, hint: 'Given to customers on these lines' },
+              { title: 'Manufacturers', value: report.groups.length, count: true },
+            ]}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              {canMark
+                ? selected.length > 0
+                  ? `${selected.length} line${selected.length === 1 ? '' : 's'} selected`
+                  : 'Tick the lines you are claiming, then mark them as claimed.'
+                : ''}
+            </p>
+            <div className="flex items-center gap-2">
+              <ColumnsMenu columns={cols} hidden={hidden} onChange={setHidden} />
+              {canMark && (
+                <Button
+                  disabled={selected.length === 0 || markClaimed.isPending}
+                  onClick={() => markClaimed.mutate({ keys: selected.map((r) => r.key) }, { onSuccess: () => setPicked(new Set()) })}
+                >
+                  {markClaimed.isPending ? 'Saving...' : 'Mark as claimed'}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-md border">
+            <Table className="[&_th]:h-9 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-xs [&_th]:text-xs">
+              <TableHeader>
+                <TableRow>
+                  {canMark && <TableHead className="w-8" />}
+                  {shown.map((c) => (
+                    <TableHead key={c.key} className={c.right ? 'text-right' : undefined}>
+                      {c.label}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {report.rows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={columnCount} className="py-8 text-center text-muted-foreground">
+                      No discount matches these filters.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {report.groups.map((group) => (
+                  <GroupRows key={group.manufacturerId ?? 'none'} group={group} />
+                ))}
+                {report.groups.length > 1 && (
+                  <TableRow className="bg-muted/50 font-semibold">
+                    {canMark && <TableCell />}
+                    {shown.map((c, i) => totalCell(c, i, 'Grand Total', report.totals))}
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  function GroupRows({ group }: { group: NonNullable<typeof report>['groups'][number] }) {
+    const rows = report!.rows.filter((r) => (r.manufacturerId ?? '') === (group.manufacturerId ?? ''));
+    return (
+      <>
+        <TableRow className="bg-muted/40">
+          <TableCell colSpan={columnCount} className="text-sm font-semibold">
+            {group.manufacturerName}
+          </TableCell>
+        </TableRow>
+        {rows.map((r) => (
+          <TableRow key={r.key}>
+            {canMark && (
+              <TableCell>
+                {!r.claimed && <Checkbox checked={picked.has(r.key)} onCheckedChange={() => toggle(r.key)} aria-label={`Select invoice ${r.invoiceNumber}`} />}
+              </TableCell>
+            )}
+            {shown.map((c) => (
+              <TableCell key={c.key} className={[c.right ? 'text-right' : '', c.cellClass ?? ''].join(' ').trim() || undefined}>
+                {c.cell(r)}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+        <TableRow className="font-semibold">
+          {canMark && <TableCell />}
+          {shown.map((c, i) => totalCell(c, i, `Total: ${group.manufacturerName}`, group))}
+        </TableRow>
+      </>
+    );
+  }
+}

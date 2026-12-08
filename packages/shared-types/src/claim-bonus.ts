@@ -96,3 +96,37 @@ export interface CreateBonusClaimRequest {
 export interface BonusClaimCreated {
   claims: Array<{ claimNumber: number; manufacturerName: string; quantity: number }>;
 }
+
+/** One claim in the Claims list. Values are absent without the "view CP/TP values" permission. */
+export interface BonusClaimSummary {
+  claimNumber: number;
+  createdAt: string;
+  manufacturerName: string;
+  note?: string;
+  lines: number;
+  quantity: number;
+  valueCp?: number;
+  valueTp?: number;
+}
+
+export interface BonusClaimLine {
+  invoiceNumber: string;
+  saleDate?: string;
+  customerName?: string;
+  productName: string;
+  packing?: string;
+  batchNumber: string;
+  expiry?: string;
+  quantity: number;
+  cp?: number;
+  tp?: number;
+  valueCp?: number;
+  valueTp?: number;
+  vendors: string[];
+}
+
+/** A claim opened like an invoice: header and the bonus lines it covers. */
+export interface BonusClaimDetail extends BonusClaimSummary {
+  canViewCost: boolean;
+  items: BonusClaimLine[];
+}

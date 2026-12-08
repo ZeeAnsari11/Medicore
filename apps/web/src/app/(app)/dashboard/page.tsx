@@ -63,7 +63,7 @@ function DashboardContent() {
       )}
 
       <div className="space-y-10">
-        {canSummary && <OverviewSection branchId={branchId} />}
+        {canSummary && <OverviewSection branchId={branchId} from={range.from} to={range.to} />}
         {canAccounting && <FinanceKpis branchId={branchId} />}
         {canSales && <SalesReportSection branchId={branchId} startDate={range.from} endDate={range.to} />}
         {canInventory && <InventoryReportSection branchId={branchId} startDate={range.from} endDate={range.to} />}

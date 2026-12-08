@@ -59,9 +59,6 @@ export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string): 
 
   section('Income');
   line('Net Sales Gross', s.grossSales, { bold: true });
-  line('Discount 1 Amount', s.discount);
-  line('Discount 2 Amount', 0);
-  line('Discount 3 Amount', 0);
   line('SalesTax Amount', s.salesTax);
   if (!s.excludeReturns) line('Sale Returns', s.returns);
   line('Net Sales   (A)', s.netSales, { bold: true });
@@ -74,10 +71,11 @@ export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string): 
   line('Total Cost Of Goods Sold   D-E  (F)', s.cogs, { bold: true });
   gap(22);
   line('Gross Profit  A-F (G)', s.grossProfit, { bold: true, labelX: MARGIN + 10 });
-  line('Expenses', null, { bold: true, labelX: MARGIN + 10 });
-  gap(6);
-  for (const e of s.expenses) line(e.name, e.amount, { sub: true });
   line('Total Expenses (H)', s.totalExpenses, { bold: true, labelX: MARGIN + 10 });
+  line('Bonus Claimed (CP)', s.bonusClaimedCp, { bold: true, labelX: MARGIN + 10 });
+  line('Claimable Bonus (CP)', s.bonusNotClaimedCp, { bold: true, labelX: MARGIN + 10 });
+  line('Discount Claimed', s.discountClaimed, { bold: true, labelX: MARGIN + 10 });
+  line('Claimable Discounts', s.discountNotClaimed, { bold: true, labelX: MARGIN + 10 });
   gap(10);
 
   const table = (title: string) => {
@@ -94,7 +92,6 @@ export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string): 
   gap(10);
   table('Other Income');
   line('Total Other Income (CC)', 0, { bold: true, labelX: MARGIN + 10 });
-  line('Claimable Discounts', 0, { bold: true, labelX: MARGIN + 10 });
   line('Net Profit Before Tax  G-H (I)', s.netProfit, { bold: true, labelX: MARGIN + 10 });
 
   drawPageFooters(doc, { preparedBy: printedBy });

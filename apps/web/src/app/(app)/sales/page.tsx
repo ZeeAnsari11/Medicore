@@ -148,7 +148,16 @@ export default function SalesPage() {
 
   const columns = useMemo<ColumnDef<Sale>[]>(
     () => [
-      { accessorKey: 'invoiceNumber', header: 'Inv #' },
+      {
+        accessorKey: 'invoiceNumber',
+        header: 'Inv #',
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-2">
+            {row.original.invoiceNumber}
+            {row.original.items.some((i) => i.fromChallan) && <Badge variant="secondary" title="Has delivery challan items">DC</Badge>}
+          </span>
+        ),
+      },
       {
         accessorKey: 'saleDate',
         header: 'Date',

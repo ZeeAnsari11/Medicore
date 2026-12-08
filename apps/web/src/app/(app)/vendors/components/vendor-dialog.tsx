@@ -4,6 +4,8 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { AlertCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button, Input, Label, Alert } from '@medicore/ui';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { useVendors } from '@/hooks/use-vendors';
 import { BranchField } from '@/components/branch-field';
 import { useBranchField } from '@/hooks/use-branch-field';
@@ -65,6 +67,15 @@ export function VendorDialog({ open, mode, vendor, onOpenChange, onCreated, defa
     }
   }, [open, vendor, reset, branchField.defaultBranchId, defaultBranchId]);
 
+  // A new vendor that was typed but not saved is kept when the dialog is closed, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    'vendor',
+    open && mode === 'create',
+    watch(),
+    (saved) => reset({ ...saved, branchId: watch('branchId') }),
+    (v) => !(v.company ?? '').toString().trim() && !(v.contactName ?? '').toString().trim() && !(v.contactPhone ?? '').toString().trim() && !(v.address ?? '').toString().trim(),
+  );
+
   const onSubmit = async (values: VendorFormValues) => {
     if (mode === 'create' && !values.branchId) {
       setError('branchId', { message: 'Branch is required' });
@@ -82,6 +93,7 @@ export function VendorDialog({ open, mode, vendor, onOpenChange, onCreated, defa
       if (values.address !== vendor.address) dto.address = values.address;
       await update(vendor.id, dto);
     }
+    if (mode === 'create') draft.clear();
     onOpenChange(false);
     reset();
   };
@@ -95,6 +107,8 @@ export function VendorDialog({ open, mode, vendor, onOpenChange, onCreated, defa
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? 'Create Vendor' : 'Edit Vendor'}</DialogTitle>
         </DialogHeader>
+
+        {draft.resumed && <DraftNotice what="vendor" onDiscard={() => { draft.clear(); reset(); }} />}
 
         {error && (
           <Alert variant="destructive">
@@ -146,7 +160,7 @@ export function VendorDialog({ open, mode, vendor, onOpenChange, onCreated, defa
         </form>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => { if (mode === 'create') draft.clear(); onOpenChange(false); }}>
             Cancel
           </Button>
           <Button onClick={handleSubmit(onSubmit)} disabled={isLoading}>

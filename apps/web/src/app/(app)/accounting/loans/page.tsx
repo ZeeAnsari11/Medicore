@@ -2,6 +2,8 @@
 
 import { wholeAmount } from '@/lib/whole-amount';
 import { useCallback, useMemo, useState } from 'react';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { AlertCircle, Plus } from 'lucide-react';
 import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
@@ -78,12 +80,36 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
   const branchLenders = lenders.filter((l) => l.branchId === branch.value);
   const canSave = !!branch.value && lender.trim() !== '' && num(principal) > 0;
 
+  // What was typed is kept if the dialog is closed without saving, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    'loan',
+    open,
+    { lender, principal, loanDate, method, notes },
+    (saved) => {
+      setLender(saved.lender);
+      setPrincipal(saved.principal);
+      setLoanDate(saved.loanDate);
+      setMethod(saved.method);
+      setNotes(saved.notes);
+    },
+    (v) => !v.lender.trim() && !v.principal && !v.notes.trim(),
+  );
+  const discard = () => {
+    draft.clear();
+    setLender('');
+    setPrincipal('');
+    setLoanDate(todayISO());
+    setMethod('CASH');
+    setNotes('');
+  };
+
   // The error toast comes from the hook; the dialog stays open so nothing typed is lost.
   const save = () =>
     create.mutate(
       { branchId: branch.value, lender: lender.trim(), principal: num(principal), loanDate, method, notes: notes.trim() || undefined },
       {
         onSuccess: () => {
+          draft.clear();
           setLender('');
           setPrincipal('');
           setNotes('');
@@ -98,6 +124,7 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         <DialogHeader>
           <DialogTitle>Record a Loan</DialogTitle>
         </DialogHeader>
+        {draft.resumed && <DraftNotice what="loan" onDiscard={discard} />}
         <p className="text-sm text-muted-foreground">Money you borrowed. It goes into Cash or Bank and is owed as Loans Payable.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <BranchField
@@ -140,7 +167,7 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => { discard(); onOpenChange(false); }}>
             Cancel
           </Button>
           <Button disabled={!canSave || create.isPending} onClick={save}>

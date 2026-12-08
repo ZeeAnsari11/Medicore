@@ -126,7 +126,7 @@ describe('every report PDF carries the footer', () => {
       buildProfitStatementPdf(
         {
           from: '2026-11-01', to: '2026-11-23', businessName: 'Demo', excludeReturns: false, grossSales: 0, discount: 0, salesTax: 0, returns: 0,
-          netSales: 0, openingStock: 0, purchases: 0, totalStock: 0, closingStock: 0, cogs: 0, grossProfit: 0, expenses: [], totalExpenses: 0, netProfit: 0,
+          netSales: 0, openingStock: 0, purchases: 0, totalStock: 0, closingStock: 0, cogs: 0, grossProfit: 0, expenses: [], totalExpenses: 0, bonusClaimedCp: 0, bonusNotClaimedCp: 0, discountClaimed: 0, discountNotClaimed: 0, netProfit: 0,
         } as never,
         'demo.admin',
       ),

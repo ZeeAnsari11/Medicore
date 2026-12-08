@@ -26,6 +26,8 @@ import {
   HandCoins,
   BarChart3,
   ClipboardCheck,
+  PackageCheck,
+  Percent,
   ListChecks,
   SlidersHorizontal,
   type LucideIcon,
@@ -45,6 +47,7 @@ export const navSections: NavSection[] = [
     items: [
       { label: 'Sales', href: '/sales', icon: Receipt, requires: { anyOf: ['sales:read'] } },
       { label: 'Process Orders', href: '/sales/process-orders', icon: ClipboardCheck, requires: { anyOf: ['process_orders:read'] } },
+      { label: 'Delivery Challan', href: '/delivery-challans', icon: PackageCheck, requires: { anyOf: ['delivery_challan:read'] } },
       { label: 'Purchases', href: '/purchases', icon: ShoppingCart, requires: { anyOf: ['purchases:read'] } },
       { label: 'Inventory', href: '/inventory', icon: Boxes, requires: { anyOf: ['inventory:read'] } },
       { label: 'Returns', href: '/accounting/returns', icon: RotateCcw, requires: { anyOf: ['acc_returns:read'] } },
@@ -67,6 +70,7 @@ export const navSections: NavSection[] = [
     items: [
       { label: 'SSR', href: '/reports/ssr', icon: BarChart3, requires: { anyOf: ['ssr:read'] } },
       { label: 'Claim Bonus', href: '/reports/claim-bonus', icon: Gift, requires: { anyOf: ['claim_bonus:read'] } },
+      { label: 'Claim Discount', href: '/reports/claim-discount', icon: Percent, requires: { anyOf: ['claim_discount:read'] } },
     ],
   },
   {

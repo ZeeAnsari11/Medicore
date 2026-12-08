@@ -25,7 +25,7 @@ export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit,
 
   return (
     <div className="max-h-[45vh] overflow-y-auto">
-      <Table>
+      <Table className="[&_th]:h-7 [&_th]:px-2 [&_td]:px-2 [&_td]:py-0.5 [&_td]:leading-tight">
         <TableHeader className="sticky top-0 z-10 bg-muted">
           <TableRow>
             <TableHead className="h-9 px-2 text-xs">Ser #</TableHead>
@@ -68,6 +68,7 @@ export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit,
                   type="button"
                   variant="ghost"
                   size="icon"
+                  className="h-6 w-6"
                   aria-label={`Edit line ${index + 1}`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -80,6 +81,7 @@ export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit,
                   type="button"
                   variant="ghost"
                   size="icon"
+                  className="h-6 w-6"
                   aria-label={`Delete line ${index + 1}`}
                   onClick={(e) => {
                     e.stopPropagation();

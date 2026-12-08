@@ -14,6 +14,10 @@ export interface SaleLine {
   unitPrice: number;
   discountPercent?: number;
   taxPercent?: number;
+  /** From a delivery challan: its stock is already out, so the line is locked and takes no stock again. */
+  fromChallan?: boolean;
+  /** The challan this locked line came from (for the DC tag). */
+  challanNumber?: string;
 }
 
 /** Identical sale lines: the same product, batch, price, discount and tax (quantity and bonus are what get added). */
@@ -28,7 +32,8 @@ const sameSaleLine = (a: SaleLine, b: SaleLine) =>
 export function mergeIdenticalSaleLines(lines: SaleLine[]): SaleLine[] {
   const merged: SaleLine[] = [];
   for (const line of lines) {
-    const twin = merged.find((m) => sameSaleLine(m, line));
+    // A challan line is locked: it never merges with, or absorbs, another line.
+    const twin = line.fromChallan ? undefined : merged.find((m) => !m.fromChallan && sameSaleLine(m, line));
     if (!twin) {
       merged.push(line);
       continue;
@@ -61,6 +66,8 @@ export function usedByBatch(lines: SaleLine[], excludeGroupId?: string | null): 
   const used = new Map<string, number>();
   for (const line of lines) {
     if (line.groupId === excludeGroupId) continue;
+    // A challan line's stock was taken by the challan, not by this sale.
+    if (line.fromChallan) continue;
     used.set(line.batchId, (used.get(line.batchId) ?? 0) + line.quantity + line.bonus);
   }
   return used;

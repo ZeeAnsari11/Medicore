@@ -100,9 +100,6 @@ export function ProfitStatementView({ branchId, from, to }: { branchId: string |
               {s.manufacturerName ? ` Limited to ${s.manufacturerName}; expenses are not filtered by company.` : ''}
             </p>
             <Line label="Net Sales Gross" amount={s.grossSales} bold />
-            <Line label="Discount 1 Amount" amount={s.discount} indent />
-            <Line label="Discount 2 Amount" amount={0} indent />
-            <Line label="Discount 3 Amount" amount={0} indent />
             <Line label="SalesTax Amount" amount={s.salesTax} indent />
             {!s.excludeReturns && <Line label="Sale Returns" amount={s.returns} indent />}
             <Line label="Net Sales (A)" amount={s.netSales} bold />
@@ -114,15 +111,14 @@ export function ProfitStatementView({ branchId, from, to }: { branchId: string |
             <Line label="Total Cost Of Goods Sold D-E (F)" amount={s.cogs} bold indent />
             <div className="my-2 border-t" />
             <Line label="Gross Profit A-F (G)" amount={s.grossProfit} bold />
-            <Line label="Expenses" bold />
-            {s.expenses.map((e) => (
-              <Line key={e.name} label={e.name} amount={e.amount} sub indent />
-            ))}
             <Line label="Total Expenses (H)" amount={s.totalExpenses} bold />
+            <Line label="Bonus Claimed (CP)" amount={s.bonusClaimedCp} bold />
+            <Line label="Claimable Bonus (CP)" amount={s.bonusNotClaimedCp} bold />
+            <Line label="Discount Claimed" amount={s.discountClaimed} bold />
+            <Line label="Claimable Discounts" amount={s.discountNotClaimed} bold />
             <div className="my-2 border-t" />
             <Line label="Total Claim Value (ZZ)" amount={0} bold />
             <Line label="Total Other Income (CC)" amount={0} bold />
-            <Line label="Claimable Discounts" amount={0} bold />
             <Line label="Net Profit Before Tax G-H (I)" amount={s.netProfit} bold />
           </CardContent>
         </Card>

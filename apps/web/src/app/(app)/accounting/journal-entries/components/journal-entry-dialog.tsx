@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { DraftNotice } from '@/components/layout/draft-notice';
+import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { AlertCircle } from 'lucide-react';
 import {
   Dialog,
@@ -53,6 +55,19 @@ export function JournalEntryDialog({ open, branchId, onOpenChange }: JournalEntr
   const value = Number(amount) || 0;
   const canSubmit = value > 0 && !!cashId && !!otherId && description.trim().length > 0;
 
+  // What was typed is kept if the dialog is closed without saving, and comes back when it is opened again.
+  const draft = useDialogDraft(
+    'journal-entry',
+    open,
+    { direction, amount, description },
+    (saved) => {
+      setDirection(saved.direction);
+      setAmount(saved.amount);
+      setDescription(saved.description);
+    },
+    (v) => !v.amount && !v.description.trim(),
+  );
+
   const resetForm = () => {
     setDirection('CREDIT');
     setEntryDate(todayISO());
@@ -76,6 +91,7 @@ export function JournalEntryDialog({ open, branchId, onOpenChange }: JournalEntr
         { accountId: otherId, debit: credit ? 0 : value, credit: credit ? value : 0 },
       ],
     });
+    draft.clear();
     resetForm();
     onOpenChange(false);
   };
@@ -94,6 +110,8 @@ export function JournalEntryDialog({ open, branchId, onOpenChange }: JournalEntr
           </Alert>
         )}
 
+        {draft.resumed && <DraftNotice what="receipt" onDiscard={() => { draft.clear(); resetForm(); }} />}
+
         <div className="space-y-4">
           <BranchField field={branch.field} value={branch.value} onChange={branch.setValue} error={branch.error} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -104,8 +122,8 @@ export function JournalEntryDialog({ open, branchId, onOpenChange }: JournalEntr
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="CREDIT">Credit (money in)</SelectItem>
-                  <SelectItem value="DEBIT">Debit (money out)</SelectItem>
+                  <SelectItem value="CREDIT">Credit (Cash In)</SelectItem>
+                  <SelectItem value="DEBIT">Debit (Cash Out)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -136,7 +154,7 @@ export function JournalEntryDialog({ open, branchId, onOpenChange }: JournalEntr
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={() => { draft.clear(); handleOpenChange(false); }}>
             Cancel
           </Button>
           <Button type="button" disabled={!canSubmit || isCreating} onClick={handleSubmit}>

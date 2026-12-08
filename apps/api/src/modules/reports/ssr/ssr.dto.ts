@@ -49,7 +49,7 @@ export class SsrQueryDto {
 }
 
 export const SSR_COLUMN_KEYS = [
-  'pack', 'rate', 'opening', 'purchased', 'totalStock', 'grossSale', 'bonus', 'netSale', 'netSaleValue', 'expBrk',
+  'pack', 'rate', 'opening', 'purchased', 'totalStock', 'grossSale', 'bonus', 'bonusClaimed', 'discountClaimed', 'netSale', 'netSaleValue', 'expBrk',
   'transferIn', 'transferOut', 'closingQty', 'closingValue', 'closingValueCp', 'prevNetSales', 'changePct',
 ] as const;
 

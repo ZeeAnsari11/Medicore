@@ -1,6 +1,5 @@
 import { Type, Transform } from 'class-transformer';
 import {
-  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -116,11 +115,17 @@ export class CreateSaleDto {
   @IsOptional()
   paymentTerms?: string;
 
+  /** May be empty when delivery challans are given; the service refuses a sale with no lines at all. */
   @IsArray()
-  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CreateSaleItemDto)
   items: CreateSaleItemDto[];
+
+  /** Open delivery challans of this customer to put into the sale (their stock is already out). */
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  deliveryChallanIds?: string[];
 
   /** Lets an offline client replay this request safely: the same value returns the sale already created. */
   @IsUUID()

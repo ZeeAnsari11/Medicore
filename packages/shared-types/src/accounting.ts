@@ -631,6 +631,14 @@ export interface ProfitStatement {
   expenses: Array<{ name: string; amount: number }>;
   /** H */
   totalExpenses: number;
+  /** Free (bonus) units given on sales in the period, at cost price, that are marked as claimed. Same figure as Claim Bonus. */
+  bonusClaimedCp: number;
+  /** The same, not yet claimed. */
+  bonusNotClaimedCp: number;
+  /** Discount given on sales in the period that is marked as claimed from manufacturers. Same figure as Claim Discount. */
+  discountClaimed: number;
+  /** The same, not yet claimed. */
+  discountNotClaimed: number;
   /** I = G - H */
   netProfit: number;
 }

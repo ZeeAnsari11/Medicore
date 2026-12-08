@@ -16,6 +16,9 @@ import {
 } from './schemas/cash-receipt-history.schema';
 import { CashReceiptsService } from './cash-receipts.service';
 import { SalesController } from './sales.controller';
+import { DeliveryChallan, DeliveryChallanSchema } from './schemas/delivery-challan.schema';
+import { DeliveryChallansService } from './delivery-challans.service';
+import { DeliveryChallansController } from './delivery-challans.controller';
 import { SequenceModule } from '../../common/sequence/sequence.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { PdfModule } from '../../common/pdf/pdf.module';
@@ -34,6 +37,7 @@ import { InvoicesModule } from '../../common/invoices/invoices.module';
       { name: Customer.name, schema: CustomerSchema },
       { name: Branch.name, schema: BranchSchema },
       { name: User.name, schema: UserSchema },
+      { name: DeliveryChallan.name, schema: DeliveryChallanSchema },
       { name: CashReceipt.name, schema: CashReceiptSchema },
       { name: CashReceiptHistory.name, schema: CashReceiptHistorySchema },
     ]),
@@ -45,8 +49,8 @@ import { InvoicesModule } from '../../common/invoices/invoices.module';
     RolesModule,
     InvoicesModule,
   ],
-  providers: [SalesService, CashReceiptsService, OrderBookersService],
-  controllers: [SalesController],
+  providers: [SalesService, CashReceiptsService, OrderBookersService, DeliveryChallansService],
+  controllers: [SalesController, DeliveryChallansController],
   exports: [SalesService],
 })
 export class SalesModule {}
