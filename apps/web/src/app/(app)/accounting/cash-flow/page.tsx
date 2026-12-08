@@ -20,7 +20,7 @@ import {
   TableRow,
 } from '@medicore/ui';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
-import { useCashFlow } from '@/hooks/use-ledger-reports';
+import { useCashFlow, useClaimTotals } from '@/hooks/use-ledger-reports';
 import { wholeAmount } from '@/lib/whole-amount';
 
 const money = (n: number) => wholeAmount(n);
@@ -29,6 +29,7 @@ export default function CashFlowPage() {
   const branchFilter = useBranchFilter();
   const [range, setRange] = useState({ from: '', to: '' });
   const { cashFlow, isLoading, error } = useCashFlow(branchFilter.branchId, range.from || undefined, range.to || undefined);
+  const { claimTotals } = useClaimTotals(branchFilter.branchId, range.from || undefined, range.to || undefined);
   const dated = !!(range.from || range.to);
 
   const flatRows = (cashFlow?.sections ?? []).flatMap((s) => s.rows);
@@ -38,6 +39,13 @@ export default function CashFlowPage() {
     ...receipts.map((r) => ({ Type: 'Receipts', Activity: r.label, Amount: money(r.inflow) })),
     ...payments.map((r) => ({ Type: 'Payments', Activity: r.label, Amount: money(r.outflow) })),
   ];
+  // Shown beside the cash figures, never added to them.
+  const claimLines: Array<[string, number]> = claimTotals
+    ? [
+        ['Bonus Claimed (CP)', claimTotals.bonusClaimed],
+        ['Discount Claimed', claimTotals.discountClaimed],
+      ]
+    : [];
 
   return (
     <PageAccessGuard requires="acc_cash_flow:read">
@@ -54,6 +62,7 @@ export default function CashFlowPage() {
                     ['Cash in', money(cashFlow.totalInflow)],
                     ['Cash out', money(cashFlow.totalOutflow)],
                     ['Closing cash', money(cashFlow.closingCash)],
+                    ...claimLines.map(([label, amount]): [string, string] => [label, money(amount)]),
                   ]
                 : undefined
             }
@@ -88,6 +97,18 @@ export default function CashFlowPage() {
             ]}
             note="Cash and Bank accounts together. Voided entries are reversed, not hidden."
           />
+
+          {claimTotals && (
+            <div className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-1 rounded-md border bg-card px-4 py-3 text-sm">
+              {claimLines.map(([label, amount]) => (
+                <span key={label}>
+                  <span className="text-muted-foreground">{label}: </span>
+                  <span className="font-semibold tabular-nums">{money(amount)}</span>
+                </span>
+              ))}
+              <span className="text-xs text-muted-foreground">Claims marked in this period; not included in the cash totals above.</span>
+            </div>
+          )}
 
           <div className="grid gap-6 lg:grid-cols-2">
             {[

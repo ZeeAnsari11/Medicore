@@ -8,6 +8,7 @@ import type {
   BalanceSheetResponse,
   AccountingOverviewResponse,
   CashFlowResponse,
+  ClaimTotals,
 } from '@medicore/shared-types';
 import { keepPreviousData } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
@@ -46,6 +47,24 @@ export function useCashFlow(branchId: string | null, startDate?: string, endDate
     placeholderData: keepPreviousData,
   });
   return { cashFlow: query.data, isLoading: query.isLoading, error: query.error };
+}
+
+/** Bonus and discount marked as claimed in the period (shown on Cash Flow; not part of its totals). */
+export function useClaimTotals(branchId: string | null, startDate?: string, endDate?: string) {
+  const query = useTenantQuery({
+    // Starts with 'reports' so marking a claim refreshes it.
+    queryKey: ['reports', 'claim-totals', branchId, startDate, endDate],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (branchId) params.set('branchId', branchId);
+      if (startDate) params.set('startDate', startDate);
+      if (endDate) params.set('endDate', endDate);
+      const q = params.toString();
+      return apiFetch<ClaimTotals>(`/reports/claim-totals${q ? `?${q}` : ''}`);
+    },
+    placeholderData: keepPreviousData,
+  });
+  return { claimTotals: query.data };
 }
 
 export function useProfitLoss(branchId: string | null, startDate?: string, endDate?: string) {
