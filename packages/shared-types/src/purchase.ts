@@ -7,6 +7,8 @@ export interface PurchaseItem {
   batchNumber: string;
   expiryDate: string;
   quantity: number;
+  /** Free units the vendor added to this line: they go into stock but are not paid for (absent/0 when none). */
+  bonusQuantity?: number;
   purchasePrice: number;
   sellingPrice: number;
   discountPercent?: number;
@@ -72,6 +74,8 @@ export interface CreatePurchaseItemRequest {
   batchNumber: string;
   expiryDate: string;
   quantity: number;
+  /** Free units from the vendor: received into stock, not paid for. */
+  bonusQuantity?: number;
   purchasePrice: number;
   sellingPrice: number;
   discountPercent?: number;

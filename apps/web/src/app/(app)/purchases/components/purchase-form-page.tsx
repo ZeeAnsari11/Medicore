@@ -66,13 +66,15 @@ function linesFromPurchase(purchase: Purchase): PurchaseLine[] {
     batchNumber: item.batchNumber,
     expiryDate: item.expiryDate.slice(0, 10),
     quantity: item.quantity,
+    bonusQuantity: item.bonusQuantity,
     purchasePrice: item.purchasePrice,
     sellingPrice: item.sellingPrice,
     discountPercent: item.discountPercent,
     taxPercent: item.taxPercent,
     sourceBatchId: item.batchId,
     sourceBatchNumber: item.batchNumber,
-    sourceQuantity: item.quantity,
+    // Units the batch got from this line: paid plus the vendor's bonus.
+    sourceQuantity: item.quantity + (item.bonusQuantity ?? 0),
     soldQuantity: item.soldQuantity ?? 0,
   }));
 }
@@ -256,6 +258,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         batchNumber: line.batchNumber,
         expiryDate: line.expiryDate,
         quantity: String(line.quantity),
+        bonusQuantity: line.bonusQuantity ? String(line.bonusQuantity) : '',
         purchasePrice: String(line.purchasePrice),
         sellingPrice: String(line.sellingPrice),
         discountPercent: line.discountPercent === undefined ? '' : String(line.discountPercent),
@@ -302,7 +305,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     setSubmitError(null);
     if (editPurchase) {
       for (const l of lines.filter((x) => x.sourceBatchId && (x.soldQuantity ?? 0) > 0)) {
-        if (l.quantity < (l.soldQuantity ?? 0)) {
+        if (l.quantity + (l.bonusQuantity ?? 0) < (l.soldQuantity ?? 0)) {
           setSubmitError(`${l.productName}: ${l.soldQuantity} units of batch "${l.sourceBatchNumber}" are already sold, so the quantity cannot go below that.`);
           return;
         }
@@ -341,6 +344,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             batchNumber: line.batchNumber,
             expiryDate: line.expiryDate,
             quantity: line.quantity,
+            bonusQuantity: line.bonusQuantity,
             purchasePrice: line.purchasePrice,
             sellingPrice: line.sellingPrice,
             discountPercent: line.discountPercent,
@@ -382,6 +386,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
           batchNumber: line.batchNumber,
           expiryDate: line.expiryDate,
           quantity: line.quantity,
+          bonusQuantity: line.bonusQuantity,
           purchasePrice: line.purchasePrice,
           sellingPrice: line.sellingPrice,
           discountPercent: line.discountPercent,
@@ -755,7 +760,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
               <p key={l.key}>
                 <span className="font-medium">{l.productName}</span>: {l.soldQuantity} of {l.sourceQuantity} units of batch{' '}
                 <span className="font-medium">{l.sourceBatchNumber}</span> are already sold, so they stay on that batch. Only the remaining{' '}
-                {l.quantity - (l.soldQuantity ?? 0)} move to batch <span className="font-medium">{l.batchNumber}</span>. The purchase will show two rows for this product.
+                {l.quantity + (l.bonusQuantity ?? 0) - (l.soldQuantity ?? 0)} move to batch <span className="font-medium">{l.batchNumber}</span>. The purchase will show two rows for this product.
               </p>
             ))}
           </div>

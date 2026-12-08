@@ -29,7 +29,7 @@ interface Column {
   compare?: boolean;
 }
 
-const yesNo = (v: 'yes' | 'no' | null | undefined) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '');
+const yesNo = (v: 'yes' | 'no' | 'vendor' | null | undefined) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : v === 'vendor' ? 'Vendor' : '');
 
 const COLUMNS: Column[] = [
   { key: 'pack', header: 'Pack', width: 12, value: (r) => r.pack ?? null },

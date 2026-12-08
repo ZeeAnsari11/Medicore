@@ -208,7 +208,7 @@ export class ProfitBreakdownService {
             { $match: { tenantId: tenantOid, deletedAt: null, status: { $ne: 'CANCELLED' }, 'items.batchId': { $in: batchIds } } },
             { $unwind: '$items' },
             { $match: { 'items.batchId': { $in: batchIds } } },
-            { $group: { _id: { b: '$items.batchId', v: '$vendorId' }, qty: { $sum: '$items.quantity' } } },
+            { $group: { _id: { b: '$items.batchId', v: '$vendorId' }, qty: { $sum: { $add: ['$items.quantity', { $ifNull: ['$items.bonusQuantity', 0] }] } } } },
           ])
         : Promise.resolve([] as Array<{ _id: { b: string; v: Types.ObjectId }; qty: number }>),
     ]);

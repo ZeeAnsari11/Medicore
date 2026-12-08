@@ -23,6 +23,8 @@ export interface Metrics {
   bonusUnits: number;
   /** Free units given that were marked as claimed from the manufacturer (shown only, no money effect here). */
   bonusClaimedUnits: number;
+  /** Free units given that the vendor's own purchase bonus already covers (shown only, never claimed). */
+  bonusCoveredUnits: number;
   /** Discount that can be claimed from manufacturers, and the part already claimed (a flag only, no money effect here). */
   discountClaimable: number;
   discountClaimedAmount: number;
@@ -52,6 +54,7 @@ export const zeroMetrics = (): Metrics => ({
   voidedValue: 0,
   bonusUnits: 0,
   bonusClaimedUnits: 0,
+  bonusCoveredUnits: 0,
   discountClaimable: 0,
   discountClaimedAmount: 0,
   closingStock: 0,
@@ -137,6 +140,8 @@ export interface RollupInput {
   bonusReturned?: BonusBase[];
   /** Free units already marked as claimed (by the date of the sale that gave them). */
   bonusClaimed?: BonusBase[];
+  /** Free units covered by the vendor's bonus at purchase. */
+  bonusCovered?: BonusBase[];
   /** Discount lines of the sales (net of returns) and whether each is claimed. */
   discountLines?: Array<BonusBase & { amount: number; claimed: boolean }>;
   stock: StockBase[];
@@ -248,6 +253,12 @@ export function buildCells(input: RollupInput): Map<string, Cell> {
       touch(cell, b.batchId, b.customerId, { bonusClaimedUnits: b.qty }, w);
     }
   }
+  for (const b of input.bonusCovered ?? []) {
+    for (const { vendorId, w } of weightsOf(b.batchId)) {
+      const cell = cellFor(b.productId, vendorId, true)!;
+      touch(cell, b.batchId, b.customerId, { bonusCoveredUnits: b.qty }, w);
+    }
+  }
   for (const d of input.discountLines ?? []) {
     for (const { vendorId, w } of weightsOf(d.batchId)) {
       const cell = cellFor(d.productId, vendorId, true)!;
@@ -317,7 +328,7 @@ export interface Derived {
   /** Free (bonus) units given less those returned. */
   bonus: number;
   /** Whether the free units were claimed from the manufacturer: all of them, not all, or none given. */
-  bonusClaimed: 'yes' | 'no' | null;
+  bonusClaimed: 'yes' | 'no' | 'vendor' | null;
   /** Whether the discount given was claimed from the manufacturers: all of it, not all, or no discount given. */
   discountClaimed: 'yes' | 'no' | null;
   netSale: number;
@@ -362,7 +373,14 @@ export function derive(m: Metrics): Derived {
     grossSale: round2(netUnits),
     bonus: round2(m.bonusUnits),
     discountClaimed: m.discountClaimable > 0.005 ? (m.discountClaimedAmount >= m.discountClaimable - 0.005 ? 'yes' : 'no') : null,
-    bonusClaimed: m.bonusUnits > 0.0001 ? (m.bonusClaimedUnits >= m.bonusUnits - 0.0001 ? 'yes' : 'no') : null,
+    bonusClaimed:
+      m.bonusUnits > 0.0001
+        ? m.bonusClaimedUnits + m.bonusCoveredUnits >= m.bonusUnits - 0.0001
+          ? m.bonusClaimedUnits < 0.0001 && m.bonusCoveredUnits > 0.0001
+            ? 'vendor'
+            : 'yes'
+          : 'no'
+        : null,
     netSale: round2(netUnits),
     netSaleValue: round2(netSales),
     expBrk: 0,

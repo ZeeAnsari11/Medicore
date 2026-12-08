@@ -1,5 +1,5 @@
 import type { ClaimBonusRow } from '@medicore/shared-types';
-import { bonusKey, groupByManufacturer, netBonus, splitBonusKey } from './claim-bonus-rollup';
+import { allocateCovered, bonusKey, groupByManufacturer, netBonus, splitBonusKey } from './claim-bonus-rollup';
 
 const row = (over: Partial<ClaimBonusRow>): ClaimBonusRow => ({
   key: 'k',
@@ -13,6 +13,8 @@ const row = (over: Partial<ClaimBonusRow>): ClaimBonusRow => ({
   batchId: 'b1',
   batchNumber: 'B-1',
   quantity: 10,
+  given: 10,
+  covered: 0,
   cp: 5,
   tp: 8,
   valueCp: 50,
@@ -82,5 +84,49 @@ describe('groupByManufacturer', () => {
     const { groups, totals } = groupByManufacturer([row({})], false);
     expect(groups[0].valueCp).toBeUndefined();
     expect(totals).toEqual({ quantity: 10 });
+  });
+});
+
+describe('allocateCovered', () => {
+  const line = (key: string, given: number, saleDate: string, over: Partial<Parameters<typeof allocateCovered>[0][number]> = {}) => ({
+    key,
+    productId: 'p1',
+    saleDate,
+    invoiceNumber: key,
+    given,
+    claimed: false,
+    ...over,
+  });
+
+  it('covers everything given when the vendor gave as much (vendor 1, given 1)', () => {
+    expect(allocateCovered([line('a', 1, '2026-12-01')], new Map([['p1', 1]])).get('a')).toBe(1);
+  });
+
+  it('leaves the excess claimable (vendor 1, given 3 -> covered 1)', () => {
+    expect(allocateCovered([line('a', 3, '2026-12-01')], new Map([['p1', 1]])).get('a')).toBe(1);
+  });
+
+  it('covers nothing without a vendor bonus', () => {
+    expect(allocateCovered([line('a', 3, '2026-12-01')], new Map()).size).toBe(0);
+  });
+
+  it('uses the pool oldest sale first', () => {
+    const out = allocateCovered([line('late', 2, '2026-12-05'), line('early', 2, '2026-12-01')], new Map([['p1', 3]]));
+    expect(out.get('early')).toBe(2);
+    expect(out.get('late')).toBe(1);
+  });
+
+  it('keeps a claimed line at the share it was claimed with, and that share still uses the pool', () => {
+    const out = allocateCovered(
+      [line('old', 3, '2026-12-01', { claimed: true, coveredAtClaim: 1 }), line('new', 2, '2026-12-05')],
+      new Map([['p1', 2]]),
+    );
+    expect(out.get('old')).toBe(1);
+    expect(out.get('new')).toBe(1);
+  });
+
+  it('keeps products apart', () => {
+    const out = allocateCovered([line('a', 2, '2026-12-01', { productId: 'p2' })], new Map([['p1', 5]]));
+    expect(out.size).toBe(0);
   });
 });

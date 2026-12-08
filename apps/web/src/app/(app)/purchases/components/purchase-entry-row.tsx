@@ -15,6 +15,7 @@ export interface PurchaseEntryDraft {
   batchNumber: string;
   expiryDate: string;
   quantity: string;
+  bonusQuantity: string;
   purchasePrice: string;
   sellingPrice: string;
   discountPercent: string;
@@ -26,6 +27,7 @@ const EMPTY_DRAFT: PurchaseEntryDraft = {
   batchNumber: '',
   expiryDate: '',
   quantity: '',
+  bonusQuantity: '',
   purchasePrice: '',
   sellingPrice: '',
   discountPercent: '',
@@ -44,6 +46,7 @@ const IDS = {
   batchNumber: 'purchase-entry-batch',
   expiryDate: 'purchase-entry-expiry',
   quantity: 'purchase-entry-qty',
+  bonusQuantity: 'purchase-entry-bonus',
   purchasePrice: 'purchase-entry-price',
   sellingPrice: 'purchase-entry-sale',
   discountPercent: 'purchase-entry-disc',
@@ -151,6 +154,7 @@ export function PurchaseEntryRow({
         batchNumber: draft.batchNumber.trim(),
         expiryDate: draft.expiryDate,
         quantity: Number(draft.quantity),
+        bonusQuantity: Number(draft.bonusQuantity) > 0 ? Number(draft.bonusQuantity) : undefined,
         purchasePrice: Number(draft.purchasePrice),
         // There is no separate sale price any more: the batch's selling price is the rate (TP) entered.
         sellingPrice: Number(draft.purchasePrice),
@@ -203,7 +207,7 @@ export function PurchaseEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_5.5rem_4rem_4rem_minmax(5.5rem,max-content)_2.25rem]">
+      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_4.5rem_5.5rem_4rem_4rem_minmax(5.5rem,max-content)_2.25rem]">
         <div className="col-span-1 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -268,6 +272,21 @@ export function PurchaseEntryRow({
             aria-invalid={invalid('quantity')}
             value={draft.quantity}
             onChange={(e) => set({ quantity: e.target.value })}
+            onKeyDown={onEnter(IDS.bonusQuantity)}
+          />
+        </div>
+
+        <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
+          <Label htmlFor={IDS.bonusQuantity} className="text-xs text-muted-foreground">Bonus</Label>
+          <Input
+            id={IDS.bonusQuantity}
+            type="number"
+            integer
+            min={0}
+            className="h-9 text-sm"
+            title="Free units from the vendor: added to stock, not paid for"
+            value={draft.bonusQuantity}
+            onChange={(e) => set({ bonusQuantity: e.target.value })}
             onKeyDown={onEnter(IDS.purchasePrice)}
           />
         </div>

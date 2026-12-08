@@ -17,6 +17,7 @@ import { NOT_PENDING } from '../../sales/not-pending';
 import { BonusClaim, BonusClaimDocument } from '../claim-bonus/bonus-claim.schema';
 import { claimedBonusRows } from '../claim-bonus/claimed-bonus';
 import { ClaimDiscountService } from '../claim-discount/claim-discount.service';
+import { ClaimBonusService } from '../claim-bonus/claim-bonus.service';
 import {
   Cell,
   Derived,
@@ -168,6 +169,7 @@ export class SsrService {
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
     @InjectModel(BonusClaim.name) private readonly claimModel: Model<BonusClaimDocument>,
     private readonly claimDiscount: ClaimDiscountService,
+    private readonly claimBonus: ClaimBonusService,
   ) {}
 
   /**
@@ -754,6 +756,12 @@ export class SsrService {
         claimed: r.claimed,
       }));
 
+    // Free units the vendor's own purchase bonus covers: they count as settled in the Bonus Claimed flag.
+    const bonusRows = await this.claimBonus.linesOfSales(ctx.tenantOid, ctx.branchOid ?? null, this.saleMatch(ctx, range));
+    const bonusCovered = bonusRows
+      .filter((r) => r.covered > 0 && (!productFilter || productFilter.has(r.productId)))
+      .map((r): BonusBase => ({ productId: r.productId, batchId: r.batchId, customerId: r.customerId ?? null, qty: r.covered }));
+
     const voidedRaw = dto.includeVoided
       ? await this.saleModel.aggregate<{ _id: { p: Types.ObjectId; b: string; c: string | null }; qty: number; net: number }>([
           ...salesPipeline({ ...this.saleMatch(ctx, range), deletedAt: { $ne: null } }),
@@ -964,7 +972,7 @@ export class SsrService {
             },
             { $unwind: '$items' },
             { $match: { 'items.batchId': { $in: batchIds } } },
-            { $group: { _id: { b: '$items.batchId', v: '$vendorId' }, qty: { $sum: '$items.quantity' } } },
+            { $group: { _id: { b: '$items.batchId', v: '$vendorId' }, qty: { $sum: { $add: ['$items.quantity', { $ifNull: ['$items.bonusQuantity', 0] }] } } } },
           ])
         : Promise.resolve([]),
     ]);
@@ -1023,6 +1031,7 @@ export class SsrService {
       bonusReturned,
       bonusClaimed,
       discountLines,
+      bonusCovered,
       stock,
       batchCost,
       vendorWeights,

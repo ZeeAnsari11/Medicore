@@ -28,6 +28,8 @@ const report = (over: Partial<ClaimBonusReport> = {}): ClaimBonusReport => ({
       batchNumber: 'B-1',
       expiry: '2027-12-31T00:00:00.000Z',
       quantity: 10,
+      given: 10,
+      covered: 0,
       cp: 5,
       tp: 8,
       valueCp: 50,

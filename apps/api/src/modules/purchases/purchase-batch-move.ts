@@ -15,6 +15,8 @@ interface MovableLine {
   batchNumber: string;
   expiryDate: string;
   quantity: number;
+  /** Free units from the vendor; they sit in the same batch, so the units to split are quantity + bonusQuantity. */
+  bonusQuantity?: number;
   /** The batch the line sits on today; sent by the edit screens for lines loaded from the purchase. */
   sourceBatchId?: string;
 }
@@ -45,14 +47,24 @@ export function splitMovedLines<T extends MovableLine>(items: T[], old: Map<stri
         `All ${src.qty} units of batch "${src.batchNumber}" are already sold or moved; there is nothing left to move to "${item.batchNumber}"`,
       );
     }
-    if (item.quantity < src.sold) {
+    const bonus = item.bonusQuantity ?? 0;
+    const total = item.quantity + bonus;
+    if (total < src.sold) {
       throw new ConflictException(
         `${src.sold} of ${src.qty} units of batch "${src.batchNumber}" are already sold or moved, so the quantity cannot go below ${src.sold}`,
       );
     }
-    const stayed: T = { ...item, batchNumber: src.batchNumber, expiryDate: src.expiry, quantity: src.sold };
-    const moved: T = { ...item, quantity: item.quantity - src.sold };
+    // The units that stayed are paid units first; free units only stay once the paid ones are used up.
+    const stayedPaid = Math.min(src.sold, item.quantity);
+    const stayed: T = {
+      ...item,
+      batchNumber: src.batchNumber,
+      expiryDate: src.expiry,
+      quantity: stayedPaid,
+      ...(bonus ? { bonusQuantity: src.sold - stayedPaid } : {}),
+    };
+    const moved: T = { ...item, quantity: item.quantity - stayedPaid, ...(bonus ? { bonusQuantity: bonus - (src.sold - stayedPaid) } : {}) };
     // A quantity equal to what was sold leaves nothing to put on the new batch.
-    return moved.quantity > 0 ? [stayed, moved] : [stayed];
+    return total - src.sold > 0 ? [stayed, moved] : [stayed];
   });
 }

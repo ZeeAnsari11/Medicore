@@ -21,6 +21,11 @@ describe('splitMovedLines', () => {
     expect(out[1]).toMatchObject({ batchNumber: 'F', expiryDate: '2028-01-01', quantity: 5, purchasePrice: 5 });
   });
 
+  it('counts the vendor bonus as part of the batch when splitting (paid units stay first)', () => {
+    const out = splitMovedLines([line({ quantity: 9, bonusQuantity: 1 })], receipt({ qty: 10, sold: 5 }));
+    expect(out.map((l) => [l.batchNumber, l.quantity, l.bonusQuantity])).toEqual([['X', 5, 0], ['F', 4, 1]]);
+  });
+
   it('keeps the total quantity when the line quantity was also changed', () => {
     const out = splitMovedLines([line({ quantity: 12 })], receipt());
     expect(out.map((l) => [l.batchNumber, l.quantity])).toEqual([['X', 5], ['F', 7]]);

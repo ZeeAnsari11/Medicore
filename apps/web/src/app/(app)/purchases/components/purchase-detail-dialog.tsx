@@ -123,7 +123,8 @@ export function PurchaseDetailDialog({
     batchId
       ? returns.reduce((sum, r) => sum + r.items.filter((i) => i.batchId === batchId).reduce((s, i) => s + (i.total ?? 0), 0), 0)
       : 0;
-  // Optional columns appear only when some line has something to show in them (purchases have no bonus units).
+  // Optional columns appear only when some line has something to show in them (a bonus column shows only when the vendor gave free units).
+  const showBonus = purchase.items.some((i) => (i.bonusQuantity ?? 0) > 0);
   const showReturn = purchase.items.some((i) => returnedQty(i.batchId) > 0);
   const showDiscount = purchase.items.some((i) => (i.discountPercent ?? 0) > 0);
   const showTax = purchase.items.some((i) => (i.taxPercent ?? 0) > 0);
@@ -193,6 +194,7 @@ export function PurchaseDetailDialog({
                   <TableHead>Batch #</TableHead>
                   <TableHead>Expiry</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
+                  {showBonus && <TableHead className="text-right">Bonus</TableHead>}
                   {showReturn && <TableHead className="text-right">Return</TableHead>}
                   <TableHead className="text-right">Rate ({purchase.rateBasis ?? 'TP'})</TableHead>
                   <TableHead className="text-right">Gross Amount</TableHead>
@@ -212,6 +214,7 @@ export function PurchaseDetailDialog({
                     <TableCell className="whitespace-nowrap text-muted-foreground">{item.batchNumber}</TableCell>
                     <TableCell className="whitespace-nowrap">{new Date(item.expiryDate).toLocaleDateString('en-GB')}</TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>
+                    {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
                     {showReturn && <TableCell className="text-right">{returnedQty(item.batchId) || '—'}</TableCell>}
                     <TableCell className="text-right">{wholeAmount(item.purchasePrice)}</TableCell>
                     <TableCell className="text-right">{wholeAmount(item.quantity * item.purchasePrice)}</TableCell>

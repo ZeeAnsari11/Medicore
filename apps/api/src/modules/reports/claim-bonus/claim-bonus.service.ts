@@ -26,7 +26,7 @@ import { SequenceService } from '../../../common/sequence/sequence.service';
 import { rangeOf } from '../ssr/tz';
 import { BonusClaim, BonusClaimDocument } from './bonus-claim.schema';
 import { ClaimBonusQueryDto } from './claim-bonus.dto';
-import { bonusKey, groupByManufacturer, netBonus, splitBonusKey, type BonusFlow } from './claim-bonus-rollup';
+import { allocateCovered, bonusKey, groupByManufacturer, netBonus, splitBonusKey, type BonusFlow } from './claim-bonus-rollup';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -83,11 +83,58 @@ export class ClaimBonusService {
     };
   }
 
+  /** The bonus lines of the sales matching `saleMatch` (for the SSR flag): the report's own rows, claimed, covered or not. */
+  async linesOfSales(tenantOid: Types.ObjectId, branchOid: Types.ObjectId | null, saleMatch: Record<string, unknown>): Promise<ClaimBonusRow[]> {
+    return this.collect({ tenantOid, branchOid, ownBookerId: null }, saleMatch, false);
+  }
+
   /**
    * The bonus units given on the sales matching `saleMatch`, net of bonus the customer returned, with everything a claim
    * needs (manufacturer, batch, cost and trade price, the vendors the batch was bought from, and whether it is claimed).
    */
   private async collect(scope: Scope, saleMatch: Record<string, unknown>, withValues: boolean): Promise<ClaimBonusRow[]> {
+    const rows = await this.collectGiven(scope, saleMatch, withValues);
+    if (rows.length === 0) return rows;
+
+    // Free units the vendor gave at purchase already paid for bonus given to customers: they are covered, not claimable.
+    // Lines use that pool oldest first over every sale of the product (not just the ones in view), for any booker.
+    const productOids = [...new Set(rows.map((r) => r.productId))].map((p) => new Types.ObjectId(p));
+    const [lifetime, poolRaw] = await Promise.all([
+      this.collectGiven({ ...scope, ownBookerId: null }, { 'items.productId': { $in: productOids } }, false),
+      this.purchaseModel.aggregate<{ _id: Types.ObjectId; qty: number }>([
+        {
+          $match: {
+            tenantId: scope.tenantOid,
+            deletedAt: null,
+            status: { $ne: 'CANCELLED' },
+            ...(scope.branchOid ? { branchId: scope.branchOid } : {}),
+            'items.productId': { $in: productOids },
+          },
+        },
+        { $unwind: '$items' },
+        { $match: { 'items.productId': { $in: productOids }, 'items.bonusQuantity': { $gt: 0 } } },
+        { $group: { _id: '$items.productId', qty: { $sum: '$items.bonusQuantity' } } },
+      ]),
+    ]);
+    const pool = new Map(poolRaw.map((r): [string, number] => [String(r._id), r.qty]));
+    if (pool.size === 0) return rows;
+    const coveredOf = allocateCovered(
+      lifetime.map((r) => ({ key: r.key, productId: r.productId, saleDate: r.saleDate, invoiceNumber: r.invoiceNumber, given: r.given, claimed: r.claimed, coveredAtClaim: r.covered })),
+      pool,
+    );
+    for (const r of rows) {
+      if (r.claimed) continue;
+      const covered = Math.min(r.given, coveredOf.get(r.key) ?? 0);
+      r.covered = covered;
+      r.quantity = r.given - covered;
+      if (r.cp !== undefined) r.valueCp = round2(r.cp * r.quantity);
+      if (r.tp !== undefined) r.valueTp = round2(r.tp * r.quantity);
+    }
+    return rows;
+  }
+
+  /** The bonus lines as given (before the vendor's own bonus is taken off): quantity equals given, covered is 0 except on claimed lines. */
+  private async collectGiven(scope: Scope, saleMatch: Record<string, unknown>, withValues: boolean): Promise<ClaimBonusRow[]> {
     const match: Record<string, unknown> = {
       tenantId: scope.tenantOid,
       deletedAt: null,
@@ -152,14 +199,20 @@ export class ClaimBonusService {
       this.productModel.find({ _id: { $in: productIds.map((p) => new Types.ObjectId(p)) }, tenantId: scope.tenantOid }).select('name packing manufacturerId tp').lean(),
       this.batchModel.find({ _id: { $in: batchIds }, tenantId: scope.tenantOid }).select('batchNumber expiryDate purchasePrice sellingPrice').lean(),
       customerIds.length ? this.customerModel.find({ _id: { $in: customerIds }, tenantId: scope.tenantOid }).select('name').lean() : [],
-      this.claimModel.find({ tenantId: scope.tenantOid, 'items.key': { $in: [...net.keys()] } }).select('claimNumber items.key').lean(),
+      this.claimModel.find({ tenantId: scope.tenantOid, 'items.key': { $in: [...net.keys()] } }).select('claimNumber items.key items.quantity').lean(),
     ]);
 
     const productOf = new Map(products.map((p): [string, (typeof products)[number]] => [String(p._id), p]));
     const batchOf = new Map(batches.map((b): [string, (typeof batches)[number]] => [String(b._id), b]));
     const customerName = new Map(customers.map((c): [string, string] => [String(c._id), c.name]));
     const claimOf = new Map<string, number>();
-    for (const c of claims) for (const item of c.items) claimOf.set(item.key, c.claimNumber);
+    const claimQtyOf = new Map<string, number>();
+    for (const c of claims) {
+      for (const item of c.items) {
+        claimOf.set(item.key, c.claimNumber);
+        claimQtyOf.set(item.key, item.quantity);
+      }
+    }
 
     const manufacturerIds = [...new Set(products.map((p) => (p.manufacturerId ? String(p.manufacturerId) : '')).filter(Boolean))];
     // Vendors are found like the SSR and Profit reports do: every purchase that holds the batch, so a batch bought
@@ -188,7 +241,8 @@ export class ClaimBonusService {
     }
 
     const rows: ClaimBonusRow[] = [];
-    for (const [key, quantity] of net) {
+    for (const [key, netQty] of net) {
+      const quantity = netQty;
       const { saleId, productId, batchId } = splitBonusKey(key);
       const sale = saleOf.get(key)!;
       const product = productOf.get(productId);
@@ -197,11 +251,16 @@ export class ClaimBonusService {
       const cp = batch?.purchasePrice;
       const tp = batch?.sellingPrice ?? product?.tp;
       const claimNumber = claimOf.get(key);
+      // A claimed line shows the units that were claimed; anything the vendor's bonus covered at the time was left out.
+      const claimedQty = claimQtyOf.get(key);
+      const given = quantity;
+      const shown = claimedQty === undefined ? given : Math.min(given, claimedQty);
       rows.push({
         key,
         saleId,
         invoiceNumber: sale.invoiceNumber,
         saleDate: new Date(sale.saleDate).toISOString(),
+        customerId: sale.customerId || undefined,
         customerName: sale.customerId ? customerName.get(sale.customerId) : undefined,
         orderBookerName: sale.orderBookerName || undefined,
         manufacturerId,
@@ -212,13 +271,15 @@ export class ClaimBonusService {
         batchId,
         batchNumber: batch?.batchNumber ?? '',
         expiry: batch?.expiryDate ? new Date(batch.expiryDate).toISOString() : undefined,
-        quantity,
+        quantity: shown,
+        given,
+        covered: given - shown,
         ...(withValues
           ? {
               cp,
               tp,
-              valueCp: cp === undefined ? undefined : round2(cp * quantity),
-              valueTp: tp === undefined ? undefined : round2(tp * quantity),
+              valueCp: cp === undefined ? undefined : round2(cp * shown),
+              valueTp: tp === undefined ? undefined : round2(tp * shown),
             }
           : {}),
         vendors: (vendorsOfBatch.get(batchId) ?? []).sort((a, b) => a.localeCompare(b)),
@@ -251,7 +312,7 @@ export class ClaimBonusService {
 
     const all = await this.collect(scope, { saleDate: { $gte: range.from, $lte: range.to } }, canViewCost);
     const rows = all.filter(
-      (r) => (!q.manufacturerId || r.manufacturerId === q.manufacturerId) && (!q.productId || r.productId === q.productId) && (status === 'all' || (status === 'claimed') === r.claimed),
+      (r) => (!q.manufacturerId || r.manufacturerId === q.manufacturerId) && (!q.productId || r.productId === q.productId) && (status === 'all' || (status === 'claimed' ? r.claimed : !r.claimed && r.quantity > 0)),
     );
     const { groups, totals } = groupByManufacturer(rows, canViewCost);
 
@@ -296,6 +357,8 @@ export class ClaimBonusService {
     const chosen = keys.map((k) => available.get(k));
     if (chosen.some((r) => !r)) throw new BadRequestException('Some of these lines are no longer available. Refresh the report and try again.');
     const rows = chosen as ClaimBonusRow[];
+    const covered = rows.filter((r) => !r.claimed && r.quantity <= 0);
+    if (covered.length > 0) throw new BadRequestException(`Nothing to claim, the vendor's bonus already covers it: invoice ${[...new Set(covered.map((r) => r.invoiceNumber))].join(', ')}`);
     const already = rows.filter((r) => r.claimed);
     if (already.length > 0) throw new BadRequestException(`Already claimed: invoice ${[...new Set(already.map((r) => r.invoiceNumber))].join(', ')}`);
 

@@ -160,6 +160,16 @@ describe('SSR roll-up', () => {
     expect(derive(firstCell(base({ sales: [sale(10, 100)] })).m).bonusClaimed).toBeNull();
   });
 
+  it("flags the bonus as 'vendor' when the vendor's own bonus covers all of it, and 'yes' once the rest is claimed", () => {
+    const bonus = (qty: number) => ({ productId: 'p1', batchId: 'b1', customerId: 'c1' as string | null, qty });
+    const covered = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(2)], bonusCovered: [bonus(2)] })).m);
+    expect(covered.bonusClaimed).toBe('vendor');
+    const part = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(3)], bonusCovered: [bonus(1)] })).m);
+    expect(part.bonusClaimed).toBe('no');
+    const rest = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(3)], bonusCovered: [bonus(1)], bonusClaimed: [bonus(2)] })).m);
+    expect(rest.bonusClaimed).toBe('yes');
+  });
+
   it('gives each vendor its own share of the claimed flag', () => {
     const bonus = (qty: number) => ({ productId: 'p1', batchId: 'b1', customerId: 'c1' as string | null, qty });
     const cells = buildCells(
@@ -196,7 +206,7 @@ describe('SSR roll-up', () => {
 function zero() {
   return {
     unitsSold: 0, unitsReturned: 0, gross: 0, discounts: 0, tax: 0, salesNet: 0, returnsValue: 0, returnsTax: 0,
-    cogsSold: 0, cogsReturned: 0, voidedUnits: 0, voidedValue: 0, bonusUnits: 0, bonusClaimedUnits: 0, discountClaimable: 0, discountClaimedAmount: 0, closingStock: 0,
+    cogsSold: 0, cogsReturned: 0, voidedUnits: 0, voidedValue: 0, bonusUnits: 0, bonusClaimedUnits: 0, bonusCoveredUnits: 0, discountClaimable: 0, discountClaimedAmount: 0, closingStock: 0,
     opening: 0, purchased: 0, purchaseValue: 0, transferIn: 0, transferOut: 0, closingValue: 0, closingValueCp: 0,
   };
 }

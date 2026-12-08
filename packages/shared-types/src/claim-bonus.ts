@@ -22,6 +22,7 @@ export interface ClaimBonusRow {
   saleId: string;
   invoiceNumber: string;
   saleDate: string;
+  customerId?: string;
   customerName?: string;
   orderBookerName?: string;
   manufacturerId?: string;
@@ -32,8 +33,12 @@ export interface ClaimBonusRow {
   batchId: string;
   batchNumber: string;
   expiry?: string;
-  /** Bonus units given, net of bonus returned. */
+  /** Bonus units still to claim (or claimed): given net of returns, less the units the vendor's own purchase bonus covers. */
   quantity: number;
+  /** Bonus units given to the customer, net of returns (quantity plus covered). */
+  given: number;
+  /** Units covered by free units the vendor gave at purchase: already compensated, so never claimed. */
+  covered: number;
   /** Cost and trade price of the batch, and quantity times each. Absent without the "view CP/TP values" permission. */
   cp?: number;
   tp?: number;

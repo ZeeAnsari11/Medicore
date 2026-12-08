@@ -40,7 +40,7 @@ const COLS: Col[] = [
   { key: 'totalStock', label: 'Total Stock', sortKey: 'totalStock', render: (r) => qty(r.totalStock) },
   { key: 'grossSale', label: 'Gross Sale', sortKey: 'grossSale', render: (r) => qty(r.grossSale) },
   { key: 'bonus', label: 'Bonus', render: (r) => qty(r.bonus) },
-  { key: 'bonusClaimed', label: 'Bonus Claimed', render: (r) => (r.bonusClaimed === 'yes' ? 'Yes' : r.bonusClaimed === 'no' ? 'No' : '') },
+  { key: 'bonusClaimed', label: 'Bonus Claimed', render: (r) => (r.bonusClaimed === 'yes' ? 'Yes' : r.bonusClaimed === 'no' ? 'No' : r.bonusClaimed === 'vendor' ? 'Vendor' : '') },
   { key: 'discountClaimed', label: 'Discount Claimed', render: (r) => (r.discountClaimed === 'yes' ? 'Yes' : r.discountClaimed === 'no' ? 'No' : '') },
   { key: 'netSale', label: 'Net Sale', sortKey: 'netSale', render: (r) => qty(r.netSale) },
   { key: 'netSaleValue', label: 'Net Sale Value', sortKey: 'netSaleValue', render: (r) => <b>{money(r.netSaleValue)}</b> },

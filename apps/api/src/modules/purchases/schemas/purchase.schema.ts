@@ -18,6 +18,10 @@ export class PurchaseItem {
   @Prop({ required: true, min: 0 })
   quantity: number;
 
+  /** Free units the vendor added to this line: received into stock, not paid for. */
+  @Prop({ min: 0, default: 0 })
+  bonusQuantity?: number;
+
   @Prop({ required: true, min: 0 })
   purchasePrice: number;
 

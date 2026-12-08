@@ -6,6 +6,8 @@ export interface PurchaseLine {
   batchNumber: string;
   expiryDate: string;
   quantity: number;
+  /** Free units from the vendor: they go into stock but are not paid for. */
+  bonusQuantity?: number;
   purchasePrice: number;
   sellingPrice: number;
   discountPercent?: number;
@@ -36,6 +38,7 @@ export function mergeIdenticalLines(lines: PurchaseLine[]): PurchaseLine[] {
       continue;
     }
     twin.quantity += line.quantity;
+    if (line.bonusQuantity) twin.bonusQuantity = (twin.bonusQuantity ?? 0) + line.bonusQuantity;
     if (line.sourceQuantity !== undefined) twin.sourceQuantity = (twin.sourceQuantity ?? 0) + line.sourceQuantity;
     if (line.soldQuantity !== undefined) twin.soldQuantity = (twin.soldQuantity ?? 0) + line.soldQuantity;
   }

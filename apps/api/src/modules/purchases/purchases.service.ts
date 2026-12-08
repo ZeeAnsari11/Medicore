@@ -54,6 +54,10 @@ interface LineComputation {
   batchNumber: string;
   expiryDate: string;
   quantity: number;
+  /** Free units from the vendor (0 when none): received into stock, never paid for. */
+  bonusQuantity: number;
+  /** Units that go into stock: paid quantity plus the vendor's bonus. */
+  receivedQty: number;
   purchasePrice: number;
   sellingPrice: number;
   discountPercent?: number;
@@ -64,7 +68,10 @@ interface LineComputation {
   lineTotal: number;
   /** The product/batch cost price (CP) this line works out to, a whole number. */
   unitCost: number;
+  /** What one received unit costs: the line's cost spread over paid and bonus units (equals unitCost without bonus). */
+  batchCost: number;
 }
+
 
 /**
  * The unit cost (CP) of a purchase line whose rate is the TP, as a whole number (half rounds up). A line with a Disc % takes
@@ -93,8 +100,12 @@ function computeLine(
   const taxable = lineSubtotal - lineDiscount;
   const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
   const unitCost = rateBasis === 'CP' ? Math.round(item.purchasePrice) : lineUnitCost(item, cpPercent);
+  const bonusQuantity = item.bonusQuantity ?? 0;
   return {
     ...item,
+    bonusQuantity,
+    receivedQty: item.quantity + bonusQuantity,
+    batchCost: spreadUnitCost(unitCost, item.quantity, bonusQuantity),
     sellingPrice: rateBasis === 'CP' ? tpFromCp(unitCost, cpPercent) : roundWhole(item.sellingPrice),
     unitCost,
     lineSubtotal,
@@ -107,6 +118,7 @@ function computeLine(
 import { CreatePurchaseReturnDto } from '../accounting/dto/create-purchase-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
 import { splitMovedLines } from './purchase-batch-move';
+import { spreadUnitCost } from './purchase-bonus';
 import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
 
 @Injectable()
@@ -341,8 +353,8 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       const updated = await this.batchModel.findOneAndUpdate(
         { _id: existing._id },
         {
-          $inc: { quantity: line.quantity },
-          $set: { purchasePrice: line.unitCost, sellingPrice: line.sellingPrice },
+          $inc: { quantity: line.receivedQty },
+          $set: { purchasePrice: line.batchCost, sellingPrice: line.sellingPrice },
         },
         { new: true, session },
       );
@@ -357,8 +369,8 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             productId: new Types.ObjectId(line.productId),
             batchNumber: line.batchNumber,
             expiryDate: new Date(line.expiryDate),
-            quantity: line.quantity,
-            purchasePrice: line.unitCost,
+            quantity: line.receivedQty,
+            purchasePrice: line.batchCost,
             sellingPrice: line.sellingPrice,
             receivedAt: new Date(),
           },
@@ -379,7 +391,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           productId: new Types.ObjectId(line.productId),
           batchId: batch._id,
           type: StockMovementType.PURCHASE_IN,
-          quantity: line.quantity,
+          quantity: line.receivedQty,
           referenceType: 'PURCHASE',
             ...(purchaseId ? { referenceId: purchaseId } : {}),
           performedBy: new Types.ObjectId(userId),
@@ -530,6 +542,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             batchNumber: line.batchNumber,
             expiryDate: new Date(line.expiryDate),
             quantity: line.quantity,
+            bonusQuantity: line.bonusQuantity,
             purchasePrice: line.purchasePrice,
             sellingPrice: line.sellingPrice,
             discountPercent: line.discountPercent,
@@ -733,13 +746,13 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         for (const item of purchase.items) {
           const key = String(item.batchId);
           const row = oldByBatch.get(key);
-          if (row) row.qty += item.quantity;
+          if (row) row.qty += item.quantity + (item.bonusQuantity ?? 0);
           else
             oldByBatch.set(key, {
               productId: item.productId.toString(),
               batchNumber: item.batchNumber,
               expiry: item.expiryDate.toISOString().slice(0, 10),
-              qty: item.quantity,
+              qty: item.quantity + (item.bonusQuantity ?? 0),
             });
         }
         const batchDocs = await this.batchModel
@@ -780,8 +793,8 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             if (row.expiry !== l.expiryDate.slice(0, 10)) {
               throw new BadRequestException(`Batch "${l.batchNumber}" appears with two different expiry dates`);
             }
-            row.qty += l.quantity;
-          } else newByKey.set(k, { qty: l.quantity, expiry: l.expiryDate.slice(0, 10) });
+            row.qty += l.receivedQty;
+          } else newByKey.set(k, { qty: l.receivedQty, expiry: l.expiryDate.slice(0, 10) });
         }
         const oldKeyToBatchId = new Map<string, string>();
         for (const [batchId, old] of oldByBatch) oldKeyToBatchId.set(keyOf(old.productId, old.batchNumber), batchId);
@@ -864,7 +877,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             {
               $set: {
                 expiryDate: new Date(line.expiryDate),
-                purchasePrice: line.unitCost,
+                purchasePrice: line.batchCost,
                 sellingPrice: line.sellingPrice,
               },
             },
@@ -904,6 +917,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             batchNumber: line.batchNumber,
             expiryDate: new Date(line.expiryDate),
             quantity: line.quantity,
+            bonusQuantity: line.bonusQuantity,
             purchasePrice: line.purchasePrice,
             sellingPrice: line.sellingPrice,
             discountPercent: line.discountPercent,
@@ -1010,7 +1024,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     const batches = await this.batchModel.find({ _id: { $in: batchIds } }).select('quantity').lean();
     const stockOf = new Map(batches.map((b) => [String(b._id), b.quantity]));
     const receivedOf = new Map<string, number>();
-    for (const i of purchase.items) receivedOf.set(String(i.batchId), (receivedOf.get(String(i.batchId)) ?? 0) + i.quantity);
+    for (const i of purchase.items) receivedOf.set(String(i.batchId), (receivedOf.get(String(i.batchId)) ?? 0) + i.quantity + (i.bonusQuantity ?? 0));
     const info = await this.productInfo(response.items);
     return {
       ...response,
@@ -1019,7 +1033,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         ...(info.get(item.productId)?.description ? { productDescription: info.get(item.productId)!.description } : {}),
         ...(info.get(item.productId)?.packing ? { packing: info.get(item.productId)!.packing } : {}),
         soldQuantity: item.batchId
-          ? Math.max(0, Math.min(item.quantity, (receivedOf.get(item.batchId) ?? 0) - (stockOf.get(item.batchId) ?? 0)))
+          ? Math.max(0, Math.min(item.quantity + (item.bonusQuantity ?? 0), (receivedOf.get(item.batchId) ?? 0) - (stockOf.get(item.batchId) ?? 0)))
           : 0,
         // What is still on the shelf: a return cannot take back more than this (the rest was sold or moved).
         inStockQuantity: item.batchId ? Math.max(0, stockOf.get(item.batchId) ?? 0) : undefined,
@@ -1131,9 +1145,11 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
 
         for (const item of purchase.items) {
           if (!item.batchId) continue;
+          // Free units came into the batch too, so cancelling takes them out again.
+          const received = item.quantity + (item.bonusQuantity ?? 0);
           const updated = await this.batchModel.findOneAndUpdate(
-            { _id: item.batchId, quantity: { $gte: item.quantity } },
-            { $inc: { quantity: -item.quantity } },
+            { _id: item.batchId, quantity: { $gte: received } },
+            { $inc: { quantity: -received } },
             { new: true, session },
           );
           if (!updated) {
@@ -1150,7 +1166,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
                 productId: item.productId,
                 batchId: item.batchId,
                 type: StockMovementType.ADJUSTMENT_SUBTRACT,
-                quantity: item.quantity,
+                quantity: received,
                 reason: `Purchase ${purchase.purchaseNumber} cancelled`,
                 referenceType: 'PURCHASE',
                 referenceId: purchase._id,
@@ -1454,6 +1470,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           batchNumber: item.batchNumber,
           expiryDate: item.expiryDate.toISOString(),
           quantity: item.quantity,
+          ...(item.bonusQuantity ? { bonusQuantity: item.bonusQuantity } : {}),
           purchasePrice: item.purchasePrice,
           sellingPrice: item.sellingPrice,
           discountPercent: item.discountPercent,

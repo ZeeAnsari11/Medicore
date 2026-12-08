@@ -31,6 +31,41 @@ export function netBonus(sold: BonusFlow[], returned: BonusFlow[]): Map<string, 
   return net;
 }
 
+/** One bonus line (a sale's bonus of one product from one batch) as the cover allocation sees it. */
+export interface CoverableLine {
+  key: string;
+  productId: string;
+  saleDate: string;
+  invoiceNumber: string;
+  /** Bonus units given on the line (net of returns). */
+  given: number;
+  claimed: boolean;
+  /** For a claimed line: the units that were left out of its claim because the vendor's bonus covered them. */
+  coveredAtClaim?: number;
+}
+
+/**
+ * How many units of each bonus line the vendor's own free units already cover. A product's pool is the free units the
+ * vendor gave at purchase; lines use it oldest first (by sale date, then invoice), so a line's covered share does not
+ * change with the period or filter being viewed. A claimed line keeps the share it was claimed with, which still uses up the pool.
+ */
+export function allocateCovered(lines: CoverableLine[], pool: Map<string, number>): Map<string, number> {
+  const covered = new Map<string, number>();
+  const left = new Map(pool);
+  const ordered = [...lines].sort(
+    (a, b) => a.saleDate.localeCompare(b.saleDate) || a.invoiceNumber.localeCompare(b.invoiceNumber) || a.key.localeCompare(b.key),
+  );
+  for (const l of ordered) {
+    const available = left.get(l.productId) ?? 0;
+    const want = l.claimed ? (l.coveredAtClaim ?? 0) : l.given;
+    const take = Math.min(available, want);
+    if (!(take > 0)) continue;
+    covered.set(l.key, take);
+    left.set(l.productId, available - take);
+  }
+  return covered;
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Rows grouped by manufacturer, then product, with quantity and value totals (values only when the rows carry them). */

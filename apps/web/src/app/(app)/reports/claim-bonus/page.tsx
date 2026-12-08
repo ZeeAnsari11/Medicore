@@ -79,7 +79,7 @@ const COLS: Col[] = [
     label: 'Claim #',
     cell: (r) =>
       r.claimNumber === undefined ? (
-        '—'
+        r.quantity <= 0 && r.covered > 0 ? 'Covered by vendor' : '—'
       ) : (
         <Link href={`/reports/claim-bonus/claims/${r.claimNumber}`} className="font-medium text-primary hover:underline">
           {r.claimNumber}
@@ -93,7 +93,9 @@ const COLS: Col[] = [
   { key: 'packing', label: 'Packing', cell: (r) => r.packing ?? '—' },
   { key: 'batch', label: 'Batch #', cell: (r) => r.batchNumber, cellClass: 'text-muted-foreground' },
   { key: 'expiry', label: 'Expiry', cell: (r) => (r.expiry ? fmtDate(r.expiry) : '—'), cellClass: 'whitespace-nowrap' },
-  { key: 'qty', label: 'Bonus qty', right: true, cell: (r) => r.quantity, cellClass: 'font-medium' },
+  { key: 'given', label: 'Bonus given', right: true, cell: (r) => r.given },
+  { key: 'covered', label: 'Covered by vendor', right: true, cell: (r) => r.covered || '—' },
+  { key: 'qty', label: 'Claimable qty', right: true, cell: (r) => r.quantity, cellClass: 'font-medium' },
   { key: 'cp', label: 'CP', cost: true, right: true, cell: (r) => amount(r.cp) },
   { key: 'vcp', label: 'Value at CP', cost: true, right: true, cell: (r) => amount(r.valueCp) },
   { key: 'tp', label: 'TP', cost: true, right: true, cell: (r) => amount(r.tp) },
@@ -141,7 +143,7 @@ function ClaimBonusContent() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 
   // Only unclaimed rows can be picked; anything no longer on the report drops out of the selection.
-  const pickable = useMemo(() => (report?.rows ?? []).filter((r) => !r.claimed), [report]);
+  const pickable = useMemo(() => (report?.rows ?? []).filter((r) => !r.claimed && r.quantity > 0), [report]);
   const selected = pickable.filter((r) => picked.has(r.key));
   const toggle = (key: string) =>
     setPicked((prev) => {
@@ -346,7 +348,7 @@ function ClaimBonusContent() {
           <TableRow key={r.key}>
             {canMark && (
               <TableCell>
-                {!r.claimed && <Checkbox checked={picked.has(r.key)} onCheckedChange={() => toggle(r.key)} aria-label={`Select invoice ${r.invoiceNumber}`} />}
+                {!r.claimed && r.quantity > 0 && <Checkbox checked={picked.has(r.key)} onCheckedChange={() => toggle(r.key)} aria-label={`Select invoice ${r.invoiceNumber}`} />}
               </TableCell>
             )}
             {shown.map((c) => (

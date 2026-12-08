@@ -32,6 +32,12 @@ export class CreatePurchaseItemDto {
   @IsPositive()
   quantity: number;
 
+  /** Free units from the vendor: received into stock, not paid for. */
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  bonusQuantity?: number;
+
   @IsNumber()
   @Min(0)
   @Transform(toWhole)
