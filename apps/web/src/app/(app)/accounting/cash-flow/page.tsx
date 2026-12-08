@@ -32,20 +32,24 @@ export default function CashFlowPage() {
   const { claimTotals } = useClaimTotals(branchFilter.branchId, range.from || undefined, range.to || undefined);
   const dated = !!(range.from || range.to);
 
+  // Claims marked as claimed count as money received: two receipt rows, in Cash in, and in the cash balances.
+  const claimRows = [
+    { sourceType: 'CLAIM_BONUS', label: 'Bonus Claimed (CP)', amount: claimTotals?.bonusClaimed ?? 0 },
+    { sourceType: 'CLAIM_DISCOUNT', label: 'Discount Claimed', amount: claimTotals?.discountClaimed ?? 0 },
+  ].map((c) => ({ sourceType: c.sourceType, label: c.label, inflow: c.amount, outflow: 0, net: c.amount }));
+  const claimIn = claimRows.reduce((n, r) => n + r.inflow, 0);
+  const claimBefore = (claimTotals?.bonusClaimedBefore ?? 0) + (claimTotals?.discountClaimedBefore ?? 0);
+  const openingCash = (cashFlow?.openingCash ?? 0) + claimBefore;
+  const totalInflow = (cashFlow?.totalInflow ?? 0) + claimIn;
+  const closingCash = (cashFlow?.closingCash ?? 0) + claimBefore + claimIn;
+
   const flatRows = (cashFlow?.sections ?? []).flatMap((s) => s.rows);
-  const receipts = flatRows.filter((r) => r.inflow > 0).sort((x, y) => y.inflow - x.inflow);
+  const receipts = [...flatRows.filter((r) => r.inflow > 0), ...claimRows].sort((x, y) => y.inflow - x.inflow);
   const payments = flatRows.filter((r) => r.outflow > 0).sort((x, y) => y.outflow - x.outflow);
   const reportRows = [
     ...receipts.map((r) => ({ Type: 'Receipts', Activity: r.label, Amount: money(r.inflow) })),
     ...payments.map((r) => ({ Type: 'Payments', Activity: r.label, Amount: money(r.outflow) })),
   ];
-  // Shown beside the cash figures, never added to them.
-  const claimLines: Array<[string, number]> = claimTotals
-    ? [
-        ['Bonus Claimed (CP)', claimTotals.bonusClaimed],
-        ['Discount Claimed', claimTotals.discountClaimed],
-      ]
-    : [];
 
   return (
     <PageAccessGuard requires="acc_cash_flow:read">
@@ -58,11 +62,10 @@ export default function CashFlowPage() {
             summary={
               cashFlow
                 ? [
-                    ['Opening cash', money(cashFlow.openingCash)],
-                    ['Cash in', money(cashFlow.totalInflow)],
+                    ['Opening cash', money(openingCash)],
+                    ['Cash in', money(totalInflow)],
                     ['Cash out', money(cashFlow.totalOutflow)],
-                    ['Closing cash', money(cashFlow.closingCash)],
-                    ...claimLines.map(([label, amount]): [string, string] => [label, money(amount)]),
+                    ['Closing cash', money(closingCash)],
                   ]
                 : undefined
             }
@@ -90,29 +93,17 @@ export default function CashFlowPage() {
         <>
           <StatCards
             items={[
-              { title: 'Opening cash', value: cashFlow.openingCash, hint: dated && range.from ? `Before ${range.from}` : 'Start' },
-              { title: 'Cash in', value: cashFlow.totalInflow },
+              { title: 'Opening cash', value: openingCash, hint: dated && range.from ? `Before ${range.from}` : 'Start' },
+              { title: 'Cash in', value: totalInflow },
               { title: 'Cash out', value: cashFlow.totalOutflow },
-              { title: 'Closing cash', value: cashFlow.closingCash, hint: range.to ? `End of ${range.to}` : 'Today' },
+              { title: 'Closing cash', value: closingCash, hint: range.to ? `End of ${range.to}` : 'Today' },
             ]}
-            note="Cash and Bank accounts together. Voided entries are reversed, not hidden."
+            note="Cash and Bank accounts together, plus bonus and discount claims received. Voided entries are reversed, not hidden."
           />
-
-          {claimTotals && (
-            <div className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-1 rounded-md border bg-card px-4 py-3 text-sm">
-              {claimLines.map(([label, amount]) => (
-                <span key={label}>
-                  <span className="text-muted-foreground">{label}: </span>
-                  <span className="font-semibold tabular-nums">{money(amount)}</span>
-                </span>
-              ))}
-              <span className="text-xs text-muted-foreground">Claims marked in this period; not included in the cash totals above.</span>
-            </div>
-          )}
 
           <div className="grid gap-6 lg:grid-cols-2">
             {[
-              { key: 'receipts', title: 'Receipts', rows: receipts, pick: (r: (typeof flatRows)[number]) => r.inflow, total: cashFlow.totalInflow },
+              { key: 'receipts', title: 'Receipts', rows: receipts, pick: (r: (typeof flatRows)[number]) => r.inflow, total: totalInflow },
               { key: 'payments', title: 'Payments', rows: payments, pick: (r: (typeof flatRows)[number]) => r.outflow, total: cashFlow.totalOutflow },
             ].map((c) => (
               <Card key={c.key}>

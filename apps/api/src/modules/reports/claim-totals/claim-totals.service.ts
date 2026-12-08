@@ -19,11 +19,20 @@ export class ClaimTotalsService {
   ) {}
 
   async totals(tenantId: string, branchId: string | null, from?: string, to?: string): Promise<ClaimTotals> {
+    const inRange: Record<string, Date> = {};
+    if (from) inRange.$gte = karachiDayStart(from);
+    if (to) inRange.$lte = karachiDayEnd(to);
+    const [inside, before] = await Promise.all([
+      this.sum(tenantId, branchId, Object.keys(inRange).length ? inRange : null),
+      from ? this.sum(tenantId, branchId, { $lt: karachiDayStart(from) }) : { bonus: 0, discount: 0 },
+    ]);
+    return { bonusClaimed: inside.bonus, discountClaimed: inside.discount, bonusClaimedBefore: before.bonus, discountClaimedBefore: before.discount };
+  }
+
+  /** Bonus (at CP) and discount of the claims made in `created` (any time when null). */
+  private async sum(tenantId: string, branchId: string | null, created: Record<string, Date> | null): Promise<{ bonus: number; discount: number }> {
     const tenantOid = new Types.ObjectId(tenantId);
-    const created: Record<string, Date> = {};
-    if (from) created.$gte = karachiDayStart(from);
-    if (to) created.$lte = karachiDayEnd(to);
-    const inRange = Object.keys(created).length ? { createdAt: created } : {};
+    const when = created ? { createdAt: created } : {};
     // A claim belongs to a branch through the sales it covers.
     const branchStage = (): PipelineStage[] =>
       branchId
@@ -42,18 +51,18 @@ export class ClaimTotalsService {
         : [];
     const [bonus, discount] = await Promise.all([
       this.bonusModel.aggregate<{ total: number }>([
-        { $match: { tenantId: tenantOid, ...inRange } },
+        { $match: { tenantId: tenantOid, ...when } },
         { $unwind: '$items' },
         ...branchStage(),
         { $group: { _id: null, total: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$items.cp', 0] }] } } } },
       ]),
       this.discountModel.aggregate<{ total: number }>([
-        { $match: { tenantId: tenantOid, ...inRange } },
+        { $match: { tenantId: tenantOid, ...when } },
         { $unwind: '$items' },
         ...branchStage(),
         { $group: { _id: null, total: { $sum: '$items.amount' } } },
       ]),
     ]);
-    return { bonusClaimed: round2(bonus[0]?.total ?? 0), discountClaimed: round2(discount[0]?.total ?? 0) };
+    return { bonus: round2(bonus[0]?.total ?? 0), discount: round2(discount[0]?.total ?? 0) };
   }
 }
