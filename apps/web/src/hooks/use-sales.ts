@@ -372,7 +372,7 @@ export function useProcessOrders(branchId: string | null) {
     onSettled,
   });
   const reject = useMutation({
-    mutationFn: run('reject'),
+    mutationFn: (saleIds: string[]) => run('reject')(saleIds),
     onSuccess: (r) => toast.success(`${r.processed} ${r.processed === 1 ? 'order' : 'orders'} rejected`),
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to reject orders'),
     onSettled,
