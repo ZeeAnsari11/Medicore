@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  IsUUID,
   MinLength,
   ValidateIf,
 } from 'class-validator';
@@ -58,4 +59,9 @@ export class CreateExpenseDto {
   @IsString()
   @IsOptional()
   reference?: string;
+
+  /** Lets the offline PWA replay this request safely: the same value returns the expense already created. */
+  @IsUUID()
+  @IsOptional()
+  clientOpId?: string;
 }

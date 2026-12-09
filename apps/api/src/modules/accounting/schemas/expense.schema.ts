@@ -72,6 +72,13 @@ export class Expense {
   @Prop({ required: true, type: Types.ObjectId, ref: 'User' })
   createdBy: Types.ObjectId;
 
+  /**
+   * Set by the offline PWA when it creates an expense: replaying the same request (after a lost response or a retry)
+   * returns this expense instead of posting the journal entry twice.
+   */
+  @Prop({ type: String })
+  clientOpId?: string;
+
   @Prop({ type: Date, default: null })
   deletedAt: Date | null;
 }
@@ -81,3 +88,4 @@ export const ExpenseSchema = SchemaFactory.createForClass(Expense);
 ExpenseSchema.index({ tenantId: 1, branchId: 1, expenseDate: -1 });
 ExpenseSchema.index({ tenantId: 1, sourceType: 1, sourceId: 1 }, { sparse: true });
 ExpenseSchema.index({ tenantId: 1, expenseSeq: 1 }, { unique: true, partialFilterExpression: { expenseSeq: { $type: 'number' } } });
+ExpenseSchema.index({ tenantId: 1, clientOpId: 1 }, { unique: true, partialFilterExpression: { clientOpId: { $type: 'string' } } });

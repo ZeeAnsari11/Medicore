@@ -76,6 +76,9 @@ export class ExpensesService {
     userId: string,
     dto: CreateExpenseDto,
   ): Promise<ExpenseDocument> {
+    // A replay of an already-applied request (offline PWA) returns the expense that request created.
+    const replay = await this.findReplay(tenantId, dto.clientOpId);
+    if (replay) return replay;
     // Older expenses are numbered first, so a new one always comes after them.
     await this.ensureExpenseNumbers(tenantId);
     if (dto.categoryId && !dto.subCategoryId) throw new BadRequestException('Choose an Exp Sub Category');
@@ -153,6 +156,7 @@ export class ExpensesService {
               reference: dto.reference,
               journalEntryId: journalEntry.id,
               createdBy: new Types.ObjectId(userId),
+              clientOpId: dto.clientOpId,
             },
           ],
           { session },
@@ -161,9 +165,23 @@ export class ExpensesService {
       });
 
       return result!;
+    } catch (err) {
+      // Two concurrent copies of the same request: the one that lost the unique index returns the winner's expense.
+      const e = err as { code?: number; keyPattern?: Record<string, unknown> };
+      if (e.code === 11000 && dto.clientOpId && e.keyPattern && 'clientOpId' in e.keyPattern) {
+        const winner = await this.findReplay(tenantId, dto.clientOpId);
+        if (winner) return winner;
+      }
+      throw err;
     } finally {
       await session.endSession();
     }
+  }
+
+  /** The expense an earlier copy of this request created, if any. */
+  private async findReplay(tenantId: string, clientOpId?: string): Promise<ExpenseDocument | null> {
+    if (!clientOpId) return null;
+    return this.expenseModel.findOne({ tenantId: new Types.ObjectId(tenantId), clientOpId });
   }
 
   /**
