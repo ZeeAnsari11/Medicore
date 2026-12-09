@@ -192,6 +192,9 @@ export class BatchesService extends BranchScopedRepository<BatchDocument> {
     userId: string,
     dto: CreateBatchAdjustmentDto,
   ): Promise<BatchType> {
+    // A replay of an already-applied adjustment (offline PWA) returns its batch and changes no stock.
+    const replay = await this.findReplay(tenantId, dto.clientOpId);
+    if (replay) return replay;
     const session = await this.connection.startSession();
     try {
       let resultBatch: BatchDocument | null = null;
@@ -317,6 +320,7 @@ export class BatchesService extends BranchScopedRepository<BatchDocument> {
               reason: dto.reason,
               referenceType: 'ADJUSTMENT',
               performedBy: new Types.ObjectId(userId),
+              clientOpId: dto.clientOpId,
             },
           ],
           { session },
@@ -326,9 +330,26 @@ export class BatchesService extends BranchScopedRepository<BatchDocument> {
       });
 
       return this.toBatchResponse(resultBatch!);
+    } catch (err) {
+      // Two concurrent copies of the same request: the one that lost the unique index (and rolled back) returns the winner's batch.
+      const e = err as { code?: number; keyPattern?: Record<string, unknown> };
+      if (e.code === 11000 && dto.clientOpId && e.keyPattern && 'clientOpId' in e.keyPattern) {
+        const winner = await this.findReplay(tenantId, dto.clientOpId);
+        if (winner) return winner;
+      }
+      throw err;
     } finally {
       await session.endSession();
     }
+  }
+
+  /** The batch an earlier copy of this adjustment changed, if any. */
+  private async findReplay(tenantId: string, clientOpId?: string): Promise<BatchType | null> {
+    if (!clientOpId) return null;
+    const movement = await this.stockMovementModel.findOne({ tenantId: new Types.ObjectId(tenantId), clientOpId });
+    if (!movement) return null;
+    const batch = await this.batchModel.findOne({ _id: movement.batchId, tenantId: new Types.ObjectId(tenantId) });
+    return batch ? this.toBatchResponse(batch) : null;
   }
 
   toBatchResponse(batch: BatchDocument): BatchType {

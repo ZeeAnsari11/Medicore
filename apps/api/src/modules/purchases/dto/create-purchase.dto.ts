@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  IsUUID,
   Max,
   Min,
   ValidateNested,
@@ -130,4 +131,9 @@ export class CreatePurchaseDto {
   @Type(() => PurchasePriceUpdateDto)
   @IsOptional()
   priceUpdates?: PurchasePriceUpdateDto[];
+
+  /** Lets the offline PWA replay this request safely: the same value returns the purchase already created. */
+  @IsUUID()
+  @IsOptional()
+  clientOpId?: string;
 }

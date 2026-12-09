@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  IsUUID,
   Min,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -47,4 +48,9 @@ export class CreateBatchAdjustmentDto {
   @IsString()
   @IsOptional()
   reason?: string;
+
+  /** Lets the offline PWA replay this request safely: the same value returns the batch already adjusted, once. */
+  @IsUUID()
+  @IsOptional()
+  clientOpId?: string;
 }

@@ -133,6 +133,13 @@ export class Purchase {
   @Prop({ required: true, type: Types.ObjectId, ref: 'User' })
   createdBy: Types.ObjectId;
 
+  /**
+   * Set by the offline PWA when it creates a purchase: replaying the same request (after a lost response or a retry)
+   * returns this purchase instead of receiving the stock twice, like Sale.clientOpId.
+   */
+  @Prop({ type: String })
+  clientOpId?: string;
+
   @Prop({ type: Date, default: null })
   deletedAt: Date | null;
 }
@@ -140,6 +147,7 @@ export class Purchase {
 export const PurchaseSchema = SchemaFactory.createForClass(Purchase);
 
 PurchaseSchema.index({ tenantId: 1, branchId: 1, purchaseNumber: 1 }, { unique: true });
+PurchaseSchema.index({ tenantId: 1, clientOpId: 1 }, { unique: true, partialFilterExpression: { clientOpId: { $type: 'string' } } });
 PurchaseSchema.index({ tenantId: 1, vendorId: 1, purchaseDate: -1 });
 PurchaseSchema.index({ tenantId: 1, branchId: 1, purchaseDate: -1 });
 PurchaseSchema.index({ tenantId: 1, 'items.batchId': 1 });

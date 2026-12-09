@@ -47,6 +47,10 @@ export class StockMovement {
   @Prop({ required: true, type: Types.ObjectId, ref: 'User' })
   performedBy: Types.ObjectId;
 
+  /** Set by the offline PWA on a manual adjustment: a replay of the same request is recognised and not applied twice. */
+  @Prop({ type: String })
+  clientOpId?: string;
+
   @Prop({ type: Date, default: null })
   deletedAt: Date | null;
 }
@@ -55,3 +59,4 @@ export const StockMovementSchema = SchemaFactory.createForClass(StockMovement);
 
 StockMovementSchema.index({ tenantId: 1, branchId: 1, productId: 1, createdAt: -1 });
 StockMovementSchema.index({ tenantId: 1, batchId: 1 });
+StockMovementSchema.index({ tenantId: 1, clientOpId: 1 }, { unique: true, partialFilterExpression: { clientOpId: { $type: 'string' } } });

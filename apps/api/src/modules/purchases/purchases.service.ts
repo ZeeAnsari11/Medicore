@@ -444,6 +444,9 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     userId: string,
     dto: CreatePurchaseDto,
   ): Promise<CreatePurchaseResponse> {
+    // A replay of an already-applied request (offline PWA) returns the purchase that request created.
+    const replay = await this.findReplay(tenantId, dto.clientOpId);
+    if (replay) return replay;
     const session = await this.connection.startSession();
     try {
       let result: PurchaseDocument | null = null;
@@ -602,6 +605,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
               notes: dto.notes,
               paymentTerms: dto.paymentTerms,
               createdBy: new Types.ObjectId(userId),
+              clientOpId: dto.clientOpId,
             },
           ],
           { session },
@@ -657,9 +661,27 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         .populate('items.productId', 'name');
 
       return { ...this.toPurchaseResponse(populated!), priceChanges };
+    } catch (err) {
+      // Two concurrent copies of the same request: the one that lost the unique index returns the winner's purchase.
+      const e = err as { code?: number; keyPattern?: Record<string, unknown> };
+      if (e.code === 11000 && dto.clientOpId && e.keyPattern && 'clientOpId' in e.keyPattern) {
+        const winner = await this.findReplay(tenantId, dto.clientOpId);
+        if (winner) return winner;
+      }
+      throw err;
     } finally {
       await session.endSession();
     }
+  }
+
+  /** The purchase an earlier copy of this request created, if any (its price changes were reported the first time). */
+  private async findReplay(tenantId: string, clientOpId?: string): Promise<CreatePurchaseResponse | null> {
+    if (!clientOpId) return null;
+    const existing = await this.purchaseModel
+      .findOne({ tenantId: new Types.ObjectId(tenantId), clientOpId })
+      .populate('vendorId', 'company')
+      .populate('items.productId', 'name');
+    return existing ? { ...this.toPurchaseResponse(existing), priceChanges: [] } : null;
   }
 
   /**
