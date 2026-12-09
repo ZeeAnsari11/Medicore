@@ -33,6 +33,8 @@
     "migrate:product-prices": "ts-node scripts/product-prices-migration.ts",
     "migrate:account-system-key-index": "ts-node scripts/account-system-key-index.ts",
     "migrate:cash-receipt-transactions": "ts-node scripts/cash-receipt-transaction-numbers.ts",
+    "migrate:claim-journal-entries": "ts-node scripts/claim-journal-entries.ts",
+    "migrate:general-receipt-numbers": "ts-node scripts/general-receipt-numbers.ts",
     "migrate:payment-numbers": "ts-node scripts/payment-numbers.ts",
     "migrate:payment-numbers-per-party": "ts-node scripts/payment-numbers-per-party.ts",
     "migrate:sale-return-numbers": "ts-node scripts/sale-return-numbers.ts",

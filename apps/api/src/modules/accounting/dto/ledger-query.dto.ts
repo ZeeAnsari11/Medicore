@@ -34,6 +34,11 @@ export class LedgerQueryDto {
   @Max(200)
   limit?: number;
 
+  /** Date order of the rows (general ledger); oldest first by default. */
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDir?: 'asc' | 'desc';
+
   /** Export routes only. `statement` is the party statement to send out. */
   @IsOptional()
   @IsIn(['csv', 'pdf', 'statement'])

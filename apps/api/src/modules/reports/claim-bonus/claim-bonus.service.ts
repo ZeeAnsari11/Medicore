@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
 import ExcelJS from 'exceljs';
 import type {
   BonusClaimCreated,
@@ -23,6 +23,8 @@ import { Customer, CustomerDocument } from '../../customers/schemas/customer.sch
 import { Branch, BranchDocument } from '../../branches/schemas/branch.schema';
 import { TenantsService } from '../../tenants/tenants.service';
 import { SequenceService } from '../../../common/sequence/sequence.service';
+import { AccountingPostingService } from '../../accounting/accounting-posting.service';
+import { amountsByBranch } from '../claim-posting';
 import { rangeOf } from '../ssr/tz';
 import { BonusClaim, BonusClaimDocument } from './bonus-claim.schema';
 import { ClaimBonusQueryDto } from './claim-bonus.dto';
@@ -52,6 +54,8 @@ export class ClaimBonusService {
     @InjectModel(BonusClaim.name) private readonly claimModel: Model<BonusClaimDocument>,
     private readonly tenantsService: TenantsService,
     private readonly sequence: SequenceService,
+    private readonly posting: AccountingPostingService,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
 
   private scope(tenantId: string, branchId: string | null, ownBookerId: string | null): Scope {
@@ -366,27 +370,56 @@ export class ClaimBonusService {
     for (const r of rows) byManufacturer.set(r.manufacturerId ?? '', [...(byManufacturer.get(r.manufacturerId ?? '') ?? []), r]);
 
     const claims: BonusClaimCreated['claims'] = [];
-    for (const group of byManufacturer.values()) {
-      const claimNumber = await this.sequence.next(tenantId, null, 'bonus_claim');
-      await this.claimModel.create({
-        tenantId: scope.tenantOid,
-        claimNumber,
-        manufacturerId: group[0].manufacturerId ? new Types.ObjectId(group[0].manufacturerId) : undefined,
-        manufacturerName: group[0].manufacturerName,
-        note: dto.note?.trim() || undefined,
-        createdBy: new Types.ObjectId(userId),
-        items: group.map((r) => ({
-          key: r.key,
-          saleId: r.saleId,
-          invoiceNumber: r.invoiceNumber,
-          productId: new Types.ObjectId(r.productId),
-          batchId: r.batchId,
-          quantity: r.quantity,
-          cp: r.cp,
-          tp: r.tp,
-        })),
+    const session = await this.connection.startSession();
+    try {
+      // The claim and its cash entry are saved together, or neither is.
+      await session.withTransaction(async () => {
+        claims.length = 0;
+        for (const group of byManufacturer.values()) {
+          const claimNumber = await this.sequence.next(tenantId, null, 'bonus_claim', session);
+          const [claim] = await this.claimModel.create(
+            [
+              {
+                tenantId: scope.tenantOid,
+                claimNumber,
+                manufacturerId: group[0].manufacturerId ? new Types.ObjectId(group[0].manufacturerId) : undefined,
+                manufacturerName: group[0].manufacturerName,
+                note: dto.note?.trim() || undefined,
+                createdBy: new Types.ObjectId(userId),
+                items: group.map((r) => ({
+                  key: r.key,
+                  saleId: r.saleId,
+                  invoiceNumber: r.invoiceNumber,
+                  productId: new Types.ObjectId(r.productId),
+                  batchId: r.batchId,
+                  quantity: r.quantity,
+                  cp: r.cp,
+                  tp: r.tp,
+                })),
+              },
+            ],
+            { session },
+          );
+          const byBranch = await amountsByBranch(this.saleModel, tenantId, group.map((r) => ({ saleId: r.saleId, amount: r.quantity * (r.cp ?? 0) })), session);
+          for (const [branch, amount] of byBranch) {
+            await this.posting.postClaimEntry({
+              tenantId,
+              branchId: branch,
+              kind: 'BONUS',
+              claimId: claim._id,
+              claimNumber,
+              manufacturerName: group[0].manufacturerName,
+              amount,
+              entryDate: new Date(),
+              createdBy: userId,
+              session,
+            });
+          }
+          claims.push({ claimNumber, manufacturerName: group[0].manufacturerName, quantity: group.reduce((n, r) => n + r.quantity, 0) });
+        }
       });
-      claims.push({ claimNumber, manufacturerName: group[0].manufacturerName, quantity: group.reduce((n, r) => n + r.quantity, 0) });
+    } finally {
+      await session.endSession();
     }
     return { claims };
   }

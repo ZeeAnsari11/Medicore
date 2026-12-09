@@ -39,11 +39,10 @@ export default function JournalEntriesPage() {
   const [detailEntry, setDetailEntry] = useState<JournalEntry | null>(null);
 
   const { entries, isLoading, error } = useJournalEntries(selectedBranchId);
-  // Only receipts entered on this screen; system entries (sales, payments, expenses...) live in their own pages and the ledgers.
+  // Only receipts entered on this screen; system entries (sales, payments, expenses, claimed bonus / discount...) live in their own pages and the ledgers.
   const receipts = useMemo(() => entries.filter((e) => e.sourceType === 'MANUAL'), [entries]);
-  const shown = useShownRows(receipts);
 
-  // Download Report filters: date range and Credit (Cash In) / Debit (Cash Out), applied on top of the table's search.
+  // Date range and Credit (Cash In) / Debit (Cash Out) narrow the table and the Download Report alike.
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [kind, setKind] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL');
@@ -51,12 +50,19 @@ export default function JournalEntriesPage() {
   const cashId = accounts.find((a) => a.systemKey === 'CASH')?.id;
   const isCashIn = (e: JournalEntry) => !!e.lines.find((l) => l.accountId === cashId && l.debit > 0);
   const day = (e: JournalEntry) => new Date(e.entryDate).toLocaleDateString('en-CA');
-  const reportEntries = shown.rows.filter(
-    (e) =>
-      (!from || day(e) >= from) &&
-      (!to || day(e) <= to) &&
-      (kind === 'ALL' || (kind === 'CREDIT' ? isCashIn(e) : !isCashIn(e))),
+  const visible = useMemo(
+    () =>
+      receipts.filter(
+        (e) =>
+          (!from || day(e) >= from) &&
+          (!to || day(e) <= to) &&
+          (kind === 'ALL' || !cashId || (kind === 'CREDIT' ? isCashIn(e) : !isCashIn(e))),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [receipts, from, to, kind, cashId],
   );
+  const shown = useShownRows(visible);
+  const reportEntries = shown.rows;
   const ranged = !!(from || to);
 
   // Opened from a link elsewhere (?open=<id>), e.g. a ledger row.
@@ -73,7 +79,7 @@ export default function JournalEntriesPage() {
 
   const columns = useMemo<ColumnDef<JournalEntry>[]>(
     () => [
-      { accessorKey: 'entryNumber', header: 'Entry #' },
+      { id: 'entryNumber', accessorFn: (e) => e.receiptNumber ?? e.entryNumber, header: 'Entry #' },
       { accessorKey: 'entryDate', header: 'Date', cell: ({ getValue }) => new Date(getValue() as string).toLocaleDateString() },
       { accessorKey: 'description', header: 'Description' },
       { accessorKey: 'totalDebit', header: 'Debit', cell: ({ getValue }) => wholeAmount(getValue() as number) },
@@ -100,7 +106,7 @@ export default function JournalEntriesPage() {
           info={kind === 'ALL' ? undefined : [`Type: ${kind === 'CREDIT' ? 'Credit (Cash In)' : 'Debit (Cash Out)'}`]}
           totalColumns={['Debit', 'Credit']}
           rows={reportEntries.map((e) => ({
-            'Entry #': e.entryNumber,
+            'Entry #': e.receiptNumber ?? e.entryNumber,
             Date: day(e),
             Description: e.description,
             Debit: Math.round(e.totalDebit),
@@ -136,7 +142,7 @@ export default function JournalEntriesPage() {
         <DataTable
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
-          data={receipts}
+          data={visible}
           hideClearFilters
           rowsPerPageInline
           searchClassName="w-52"

@@ -65,6 +65,8 @@ export function useMarkClaimed(branchId: string | null) {
       apiFetch<DiscountClaimCreated>(`/reports/claim-discount/claims${branchId ? `?branchId=${branchId}` : ''}`, { method: 'POST', body: dto }),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: KEY });
+      // The claim posts a cash entry: refresh General Receipts, the ledgers, Cash + Bank and Cash Flow.
+      queryClient.invalidateQueries({ queryKey: ['accounting'] });
       toast.success(result.claims.map((c) => `Claim #${c.claimNumber} (${c.manufacturerName}, ${wholeAmount(c.amount)})`).join(' · '));
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not mark the discount as claimed'),

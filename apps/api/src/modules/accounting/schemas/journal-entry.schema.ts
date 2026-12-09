@@ -52,6 +52,10 @@ export class JournalEntry {
   @Prop({ required: true, trim: true })
   entryNumber: string;
 
+  /** Per-branch 1, 2, 3, ... for General Receipts (MANUAL entries) only. */
+  @Prop({ type: Number })
+  receiptNumber?: number;
+
   @Prop({ required: true })
   entryDate: Date;
 

@@ -57,6 +57,8 @@ export interface JournalEntryLine {
 export interface JournalEntry extends TenantOwnedEntity {
   branchId?: string;
   entryNumber: string;
+  /** General Receipts only: 1, 2, 3, ... within the branch. */
+  receiptNumber?: number;
   entryDate: string;
   sourceType: JournalEntrySourceType;
   sourceId?: string;
@@ -417,8 +419,9 @@ export interface ReturnablePurchaseItem {
 
 /** The document a ledger row came from, so the UI can open it. */
 export interface LedgerReference {
+  /** BONUS_CLAIM / DISCOUNT_CLAIM: `number` is the claim's label (Bonus Claim #4, Discount Claim #3) and `id` the claim; open it on its claims page. */
   /** SALE_RETURN / PURCHASE_RETURN: `number` is the return id and `id` the return; open it on the Returns page. */
-  type: 'SALE' | 'PURCHASE' | 'PAYMENT' | 'EXPENSE' | 'SALE_RETURN' | 'PURCHASE_RETURN';
+  type: 'SALE' | 'PURCHASE' | 'PAYMENT' | 'EXPENSE' | 'SALE_RETURN' | 'PURCHASE_RETURN' | 'BONUS_CLAIM' | 'DISCOUNT_CLAIM';
   id: string;
   number: string;
   /** PAYMENT: CUSTOMER = a sale receipt, VENDOR = a vendor payment (each type has its own 1, 2, 3 ... numbering). */

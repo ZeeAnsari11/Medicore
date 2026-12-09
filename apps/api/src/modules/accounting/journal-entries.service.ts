@@ -90,6 +90,7 @@ export class JournalEntriesService {
       tenantId: obj.tenantId.toString(),
       branchId: obj.branchId ? obj.branchId.toString() : undefined,
       entryNumber: obj.entryNumber,
+      receiptNumber: obj.receiptNumber,
       entryDate: obj.entryDate.toISOString(),
       sourceType: obj.sourceType,
       sourceId: obj.sourceId,

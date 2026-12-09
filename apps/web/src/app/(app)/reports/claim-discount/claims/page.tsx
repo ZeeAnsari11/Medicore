@@ -1,8 +1,11 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/page-header';
+import { ReportButton } from '@/components/layout/report-button';
+import { DateRangeFilter } from '@/components/layout/stat-cards';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { Alert, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
 import { wholeAmount } from '@/lib/whole-amount';
@@ -10,6 +13,7 @@ import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useDiscountClaims } from '@/hooks/use-claim-discount';
 
+const day = (c: { createdAt: string }) => new Date(c.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
 
 export default function ClaimsPage() {
@@ -24,16 +28,33 @@ function ClaimsContent() {
   const router = useRouter();
   const url = useUrlState();
   const branchFilter = useBranchFilter(url.get('branch'));
-  const { claims, isLoading, error } = useDiscountClaims(branchFilter.branchId);
+  const { claims: all, isLoading, error } = useDiscountClaims(branchFilter.branchId);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const claims = useMemo(() => all.filter((c) => (!from || day(c) >= from) && (!to || day(c) <= to)), [all, from, to]);
 
   return (
     <div>
       <PageHeader
         title="Discount Claims"
+        report={<ReportButton
+          title="Discount Claims"
+          subtitle={from || to ? `${from || 'start'} to ${to || 'today'}` : 'All dates'}
+          rows={claims.map((c) => ({
+            'Claim #': c.claimNumber,
+            Date: day(c),
+            Manufacturer: c.manufacturerName,
+            Lines: c.lines,
+            Qty: c.quantity,
+            Discount: Math.round(c.amount),
+            Note: c.note ?? '',
+          }))}
+        />}
         description="Every claim made against a manufacturer. Open one to see its lines."
-        back={{ href: '/reports/claim-discount', label: 'Back to Claim Discount' }}
+        back={{ href: '/reports/claim-discount', label: 'Back to Discount Claim' }}
       />
       {error && <Alert variant="destructive" className="mb-4">{error.message}</Alert>}
+      <DateRangeFilter from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); }} />
       <div className="overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>

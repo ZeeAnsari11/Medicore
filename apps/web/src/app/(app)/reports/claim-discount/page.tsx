@@ -165,7 +165,7 @@ function ClaimDiscountContent() {
   return (
     <div>
       <PageHeader
-        title="Claim Discount"
+        title="Discount Claim"
         description="Discount given to customers on sales, to claim back from the manufacturer."
         actions={
           <div className="flex items-center gap-2">

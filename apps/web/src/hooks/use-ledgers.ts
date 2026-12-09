@@ -20,6 +20,8 @@ export interface LedgerParams {
   to?: string;
   page: number;
   limit: number;
+  /** Date order of the rows; oldest first when absent. */
+  sortDir?: 'asc' | 'desc';
 }
 
 export interface PartyBalancesParams {

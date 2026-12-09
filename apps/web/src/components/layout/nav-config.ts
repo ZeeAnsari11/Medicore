@@ -69,8 +69,8 @@ export const navSections: NavSection[] = [
     title: 'Reports & Insights',
     items: [
       { label: 'SSR', href: '/reports/ssr', icon: BarChart3, requires: { anyOf: ['ssr:read'] } },
-      { label: 'Claim Bonus', href: '/reports/claim-bonus', icon: Gift, requires: { anyOf: ['claim_bonus:read'] } },
-      { label: 'Claim Discount', href: '/reports/claim-discount', icon: Percent, requires: { anyOf: ['claim_discount:read'] } },
+      { label: 'Bonus Claim', href: '/reports/claim-bonus', icon: Gift, requires: { anyOf: ['claim_bonus:read'] } },
+      { label: 'Discount Claim', href: '/reports/claim-discount', icon: Percent, requires: { anyOf: ['claim_discount:read'] } },
     ],
   },
   {

@@ -43,7 +43,9 @@ export type SystemAccountKey =
   | 'INTEREST_EXPENSE'
   | 'FIXED_ASSETS'
   | 'DISPOSAL_GAIN_LOSS'
-  | 'OTHER_INCOME';
+  | 'OTHER_INCOME'
+  | 'BONUS_CLAIMED'
+  | 'DISCOUNT_CLAIMED';
 
 interface DefaultAccountSpec {
   systemKey: SystemAccountKey;
@@ -113,6 +115,9 @@ const DEFAULT_ACCOUNTS: DefaultAccountSpec[] = [
   { systemKey: 'LOANS_PAYABLE', code: '2300', name: 'Loans Payable', type: AccountType.LIABILITY },
   { systemKey: 'INTEREST_EXPENSE', code: '5910', name: 'Interest Expense', type: AccountType.EXPENSE },
   { systemKey: 'OTHER_INCOME', code: '4800', name: 'Other Income', type: AccountType.REVENUE },
+  // Money that came back from manufacturers when a bonus or discount claim is marked.
+  { systemKey: 'BONUS_CLAIMED', code: '4810', name: 'Bonus Claimed', type: AccountType.REVENUE },
+  { systemKey: 'DISCOUNT_CLAIMED', code: '4820', name: 'Discount Claimed', type: AccountType.REVENUE },
   { systemKey: 'DISPOSAL_GAIN_LOSS', code: '5930', name: 'Loss / (Gain) on Asset Disposal', type: AccountType.EXPENSE },
 ];
 
@@ -141,6 +146,8 @@ export interface PostJournalEntryParams {
   lines: PostLineInput[];
   createdBy: string;
   session: ClientSession;
+  /** Entries that carry their own document id (a claim: Bonus Claim #4) skip the shared journal numbering. */
+  entryNumber?: string;
 }
 
 interface SaleAllocationInput {
@@ -186,6 +193,19 @@ export interface PostPurchaseEntryParams {
   amountPaid: number;
   /** Part of `amountPaid` settled from the vendor's advance (Cr Vendor Advances instead of Cr Cash). */
   advanceApplied?: number;
+  createdBy: string;
+  session: ClientSession;
+}
+
+export interface PostClaimEntryParams {
+  tenantId: string;
+  branchId: string;
+  kind: 'BONUS' | 'DISCOUNT';
+  claimId: string;
+  claimNumber: number;
+  manufacturerName: string;
+  amount: number;
+  entryDate: Date;
   createdBy: string;
   session: ClientSession;
 }
@@ -292,8 +312,17 @@ export class AccountingPostingService {
       .session(params.session ?? null)
       .exec();
     if (!branch) throw new NotFoundException('Branch not found');
-    const seq = await this.sequenceService.next(params.tenantId, null, 'journal', params.session);
-    const entryNumber = String(seq);
+    // General Receipts (the New Receipt button) are numbered 1, 2, 3, ... per branch on their own counter, so they
+    // neither share nor consume the journal sequence.
+    const receiptNumber =
+      params.sourceType === JournalEntrySourceType.MANUAL
+        ? await this.sequenceService.next(params.tenantId, branchId, 'general-receipt', params.session)
+        : undefined;
+    const entryNumber =
+      params.entryNumber ??
+      (receiptNumber !== undefined
+        ? `Receipt #${receiptNumber}`
+        : String(await this.sequenceService.next(params.tenantId, null, 'journal', params.session)));
 
     const [created] = await this.journalEntryModel.create(
       [
@@ -301,6 +330,7 @@ export class AccountingPostingService {
           tenantId: new Types.ObjectId(params.tenantId),
           branchId: new Types.ObjectId(branchId),
           entryNumber,
+          receiptNumber,
           entryDate: params.entryDate,
           sourceType: params.sourceType,
           sourceId: params.sourceId,
@@ -531,6 +561,35 @@ export class AccountingPostingService {
       count += 1;
     }
     return count;
+  }
+
+  /** A bonus or discount claim marked as claimed: the money came back, Dr Cash / Cr Bonus Claimed (or Discount Claimed). */
+  async postClaimEntry(params: PostClaimEntryParams): Promise<JournalEntryDocument | null> {
+    const amount = roundWhole(params.amount);
+    if (amount <= 0) return null;
+    const bonus = params.kind === 'BONUS';
+    const accounts = await this.resolveSystemAccounts(
+      params.tenantId,
+      ['CASH', bonus ? 'BONUS_CLAIMED' : 'DISCOUNT_CLAIMED'] as const,
+      params.session,
+    );
+    const income = accounts[bonus ? 'BONUS_CLAIMED' : 'DISCOUNT_CLAIMED'];
+    const label = bonus ? 'Bonus' : 'Discount';
+    return this.postJournalEntry({
+      tenantId: params.tenantId,
+      branchId: params.branchId,
+      entryDate: params.entryDate,
+      sourceType: bonus ? JournalEntrySourceType.BONUS_CLAIM : JournalEntrySourceType.DISCOUNT_CLAIM,
+      sourceId: params.claimId,
+      entryNumber: `${label} Claim #${params.claimNumber}`,
+      description: `${label} claim #${params.claimNumber} · ${params.manufacturerName}`,
+      lines: [
+        { accountId: String(accounts.CASH._id), debit: amount, credit: 0 },
+        { accountId: String(income._id), debit: 0, credit: amount },
+      ],
+      createdBy: params.createdBy,
+      session: params.session,
+    });
   }
 
   /** Dr Inventory(grandTotal, tax folded in) / Cr AP(apPortion) + Cr Cash(cashPortion). */

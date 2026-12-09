@@ -29,6 +29,7 @@ function GeneralLedgerContent() {
   const to = url.get('to') || def.to;
   const page = Number(url.get('page')) || 1;
   const limit = Number(url.get('limit')) || 50;
+  const sortDir = url.get('sort') === 'desc' ? 'desc' : 'asc';
 
   const { ledger, isLoading, isFetching, error } = useGeneralLedger(accountId || null, {
     branchId: branchId || undefined,
@@ -36,6 +37,7 @@ function GeneralLedgerContent() {
     to,
     page,
     limit,
+    sortDir,
   });
 
   return (
@@ -49,7 +51,7 @@ function GeneralLedgerContent() {
           <LedgerExportButtons
               permission="acc_general_ledger:export"
               path="/accounting/general-ledger/export"
-              query={{ accountId: accountId || undefined, branchId: branchId || undefined, from, to }}
+              query={{ accountId: accountId || undefined, branchId: branchId || undefined, from, to, sortDir }}
               baseName={`general-ledger-${from}-to-${to}`}
               disabled={!ledger}
             />
@@ -78,6 +80,8 @@ function GeneralLedgerContent() {
             isFetching={isFetching}
             onPageChange={(p) => url.set({ page: String(p) })}
             onLimitChange={(l) => url.set({ limit: String(l), page: null })}
+            sortDir={sortDir}
+            onSortChange={(d) => url.set({ sort: d === 'desc' ? 'desc' : null, page: null })}
           />
         </div>
       )}

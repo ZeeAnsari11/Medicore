@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { wholeAmount } from '@/lib/whole-amount';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -40,6 +40,10 @@ export function documentHref(ref: LedgerReference): string {
       return `/accounting/returns?open=${ref.id}`;
     case 'PURCHASE_RETURN':
       return `/accounting/returns?mode=purchase&open=${ref.id}`;
+    case 'BONUS_CLAIM':
+      return `/reports/claim-bonus/claims/${ref.number.replace(/\D/g, '')}`;
+    case 'DISCOUNT_CLAIM':
+      return `/reports/claim-discount/claims/${ref.number.replace(/\D/g, '')}`;
     default:
       return '/accounting/expenses';
   }
@@ -54,19 +58,29 @@ interface LedgerTableProps {
   isFetching?: boolean;
   onPageChange: (page: number) => void;
   onLimitChange: (limit: number) => void;
+  /** General ledger: the Date column header sorts by date; absent = no sort control. */
+  sortDir?: 'asc' | 'desc';
+  onSortChange?: (dir: 'asc' | 'desc') => void;
 }
 
-export function LedgerTable({ variant, partyKind, ledger, closingLabel, isFetching, onPageChange, onLimitChange }: LedgerTableProps) {
+export function LedgerTable({ variant, partyKind, ledger, closingLabel, isFetching, onPageChange, onLimitChange, sortDir = 'asc', onSortChange }: LedgerTableProps) {
   const pageCount = Math.max(1, Math.ceil(ledger.total / ledger.limit));
-  const columnCount = 7;
+  const columnCount = variant === 'gl' ? 6 : 7;
   // General ledger over every account: lines carry their account and a net balance would mean nothing.
   const byAccount = variant === 'gl' && ledger.rows.some((r) => r.accountName);
 
-  const entryLink = (row: LedgerRow) => (
-    <Link href={`/accounting/journal-entries?open=${row.entryId}`} className="text-primary hover:underline">
+  // A claim's entry is identified by its claim id (BC-4, DC-3), not a journal number; it opens through the Reference column. Any other entry opens its own document (sale, purchase, return, payment); only entries with none open on General Receipts.
+  const entryLink = (row: LedgerRow) =>
+    row.sourceType === 'BONUS_CLAIM' || row.sourceType === 'DISCOUNT_CLAIM' ? (
+      <span>{row.entryNumber}</span>
+    ) : (
+    <Link
+      href={row.reference ? documentHref(row.reference) : `/accounting/journal-entries?open=${row.entryId}`}
+      className="text-primary hover:underline"
+    >
       {row.entryNumber}
     </Link>
-  );
+    );
   const referenceLink = (row: LedgerRow) =>
     row.reference ? (
       <Link href={documentHref(row.reference)} className="text-primary hover:underline">
@@ -128,10 +142,18 @@ export function LedgerTable({ variant, partyKind, ledger, closingLabel, isFetchi
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Date</TableHead>
+              <TableHead>
+                {onSortChange ? (
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => onSortChange(sortDir === 'asc' ? 'desc' : 'asc')}>
+                    Date
+                    {sortDir === 'asc' ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+                  </button>
+                ) : (
+                  'Date'
+                )}
+              </TableHead>
               {variant === 'gl' ? (
                 <>
-                  <TableHead>Entry #</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Reference</TableHead>
                 </>
@@ -166,7 +188,6 @@ export function LedgerTable({ variant, partyKind, ledger, closingLabel, isFetchi
                   <TableCell className="whitespace-nowrap">{new Date(row.date).toLocaleDateString()}</TableCell>
                   {variant === 'gl' ? (
                     <>
-                      <TableCell>{entryLink(row)}</TableCell>
                       <TableCell>{row.description}</TableCell>
                       <TableCell>{referenceLink(row)}</TableCell>
                     </>

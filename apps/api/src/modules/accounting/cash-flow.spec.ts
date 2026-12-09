@@ -21,6 +21,19 @@ describe('buildCashFlow', () => {
     expect(r.closingCash).toBe(1230);
   });
 
+  it('shows claimed bonus and discount as receipts and carries earlier claims into opening cash', () => {
+    const r = buildCashFlow([
+      { sourceType: 'BONUS_CLAIM', before: true, debit: 300, credit: 0 },
+      { sourceType: 'BONUS_CLAIM', before: false, debit: 200, credit: 0 },
+      { sourceType: 'DISCOUNT_CLAIM', before: false, debit: 50, credit: 0 },
+    ]);
+    const rows = r.sections.flatMap((s) => s.rows);
+    expect(rows.map((x) => [x.label, x.inflow])).toEqual([['Bonus Claimed (CP)', 200], ['Discount Claimed', 50]]);
+    expect(r.openingCash).toBe(300);
+    expect(r.totalInflow).toBe(250);
+    expect(r.closingCash).toBe(550);
+  });
+
   it('returns zeros when nothing touched cash', () => {
     const r = buildCashFlow([]);
     expect(r).toMatchObject({ openingCash: 0, totalInflow: 0, totalOutflow: 0, netChange: 0, closingCash: 0 });

@@ -160,6 +160,10 @@ export enum JournalEntrySourceType {
   ASSET_PURCHASE = 'ASSET_PURCHASE',
   /** Asset sold or written off. */
   ASSET_DISPOSAL = 'ASSET_DISPOSAL',
+  /** Bonus claimed back from a manufacturer (valued at CP): Dr Cash, Cr Bonus Claimed. */
+  BONUS_CLAIM = 'BONUS_CLAIM',
+  /** Discount claimed back from a manufacturer: Dr Cash, Cr Discount Claimed. */
+  DISCOUNT_CLAIM = 'DISCOUNT_CLAIM',
   MANUAL = 'MANUAL',
   OPENING_BALANCE = 'OPENING_BALANCE',
 }

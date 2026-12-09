@@ -61,7 +61,7 @@ function ClaimDetailContent() {
   return (
     <div>
       <PageHeader
-        title={`Claim #${claimNumber}`}
+        title={`Discount Claim #${claimNumber}`}
         description={claim ? `${claim.manufacturerName} · ${fmtDate(claim.createdAt)}` : undefined}
         back={{ href: '/reports/claim-discount/claims', label: 'Back to Claims' }}
         actions={

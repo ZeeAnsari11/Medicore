@@ -237,4 +237,3 @@ export type {
   DiscountClaimLine,
   DiscountClaimDetail,
 } from './claim-discount';
-export type { ClaimTotals } from './claim-totals';

@@ -171,7 +171,7 @@ function ClaimBonusContent() {
   return (
     <div>
       <PageHeader
-        title="Claim Bonus"
+        title="Bonus Claim"
         description="Bonus units given to customers on sales, to claim back from the manufacturer."
         actions={
           <div className="flex items-center gap-2">

@@ -81,6 +81,15 @@ function parseTo(value?: string): Date | null {
 
 const money2 = (n: number) => wholeAmount(n);
 
+/** A claim's entry is shown by its claim id (Bonus Claim #4, Discount Claim #3), also for entries made before they were labelled that way. */
+function claimLabel(r: { sourceType: JournalEntrySourceType; entryNumber: string; description: string }): string | undefined {
+  const bonus = r.sourceType === JournalEntrySourceType.BONUS_CLAIM;
+  if (!bonus && r.sourceType !== JournalEntrySourceType.DISCOUNT_CLAIM) return undefined;
+  if (/^(Bonus|Discount) Claim #\d+$/.test(r.entryNumber)) return r.entryNumber;
+  const n = /claim #(\d+)/i.exec(r.description)?.[1];
+  return n ? `${bonus ? 'Bonus' : 'Discount'} Claim #${n}` : r.entryNumber;
+}
+
 function documentTypeLabel(
   kind: Kind,
   sourceType: JournalEntrySourceType,
@@ -192,7 +201,7 @@ export class LedgersService {
       tenantId,
       branchId,
       accountIds: account ? [account.id] : everyAccount.map((a) => String(a._id)),
-      accountNames: account ? undefined : new Map(everyAccount.map((a) => [String(a._id), `${a.code} · ${a.name}`])),
+      accountNames: account ? undefined : new Map(everyAccount.map((a) => [String(a._id), a.name])),
       direction: !account || account.normalBalance === 'DEBIT' ? 'debit' : 'credit',
       kind: 'GL',
       q,
@@ -675,7 +684,12 @@ export class LedgersService {
         },
       ]);
 
-    const sortStage: PipelineStage = { $sort: { entryDate: 1, createdAt: 1, _id: 1 } };
+    // By calendar day (Karachi), then in the order the entries were made, so one day's rows never look shuffled.
+    const dirN = p.q.sortDir === 'desc' ? -1 : 1;
+    const sortStages: PipelineStage[] = [
+      { $addFields: { _day: { $dateToString: { format: '%Y-%m-%d', date: '$entryDate', timezone: 'Asia/Karachi' } } } },
+      { $sort: { _day: dirN, createdAt: dirN, _id: dirN } },
+    ];
     const skip = (page - 1) * limit;
 
     const [openingAgg, bySource, pageRows, priorAgg] = await Promise.all([
@@ -695,7 +709,7 @@ export class LedgersService {
       ]),
       this.journalEntryModel.aggregate<RawRow>([
         { $match: rangeMatch },
-        sortStage,
+        ...sortStages,
         { $unwind: '$lines' },
         { $match: lineMatch },
         ...(skip > 0 ? [{ $skip: skip }] : []),
@@ -719,7 +733,7 @@ export class LedgersService {
       skip > 0
         ? this.journalEntryModel.aggregate<{ debit: number; credit: number }>([
             { $match: rangeMatch },
-            sortStage,
+            ...sortStages,
             { $unwind: '$lines' },
             { $match: lineMatch },
             { $limit: skip },
@@ -790,9 +804,14 @@ export class LedgersService {
     const returnOfEntry = new Map(
       [...returns, ...purchaseReturns].map((x) => [x.journalEntryId, x]),
     );
-    let running = opening + prior;
+    // Newest first: a row's balance is what stood after it, counted back from the closing balance.
+    const newestFirst = p.q.sortDir === 'desc';
+    let running = newestFirst ? closing - prior : opening + prior;
     const rows: LedgerRow[] = pageRows.map((r) => {
-      running += signed(p.direction, r.debit, r.credit);
+      const change = signed(p.direction, r.debit, r.credit);
+      if (!newestFirst) running += change;
+      const balance = running;
+      if (newestFirst) running -= change;
       // The part of a cash receipt written off as a difference is its own line of the payment's entry.
       const isDifference =
         r.description === DIFFERENCE_LINE_DESCRIPTION &&
@@ -840,13 +859,14 @@ export class LedgersService {
           ],
           debit: roundWhole(r.debit),
           credit: roundWhole(r.credit),
-          runningBalance: roundWhole(running),
+          runningBalance: roundWhole(balance),
           ...(p.accountNames ? { accountName: p.accountNames.get(r.lineAccountId) } : {}),
         };
       }
+      const claim = claimLabel(r);
       return {
         entryId: r.entryId,
-        entryNumber: r.entryNumber,
+        entryNumber: claim ?? r.entryNumber,
         date: r.entryDate.toISOString(),
         sourceType: r.sourceType,
         documentType,
@@ -859,7 +879,12 @@ export class LedgersService {
           : links
             ? paymentDescription(p.kind, links)
             : (REVERSAL_DESCRIPTION[r.sourceType as JournalEntrySourceType] ?? r.description),
-        reference: r.sourceId ? references.get(`${r.sourceType}:${r.sourceId}`) : undefined,
+        reference:
+          r.sourceId && (r.sourceType === T.BONUS_CLAIM || r.sourceType === T.DISCOUNT_CLAIM)
+            ? { type: r.sourceType === T.BONUS_CLAIM ? ('BONUS_CLAIM' as const) : ('DISCOUNT_CLAIM' as const), id: r.sourceId, number: claim! }
+            : r.sourceId
+              ? references.get(`${r.sourceType}:${r.sourceId}`)
+              : undefined,
         ...(links?.invoices.length
           ? {
               invoices: isDifference
@@ -869,7 +894,7 @@ export class LedgersService {
           : {}),
         debit: roundWhole(r.debit),
         credit: roundWhole(r.credit),
-        runningBalance: roundWhole(running),
+        runningBalance: roundWhole(balance),
         ...(p.accountNames ? { accountName: p.accountNames.get(r.lineAccountId) } : {}),
       };
     });
