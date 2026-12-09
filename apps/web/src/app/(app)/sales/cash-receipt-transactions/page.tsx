@@ -162,10 +162,10 @@ export default function CashReceiptTransactionsPage() {
           <Button disabled={!hasFilters} variant="outline" size="sm" onClick={clearFilters}>
             Clear filters
           </Button>
-          <Button className="ml-auto" size="sm" onClick={() => router.push('/sales/cash-receipt')}>
-            {purchase ? 'New Purchase Receipt' : 'New Cash Receipt'}
-          </Button>
         </FilterPanel>
+        <Button className="ml-auto" size="sm" onClick={() => router.push('/sales/cash-receipt')}>
+          {purchase ? 'New Purchase Receipt' : 'New Cash Receipt'}
+        </Button>
       </div>
 
       {isLoading ? (

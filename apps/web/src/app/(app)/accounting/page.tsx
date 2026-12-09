@@ -20,7 +20,7 @@ import {
 import { DateRangeFilter, StatCards } from '@/components/layout/stat-cards';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import { Card, CardHeader, CardTitle, CardDescription } from '@medicore/ui';
+import { Card, CardHeader, CardTitle, CardDescription, FilterPanel } from '@medicore/ui';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAccountingOverview } from '@/hooks/use-ledger-reports';
@@ -59,7 +59,13 @@ export default function AccountingPage() {
 
       {canOverview && (
       <>
-      <DateRangeFilter from={range.from} to={range.to} onChange={setRange} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <FilterPanel activeCount={range.from || range.to ? 1 : 0}>
+          <div className="col-span-2 md:col-span-1">
+            <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
+          </div>
+        </FilterPanel>
+      </div>
       <StatCards
         className="mb-6"
         note={ranged ? 'Showing what moved within the dates above.' : 'Totals to date. Pick dates to see a period.'}

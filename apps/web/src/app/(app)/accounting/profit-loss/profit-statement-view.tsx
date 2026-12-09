@@ -8,6 +8,7 @@ import {
   Card,
   CardContent,
   Checkbox,
+  FilterPanel,
   Label,
   Select,
   SelectContent,
@@ -51,27 +52,29 @@ export function ProfitStatementView({ branchId, from, to }: { branchId: string |
   return (
     <div className="space-y-6">
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-6 pt-6">
-          <div className="min-w-64 space-y-1">
-            <Label className="text-xs text-muted-foreground">Company</Label>
-            <Select value={manufacturerId} onValueChange={setManufacturerId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All companies</SelectItem>
-                {manufacturers.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <label className="flex items-center gap-2 pb-2 text-sm">
-            <Checkbox checked={excludeReturns} onCheckedChange={(v) => setExcludeReturns(v === true)} />
-            Exclude sale return from net sales
-          </label>
+        <CardContent className="flex flex-wrap items-end gap-3 pt-6 sm:gap-6">
+          <FilterPanel activeCount={[manufacturerId !== ALL, excludeReturns].filter(Boolean).length}>
+            <div className="w-full min-w-0 space-y-1 sm:w-auto sm:min-w-64">
+              <Label className="text-xs text-muted-foreground">Company</Label>
+              <Select value={manufacturerId} onValueChange={setManufacturerId}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>All companies</SelectItem>
+                  {manufacturers.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <label className="flex items-center gap-2 pb-2 text-sm">
+              <Checkbox checked={excludeReturns} onCheckedChange={(v) => setExcludeReturns(v === true)} />
+              Exclude sale return from net sales
+            </label>
+          </FilterPanel>
           <Button className="ml-auto" disabled={isOpening || from > to} onClick={() => void openPdf(`/reports/profit-statement/pdf?${profitStatementQuery(params)}`)}>
             <Printer className="mr-2 h-4 w-4" />
             Print / PDF

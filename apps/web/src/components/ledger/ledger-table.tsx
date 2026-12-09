@@ -188,7 +188,7 @@ export function LedgerTable({ variant, partyKind, ledger, closingLabel, isFetchi
                   <TableCell className="whitespace-nowrap">{new Date(row.date).toLocaleDateString()}</TableCell>
                   {variant === 'gl' ? (
                     <>
-                      <TableCell>{row.description}</TableCell>
+                      <TableCell className="min-w-[12rem]">{row.description}</TableCell>
                       <TableCell>{referenceLink(row)}</TableCell>
                     </>
                   ) : (
@@ -197,7 +197,7 @@ export function LedgerTable({ variant, partyKind, ledger, closingLabel, isFetchi
                         <Badge variant="outline">{row.documentType}</Badge>
                       </TableCell>
                       <TableCell>{documentCell(row)}</TableCell>
-                      <TableCell>{descriptionCell(row)}</TableCell>
+                      <TableCell className="min-w-[12rem]">{descriptionCell(row)}</TableCell>
                     </>
                   )}
                   <TableCell className="text-right tabular-nums">{row.debit ? money(row.debit) : ''}</TableCell>

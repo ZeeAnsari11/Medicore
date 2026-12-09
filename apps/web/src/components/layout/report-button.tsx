@@ -147,8 +147,8 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" disabled={disabled || (!getRows && rows.length === 0)}>
-          <Download className="mr-2 h-4 w-4" />
-          Download Report
+          <Download className="h-4 w-4 sm:mr-2" />
+          <span className="max-sm:sr-only">Download Report</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

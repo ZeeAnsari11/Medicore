@@ -46,7 +46,7 @@ function GeneralLedgerContent() {
       <PageHeader
         back={{ href: '/accounting', label: 'Back to Accounting' }} title="Journal Ledger" description="Every posted line across all accounts." />
 
-      <div className="sticky top-0 z-10 -mx-1 mb-4 space-y-3 bg-background/95 px-1 py-3 backdrop-blur">
+      <div className="-mx-1 mb-4 md:sticky md:top-0 md:z-10 space-y-3 bg-background/95 px-1 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center justify-end gap-3">
           <LedgerExportButtons
               permission="acc_general_ledger:export"

@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { ReportButton } from '@/components/layout/report-button';
 import { DateRangeFilter } from '@/components/layout/stat-cards';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import { Alert, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
+import { Alert, FilterPanel, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
 import { wholeAmount } from '@/lib/whole-amount';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useUrlState } from '@/hooks/use-url-state';
@@ -55,7 +55,13 @@ function ClaimsContent() {
         back={{ href: '/reports/claim-bonus', label: 'Back to Bonus Claim' }}
       />
       {error && <Alert variant="destructive" className="mb-4">{error.message}</Alert>}
-      <DateRangeFilter from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); }} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <FilterPanel activeCount={from || to ? 1 : 0}>
+          <div className="col-span-2 md:col-span-1">
+            <DateRangeFilter inline from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); }} />
+          </div>
+        </FilterPanel>
+      </div>
       <div className="overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>

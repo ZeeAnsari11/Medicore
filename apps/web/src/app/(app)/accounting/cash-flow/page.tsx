@@ -18,6 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  FilterPanel,
 } from '@medicore/ui';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useCashFlow } from '@/hooks/use-ledger-reports';
@@ -64,7 +65,19 @@ export default function CashFlowPage() {
         description="Cash and bank money in and out, grouped by what moved it."
       />
 
-      <DateRangeFilter from={range.from} to={range.to} onChange={setRange} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+
+        <FilterPanel activeCount={range.from || range.to ? 1 : 0}>
+
+          <div className="col-span-2 md:col-span-1">
+
+            <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
+
+          </div>
+
+        </FilterPanel>
+
+      </div>
 
       {error && (
         <Alert variant="destructive" className="mb-6">

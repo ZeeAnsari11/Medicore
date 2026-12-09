@@ -11,6 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FilterPanel,
   Input,
   Select,
   SelectContent,
@@ -76,19 +77,21 @@ function DeliveryChallansContent() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Input className="max-w-xs" placeholder="Search challan number..." value={search} onChange={(e) => url.set({ search: e.target.value || null })} />
-        <Select value={status} onValueChange={(v) => url.set({ status: v === 'OPEN' ? null : v })}>
-          <SelectTrigger className="w-44" aria-label="Status">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="OPEN">Open</SelectItem>
-            <SelectItem value="INVOICED">Invoiced</SelectItem>
-            <SelectItem value="CANCELLED">Cancelled</SelectItem>
-            <SelectItem value="ALL">All</SelectItem>
-          </SelectContent>
-        </Select>
-        <BranchFilter filter={branchFilter} />
+        <Input className="min-w-0 flex-1 sm:max-w-xs sm:flex-none" placeholder="Search challan number..." value={search} onChange={(e) => url.set({ search: e.target.value || null })} />
+        <FilterPanel activeCount={status !== 'OPEN' ? 1 : 0}>
+          <Select value={status} onValueChange={(v) => url.set({ status: v === 'OPEN' ? null : v })}>
+            <SelectTrigger className="w-44" aria-label="Status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="OPEN">Open</SelectItem>
+              <SelectItem value="INVOICED">Invoiced</SelectItem>
+              <SelectItem value="CANCELLED">Cancelled</SelectItem>
+              <SelectItem value="ALL">All</SelectItem>
+            </SelectContent>
+          </Select>
+          <BranchFilter filter={branchFilter} />
+        </FilterPanel>
       </div>
 
       {error && <Alert variant="destructive" className="mb-4">{error.message}</Alert>}

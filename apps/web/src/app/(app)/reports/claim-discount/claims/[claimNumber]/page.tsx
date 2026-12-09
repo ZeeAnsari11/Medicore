@@ -69,7 +69,7 @@ function ClaimDetailContent() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={!claim}>
-                  <Download className="mr-2 size-4" /> Download Report
+                  <Download className="size-4 sm:mr-2" /> <span className="max-sm:sr-only">Download Report</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
