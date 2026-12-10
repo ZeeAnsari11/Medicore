@@ -35,7 +35,7 @@ import { PartyBalanceService } from '../../accounting/party-balance.service';
 import { DocumentPdfService } from '../../../common/pdf/document-pdf.service';
 import { TenantsService } from '../../tenants/tenants.service';
 import { receiptAmountsError } from '../../sales/cash-receipt-amounts';
-import { moneyAmount, roundMoney } from '../../../common/money/whole-amount';
+import { moneyAmount, roundMoney, wholeAmount } from '../../../common/money/whole-amount';
 
 /** `PT-0001`; grows past four digits instead of wrapping. */
 export const paymentTransactionNumberOf = (seq: number) => `PT-${String(seq).padStart(4, '0')}`;
@@ -990,7 +990,7 @@ export class CashPaymentsService {
       partyAddress: (single as { address?: string } | null)?.address,
       partyCity: (single as { city?: string } | null)?.city,
       items: rows.map((r) => ({
-        name: `${r.vendorName} — Invoice ${r.invoiceNumber}${r.difference ? ` (difference ${moneyAmount(r.difference)} written off)` : ''}`,
+        name: `${r.vendorName} — Invoice ${r.invoiceNumber}${r.difference ? ` (difference ${wholeAmount(r.difference)} written off)` : ''}`,
         quantity: 1,
         unitPrice: r.amount,
         lineTotal: r.amount,

@@ -119,7 +119,7 @@ import { CreatePurchaseReturnDto } from '../accounting/dto/create-purchase-retur
 import { ReturnsService } from '../accounting/returns.service';
 import { splitMovedLines } from './purchase-batch-move';
 import { spreadUnitCost } from './purchase-bonus';
-import { moneyAmount, roundMoney, roundPrice, roundWhole } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, roundPrice, roundWhole, wholeAmount } from '../../common/money/whole-amount';
 
 @Injectable()
 export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
@@ -1088,7 +1088,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       throw new BadRequestException('Cannot record a payment on a cancelled purchase');
     }
 
-    const delta = roundMoney(dto.amountPaid - purchase.amountPaid);
+    let delta = roundMoney(dto.amountPaid - purchase.amountPaid);
     if (delta < -0.01) {
       throw new BadRequestException(
         "Reducing a recorded payment isn't supported here — void the specific payment from Accounting → Payments instead.",
@@ -1100,9 +1100,11 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         (purchase.returnedTotal ?? 0) -
         (purchase.amountPaid - (purchase.refundedTotal ?? 0)),
     );
+    // Payments are whole numbers; one that is within half a rupee of an older invoice's decimal balance settles it.
+    if (delta > 0.01 && Math.abs(delta - outstanding) < 0.5) delta = outstanding;
     if (delta > outstanding + 0.01) {
       throw new BadRequestException(
-        `Payment of ${moneyAmount(delta)} exceeds the outstanding balance of ${moneyAmount(outstanding)}`,
+        `Payment of ${wholeAmount(delta)} exceeds the outstanding balance of ${wholeAmount(outstanding)}`,
       );
     }
 

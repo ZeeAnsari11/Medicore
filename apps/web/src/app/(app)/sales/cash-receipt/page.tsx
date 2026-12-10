@@ -46,7 +46,7 @@ import {
   type LookupInvoice,
   type ReceiptKind,
 } from '@/hooks/use-cash-receipts';
-import { moneyAmount } from '@/lib/whole-amount';
+import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
 
 const METHOD = PaymentMethod.CASH;
 
@@ -137,7 +137,7 @@ const rowOfInvoice = (inv: LookupInvoice, amount = '', difference = ''): SheetRo
   difference,
 });
 
-const money = (n: number) => moneyAmount(n);
+const money = (n: number) => wholeAmount(n);
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
 const todayIso = () => {
   const d = new Date();

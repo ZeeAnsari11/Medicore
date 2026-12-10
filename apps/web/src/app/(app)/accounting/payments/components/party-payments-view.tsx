@@ -1,6 +1,6 @@
 'use client';
 
-import { moneyAmount } from '@/lib/whole-amount';
+import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -68,12 +68,12 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
     [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '',
     Date: new Date(p.paymentDate).toLocaleDateString('en-CA'),
     [isReceipts ? 'Customer' : 'Vendor']: p.partyName ?? '',
-    Amount: moneyAmount(p.amount),
+    Amount: wholeAmount(p.amount),
     Method: p.method,
     Account: p.accountName ?? '',
     'Invoice(s)': p.allocations.map((a) => a.invoiceNumber ?? '').filter(Boolean).join(', '),
     Reference: p.displayReference ?? '',
-    'Advance/Unallocated': moneyAmount(p.unallocatedAmount ?? 0),
+    'Advance/Unallocated': wholeAmount(p.unallocatedAmount ?? 0),
     Notes: p.notes ?? '',
     Status: p.deletedAt ? 'Voided' : 'Active',
   }));
@@ -113,7 +113,7 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
       },
       { accessorKey: 'paymentDate', header: 'Date', cell: ({ getValue }) => new Date(getValue() as string).toLocaleDateString() },
       { accessorKey: 'partyName', header: isReceipts ? 'Customer' : 'Vendor' },
-      { accessorKey: 'amount', header: 'Amount', cell: ({ getValue }) => moneyAmount(getValue() as number) },
+      { accessorKey: 'amount', header: 'Amount', cell: ({ getValue }) => wholeAmount(getValue() as number) },
       { accessorKey: 'method', header: 'Method' },
       { accessorKey: 'accountName', header: 'Account' },
       {
@@ -159,14 +159,14 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
         header: 'Advance/Unallocated',
         cell: ({ getValue }) => {
           const v = getValue() as number;
-          return v > 0.01 ? <Badge variant="secondary">{moneyAmount(v)}</Badge> : <span className="text-muted-foreground">—</span>;
+          return v > 0.01 ? <Badge variant="secondary">{wholeAmount(v)}</Badge> : <span className="text-muted-foreground">—</span>;
         },
       },
       {
         // What the payment was for; an advance says so even when no note was typed (payments from before notes defaulted).
         id: 'description',
         header: 'Description',
-        accessorFn: (p) => p.notes || (p.unallocatedAmount > 0.01 ? (p.allocations.length > 0 ? `Includes advance of ${moneyAmount(p.unallocatedAmount)}` : p.partyType === 'CUSTOMER' ? 'Advance received' : 'Advance payment') : ''),
+        accessorFn: (p) => p.notes || (p.unallocatedAmount > 0.01 ? (p.allocations.length > 0 ? `Includes advance of ${wholeAmount(p.unallocatedAmount)}` : p.partyType === 'CUSTOMER' ? 'Advance received' : 'Advance payment') : ''),
         cell: ({ getValue }) => {
           const text = getValue() as string;
           return text ? <span className="text-sm">{text}</span> : <span className="text-muted-foreground">—</span>;
@@ -205,10 +205,10 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
               subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'}
               summary={[
                 [isReceipts ? 'Receipts' : 'Payments', totals.count],
-                [isReceipts ? 'Total received' : 'Total paid', moneyAmount(totals.amount)],
-                [isReceipts ? 'Applied to invoices' : 'Applied to bills', moneyAmount(totals.amount - totals.unapplied)],
-                [isReceipts ? 'Advance held' : 'Prepaid to vendors', moneyAmount(totals.unapplied)],
-                ...(isReceipts ? ([['Written off', moneyAmount(totals.difference)]] as Array<[string, string]>) : []),
+                [isReceipts ? 'Total received' : 'Total paid', wholeAmount(totals.amount)],
+                [isReceipts ? 'Applied to invoices' : 'Applied to bills', wholeAmount(totals.amount - totals.unapplied)],
+                [isReceipts ? 'Advance held' : 'Prepaid to vendors', wholeAmount(totals.unapplied)],
+                ...(isReceipts ? ([['Written off', wholeAmount(totals.difference)]] as Array<[string, string]>) : []),
               ]}
               totalColumns={['Amount', 'Advance/Unallocated']}
               rows={reportRows}
@@ -264,7 +264,7 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
             <DialogTitle>Void this {noun}?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            {voidTarget ? `${moneyAmount(voidTarget.amount)} from ${voidTarget.partyName ?? 'this party'}` : ''} will be
+            {voidTarget ? `${wholeAmount(voidTarget.amount)} from ${voidTarget.partyName ?? 'this party'}` : ''} will be
             reversed in the ledger and taken off the invoice(s) it paid. An invoice with no other payment becomes
             editable again.
           </p>

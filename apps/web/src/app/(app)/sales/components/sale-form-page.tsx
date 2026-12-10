@@ -38,7 +38,7 @@ import { SaleEntryRow, type EditTarget } from './sale-entry-row';
 import { SaleLinesList } from './sale-lines-list';
 import { lineTotal, mergeIdenticalSaleLines, usedByBatch, type SaleLine } from './sale-line-utils';
 import type { Customer, DeliveryChallan, Sale, SaleItem } from '@medicore/shared-types';
-import { moneyAmount, roundMoney } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney, wholeAmount } from '@/lib/whole-amount';
 
 interface SaleFormValues {
   customerId?: string;
@@ -644,7 +644,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
               {applyAdvance ? (
                 <>
                   {' '}
-                  <span className="font-semibold tabular-nums">{moneyAmount(advanceUsed)}</span> will be paid from it
+                  <span className="font-semibold tabular-nums">{wholeAmount(advanceUsed)}</span> will be paid from it
                   {advanceBalance - advanceUsed > 0.005 && (
                     <> and <span className="font-semibold tabular-nums">{moneyAmount(advanceBalance - advanceUsed)}</span> stays as advance</>
                   )}
@@ -702,7 +702,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Grand total</p>
-            <p className="text-2xl font-semibold tabular-nums">{moneyAmount(grandTotal)}</p>
+            <p className="text-2xl font-semibold tabular-nums">{wholeAmount(grandTotal)}</p>
           </div>
         </div>
 

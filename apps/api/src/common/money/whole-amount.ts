@@ -21,10 +21,10 @@ export const toPrice = ({ value }: { value: unknown }) => (typeof value === 'num
 /** A money amount rounded to at most 2 decimals for storage and arithmetic: 3.5 stays 3.5, 3 stays 3 (a number, never padded to "3.00", never -0). */
 export const roundMoney = roundPrice;
 
-/** A money amount for display with thousands separators and two decimals when it has any (425.70), none when it is whole (425): "116,407", "1,261.25", "3.5". */
+/** A money amount for display with thousands separators and always two decimals (425.70, 425.00): "116,407", "1,261.25", "3.5". */
 export function moneyAmount(value: number): string {
   const rounded = roundMoney(value);
-  return rounded.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2, maximumFractionDigits: 2 });
+  return rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** For `@Transform(toMoney)` on a money field of a request body: rounded to at most 2 decimals before it is validated and saved. */

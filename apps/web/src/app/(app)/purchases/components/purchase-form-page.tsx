@@ -39,7 +39,7 @@ import { PriceChangeDialog, type PriceChangeRow } from './price-change-dialog';
 import { PurchaseEntryRow, type PurchaseEditTarget } from './purchase-entry-row';
 import { PurchaseLinesList } from './purchase-lines-list';
 import { isBatchMove, lineTotal, mergeIdenticalLines, type PurchaseLine } from './purchase-line-utils';
-import { moneyAmount, roundMoney } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney, wholeAmount } from '@/lib/whole-amount';
 
 interface PurchaseFormValues {
   vendorId: string;
@@ -624,11 +624,11 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         {advanceOffered && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
             <p className="text-sm">
-              You have already paid this vendor <span className="font-semibold tabular-nums">{moneyAmount(advanceBalance)}</span> in advance.
+              You have already paid this vendor <span className="font-semibold tabular-nums">{wholeAmount(advanceBalance)}</span> in advance.
               {applyAdvance ? (
                 <>
                   {' '}
-                  <span className="font-semibold tabular-nums">{moneyAmount(advanceUsed)}</span> will be paid from it
+                  <span className="font-semibold tabular-nums">{wholeAmount(advanceUsed)}</span> will be paid from it
                   {advanceBalance - advanceUsed > 0.005 && (
                     <> and <span className="font-semibold tabular-nums">{moneyAmount(advanceBalance - advanceUsed)}</span> stays as advance</>
                   )}
@@ -673,7 +673,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
           )}
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Grand total</p>
-            <p className="text-2xl font-semibold tabular-nums">{moneyAmount(grandTotal)}</p>
+            <p className="text-2xl font-semibold tabular-nums">{wholeAmount(grandTotal)}</p>
           </div>
         </div>
 

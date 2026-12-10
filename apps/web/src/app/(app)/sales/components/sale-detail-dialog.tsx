@@ -37,7 +37,7 @@ import { ReturnSummary } from '@/components/returns/return-summary';
 import { useReturnMode } from '@/components/returns/use-return-mode';
 import { FullReturnConfirm } from '@/components/returns/full-return-confirm';
 import { CollapsibleCard } from '@/components/collapsible-card';
-import { moneyAmount, signedMoney } from '@/lib/whole-amount';
+import { moneyAmount, signedMoney, wholeAmount } from '@/lib/whole-amount';
 import { ReturnsSection } from '@/components/returns/returns-section';
 import { useDocumentReturns } from '@/hooks/use-returns';
 
@@ -160,7 +160,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
   // What the user typed, tied to the balance it was typed against: once a payment or return changes the outstanding,
   // the box follows the new balance again instead of keeping a stale amount.
   const [typedAmount, setTypedAmount] = useState<{ outstanding: number; value: number } | null>(null);
-  const paymentAmount = typedAmount?.outstanding === outstanding ? typedAmount.value : outstanding;
+  const paymentAmount = typedAmount?.outstanding === outstanding ? typedAmount.value : Math.round(outstanding);
   const setPaymentAmount = (value: number) => setTypedAmount({ outstanding, value });
   const [method, setMethod] = useState<PaymentMethod>(sale.paymentMethod ?? PaymentMethod.CASH);
   const [paymentDay, setPaymentDay] = useState<string>(todayIso());
@@ -168,7 +168,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
   const [confirmFullReturn, setConfirmFullReturn] = useState(false);
 
   const handleSavePayment = async () => {
-    if (paymentAmount <= 0 || paymentAmount > outstanding + 0.01) return;
+    if (paymentAmount <= 0 || paymentAmount > outstanding + 0.5) return;
     await updatePayment(sale.id, {
       paymentStatus: sale.paymentStatus,
       amountPaid: round2(sale.amountPaid + paymentAmount),
@@ -181,7 +181,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
     setPaymentDay(todayIso());
   };
 
-  const invalidAmount = paymentAmount <= 0 || paymentAmount > outstanding + 0.01;
+  const invalidAmount = paymentAmount <= 0 || paymentAmount > outstanding + 0.5;
 
   const handleViewPdf = () => {
     const query = branchId ? `?branchId=${branchId}` : '';
@@ -351,7 +351,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{moneyAmount(sale.subtotal)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>{signedMoney('-', sale.discountTotal)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{signedMoney('+', sale.taxTotal)}</span></div>
-            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{moneyAmount(sale.grandTotal)}</span></div>
+            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{wholeAmount(sale.grandTotal)}</span></div>
             {(sale.returnedTotal ?? 0) > 0 && (
               <>
                 <div className="flex justify-between"><span className="text-muted-foreground">Returned</span><span>{signedMoney('-', sale.returnedTotal ?? 0)}</span></div>
@@ -361,8 +361,8 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             {/* Only present when this customer is set to show it (Customers > Show outstanding balance on invoice). */}
             {sale.customerOutstandingBalance !== undefined && (
               <>
-                <div className="flex justify-between border-t pt-1"><span className="text-muted-foreground">Previous balance</span><span>{moneyAmount(sale.customerPreviousBalance ?? 0)}</span></div>
-                <div className="flex justify-between font-bold"><span>Accumulative balance</span><span>{moneyAmount(sale.customerOutstandingBalance)}</span></div>
+                <div className="flex justify-between border-t pt-1"><span className="text-muted-foreground">Previous balance</span><span>{wholeAmount(sale.customerPreviousBalance ?? 0)}</span></div>
+                <div className="flex justify-between font-bold"><span>Accumulative balance</span><span>{wholeAmount(sale.customerOutstandingBalance)}</span></div>
               </>
             )}
             {/* Only on an invoice that was paid from the customer's advance: what is left of it. */}
@@ -416,7 +416,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                           )}
                         </TableCell>
                         <TableCell className="text-sm">{new Date(payment.paymentDate).toLocaleDateString()}</TableCell>
-                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{moneyAmount(payment.amount)}</TableCell>
+                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{wholeAmount(payment.amount)}</TableCell>
                         <TableCell className="text-sm">
                           {payment.isRefund
                             ? `Refund${payment.method ? ` · ${METHOD_LABELS[payment.method]}` : ''}`
@@ -458,7 +458,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             <div className="space-y-1.5 rounded-lg border p-3 bg-muted/30">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{differenceTotal > 0 ? 'Received' : 'Total paid'}</span>
-                <span>{moneyAmount(sale.amountPaid - differenceTotal)}</span>
+                <span>{wholeAmount(sale.amountPaid - differenceTotal)}</span>
               </div>
               {differenceTotal > 0 && (
                 <>
@@ -468,13 +468,13 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total settled</span>
-                    <span>{moneyAmount(sale.amountPaid)}</span>
+                    <span>{wholeAmount(sale.amountPaid)}</span>
                   </div>
                 </>
               )}
               <div className="flex justify-between text-sm font-bold">
                 <span>Balance due</span>
-                <span>{moneyAmount(outstanding)}</span>
+                <span>{wholeAmount(outstanding)}</span>
               </div>
               {outstanding <= 0.01 ? (
                 <p className="text-sm text-muted-foreground">This invoice is fully paid.</p>
@@ -490,12 +490,12 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     />
-                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setPaymentAmount(outstanding)}>
+                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setPaymentAmount(Math.round(outstanding))}>
                       Full amount
                     </Button>
                   </div>
-                  {paymentAmount > outstanding + 0.01 && (
-                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {moneyAmount(outstanding)}.</p>
+                  {paymentAmount > outstanding + 0.5 && (
+                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>
                   )}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="space-y-1">

@@ -37,7 +37,7 @@ import { DocumentPdfService } from '../../common/pdf/document-pdf.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { NOT_PENDING } from './not-pending';
 import { SaleStatus } from '@medicore/shared-types';
-import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, wholeAmount } from '../../common/money/whole-amount';
 
 /** `T-0001`; grows past four digits instead of wrapping. */
 export const transactionNumberOf = (seq: number) => `T-${String(seq).padStart(4, '0')}`;
@@ -1070,7 +1070,7 @@ export class CashReceiptsService {
       partyAddress: single?.address,
       partyCity: single?.city,
       items: rows.map((r) => ({
-        name: `${r.customerName} — Invoice ${r.invoiceNumber}${r.difference ? ` (difference ${moneyAmount(r.difference)} written off)` : ''}`,
+        name: `${r.customerName} — Invoice ${r.invoiceNumber}${r.difference ? ` (difference ${wholeAmount(r.difference)} written off)` : ''}`,
         quantity: 1,
         unitPrice: r.amount,
         lineTotal: r.amount,

@@ -37,7 +37,7 @@ import { FullReturnConfirm } from '@/components/returns/full-return-confirm';
 import { ReturnsSection } from '@/components/returns/returns-section';
 import { useDocumentReturns } from '@/hooks/use-returns';
 import type { Purchase, PurchaseReturn } from '@medicore/shared-types';
-import { moneyAmount, signedMoney, priceAmount } from '@/lib/whole-amount';
+import { moneyAmount, signedMoney, priceAmount, wholeAmount } from '@/lib/whole-amount';
 
 interface PurchaseDetailDialogProps {
   open: boolean;
@@ -140,7 +140,7 @@ export function PurchaseDetailDialog({
     has('purchases:return');
 
   const handleSavePayment = async () => {
-    if (paymentAmount <= 0 || paymentAmount > outstanding + 0.01) return;
+    if (paymentAmount <= 0 || paymentAmount > outstanding + 0.5) return;
     await updatePayment(purchase.id, {
       paymentStatus: purchase.paymentStatus,
       amountPaid: round2(purchase.amountPaid + paymentAmount),
@@ -153,7 +153,7 @@ export function PurchaseDetailDialog({
     setPaymentDay(todayIso());
   };
 
-  const invalidAmount = paymentAmount <= 0 || paymentAmount > outstanding + 0.01;
+  const invalidAmount = paymentAmount <= 0 || paymentAmount > outstanding + 0.5;
 
   const handleViewPdf = () => {
     const query = branchId ? `?branchId=${branchId}` : '';
@@ -233,7 +233,7 @@ export function PurchaseDetailDialog({
             <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{moneyAmount(purchase.subtotal)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>{signedMoney('-', purchase.discountTotal)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{signedMoney('+', purchase.taxTotal)}</span></div>
-            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{moneyAmount(purchase.grandTotal)}</span></div>
+            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{wholeAmount(purchase.grandTotal)}</span></div>
             {(purchase.returnedTotal ?? 0) > 0 && (
               <>
                 <div className="flex justify-between"><span className="text-muted-foreground">Returned</span><span>{signedMoney('-', purchase.returnedTotal ?? 0)}</span></div>
@@ -272,7 +272,7 @@ export function PurchaseDetailDialog({
                           )}
                         </TableCell>
                         <TableCell className="text-sm">{new Date(payment.paymentDate).toLocaleDateString()}</TableCell>
-                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{moneyAmount(payment.amount)}</TableCell>
+                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{wholeAmount(payment.amount)}</TableCell>
                         <TableCell className="text-sm">
                           {payment.isRefund ? `Refund${payment.method ? ` · ${METHOD_LABELS[payment.method]}` : ''}` : payment.isDifference ? 'Difference (Purchase Discount)' : payment.isAdvance ? 'Paid from advance' : payment.isInitial ? 'Paid at purchase' : payment.method ? METHOD_LABELS[payment.method] : '—'}
                         </TableCell>
@@ -292,7 +292,7 @@ export function PurchaseDetailDialog({
             <div className="space-y-3 rounded-lg border p-4 bg-muted/30">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{differenceTotal > 0 ? 'Paid' : 'Total paid'}</span>
-                <span>{moneyAmount(purchase.amountPaid - differenceTotal)}</span>
+                <span>{wholeAmount(purchase.amountPaid - differenceTotal)}</span>
               </div>
               {differenceTotal > 0 && (
                 <>
@@ -302,13 +302,13 @@ export function PurchaseDetailDialog({
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total settled</span>
-                    <span>{moneyAmount(purchase.amountPaid)}</span>
+                    <span>{wholeAmount(purchase.amountPaid)}</span>
                   </div>
                 </>
               )}
               <div className="flex justify-between text-sm font-medium">
                 <span>Outstanding</span>
-                <span>{moneyAmount(outstanding)}</span>
+                <span>{wholeAmount(outstanding)}</span>
               </div>
               {outstanding <= 0.01 ? (
                 <p className="text-sm text-muted-foreground">This purchase is fully paid.</p>
@@ -323,12 +323,12 @@ export function PurchaseDetailDialog({
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     />
-                    <Button type="button" variant="outline" onClick={() => setPaymentAmount(outstanding)}>
+                    <Button type="button" variant="outline" onClick={() => setPaymentAmount(Math.round(outstanding))}>
                       Full amount
                     </Button>
                   </div>
-                  {paymentAmount > outstanding + 0.01 && (
-                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {moneyAmount(outstanding)}.</p>
+                  {paymentAmount > outstanding + 0.5 && (
+                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>
                   )}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="space-y-1.5">

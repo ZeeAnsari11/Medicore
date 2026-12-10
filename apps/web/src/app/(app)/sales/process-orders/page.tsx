@@ -36,7 +36,7 @@ import {
   useSale,
   useUpdateOrderPrices,
 } from '@/hooks/use-sales';
-import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/whole-amount';
 import { SaleStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Sale } from '@medicore/shared-types';
 
@@ -451,7 +451,7 @@ function BookerOrders({
                     <span className="font-medium">{o.orderNumber}</span> · {o.customerName ?? 'Customer'}
                     <span className="block text-xs text-muted-foreground">
                       Advance {moneyAmount(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts{' '}
-                      {moneyAmount(o.advanceWouldCover ?? 0)} of the {moneyAmount(o.grandTotal)} invoice.
+                      {wholeAmount(o.advanceWouldCover ?? 0)} of the {wholeAmount(o.grandTotal)} invoice.
                     </span>
                   </span>
                 </label>

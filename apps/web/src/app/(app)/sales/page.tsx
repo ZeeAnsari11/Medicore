@@ -1,7 +1,7 @@
 'use client';
 
 import { toAfterFrom } from '@/lib/date-range';
-import { moneyAmount } from '@/lib/whole-amount';
+import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
 import { customerOption } from '@/lib/party-label';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -195,12 +195,12 @@ export default function SalesPage() {
       {
         id: 'paid',
         header: 'Paid',
-        cell: ({ row }) => moneyAmount(row.original.amountPaid),
+        cell: ({ row }) => wholeAmount(row.original.amountPaid),
       },
       {
         id: 'remaining',
         header: 'Remaining Bal',
-        cell: ({ row }) => moneyAmount(remainingOf(row.original)),
+        cell: ({ row }) => wholeAmount(remainingOf(row.original)),
       },
       {
         accessorKey: 'paymentStatus',
@@ -405,7 +405,7 @@ export default function SalesPage() {
                 {' · Net '}
                 {moneyAmount(summary.net)}
                 {' · Due '}
-                {moneyAmount(summary.remaining)}
+                {wholeAmount(summary.remaining)}
               </span>
             </>
           }
@@ -415,8 +415,8 @@ export default function SalesPage() {
             ['Gross Sale', moneyAmount(summary.gross)],
             ['Sale Return', moneyAmount(summary.returned)],
             ['Net Sale / Payable', moneyAmount(summary.net)],
-            ['Paid', moneyAmount(summary.paid)],
-            ['Remaining Bal', moneyAmount(summary.remaining)],
+            ['Paid', wholeAmount(summary.paid)],
+            ['Remaining Bal', wholeAmount(summary.remaining)],
           ].map(([label, value]) => (
             <div key={label} className="rounded-md border p-3">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>

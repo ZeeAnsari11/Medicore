@@ -117,7 +117,7 @@ export function plannedFromItem(item: {
 
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
-import { moneyAmount, roundMoney, roundPrice, roundWhole } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, roundPrice, roundWhole, wholeAmount } from '../../common/money/whole-amount';
 
 /** A sale price is usual when it is the product's TP, or what the customer paid for it last time; anything else is unusual. */
 export const isUnusualPrice = (price: number, tp: number, lastPaid?: number) =>
@@ -1515,7 +1515,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       throw new NotFoundException('Sale not found');
     }
 
-    const delta = roundMoney(dto.amountPaid - sale.amountPaid);
+    let delta = roundMoney(dto.amountPaid - sale.amountPaid);
     if (delta < -0.01) {
       throw new BadRequestException(
         "Reducing a recorded payment isn't supported here — void the specific payment from Accounting → Payments instead.",
@@ -1525,9 +1525,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const outstanding = roundMoney(
       sale.grandTotal - (sale.returnedTotal ?? 0) - (sale.amountPaid - (sale.refundedTotal ?? 0)),
     );
+    // Payments are whole numbers; one that is within half a rupee of an older invoice's decimal balance settles it.
+    if (delta > 0.01 && Math.abs(delta - outstanding) < 0.5) delta = outstanding;
     if (delta > outstanding + 0.01) {
       throw new BadRequestException(
-        `Payment of ${moneyAmount(delta)} exceeds the outstanding balance of ${moneyAmount(outstanding)}`,
+        `Payment of ${wholeAmount(delta)} exceeds the outstanding balance of ${wholeAmount(outstanding)}`,
       );
     }
 

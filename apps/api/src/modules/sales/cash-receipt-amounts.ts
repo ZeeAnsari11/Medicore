@@ -1,4 +1,4 @@
-import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, wholeAmount } from '../../common/money/whole-amount';
 
 
 /**
@@ -9,8 +9,8 @@ export function receiptAmountsError(amount: number, difference: number, balance:
   if (!(difference >= 0)) return 'Difference must be 0 or more';
   if (roundMoney(amount + difference) > roundMoney(balance) + 0.01) {
     return difference > 0
-      ? `Amount plus difference exceeds the balance of ${moneyAmount(balance)}`
-      : `Amount exceeds the balance of ${moneyAmount(balance)}`;
+      ? `Amount plus difference exceeds the balance of ${wholeAmount(balance)}`
+      : `Amount exceeds the balance of ${wholeAmount(balance)}`;
   }
   return null;
 }

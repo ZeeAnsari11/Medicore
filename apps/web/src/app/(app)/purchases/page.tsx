@@ -1,7 +1,7 @@
 'use client';
 
 import { toAfterFrom } from '@/lib/date-range';
-import { moneyAmount } from '@/lib/whole-amount';
+import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Plus, Receipt } from 'lucide-react';
@@ -212,9 +212,9 @@ export default function PurchasesPage() {
             return [
               ['Purchases', printed.length],
               ['Total purchased', moneyAmount(billed)],
-              ['Total paid', moneyAmount(paid)],
+              ['Total paid', wholeAmount(paid)],
               ['Purchase returns', moneyAmount(returned)],
-              ['Outstanding', moneyAmount(billed - returned - paid)],
+              ['Outstanding', wholeAmount(billed - returned - paid)],
             ];
           }}
           subtitle={dateFrom || dateTo ? `${dateFrom || 'start'} to ${dateTo || 'today'}` : 'All dates'}
@@ -243,11 +243,11 @@ export default function PurchasesPage() {
               Branch: branches.find((b) => b.id === p.branchId)?.name ?? '',
               Date: new Date(p.purchaseDate).toLocaleDateString('en-CA'),
               Items: p.items.length,
-              Total: moneyAmount(p.grandTotal),
+              Total: wholeAmount(p.grandTotal),
               'Purchase Return': moneyAmount(p.returnedTotal ?? 0),
-              Paid: moneyAmount(p.amountPaid),
+              Paid: wholeAmount(p.amountPaid),
               // What is still owed on this purchase after its returns.
-              Balance: moneyAmount(p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid),
+              Balance: wholeAmount(p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid),
               'Payment Status': p.paymentStatus,
               'Return Status': p.returnStatus === ReturnStatus.PARTIAL ? 'Partial' : p.returnStatus === ReturnStatus.FULL ? 'Full' : 'None',
               Status: p.status,

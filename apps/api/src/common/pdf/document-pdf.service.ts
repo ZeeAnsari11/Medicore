@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
-import { moneyAmount } from '../money/whole-amount';
+import { moneyAmount, wholeAmount } from '../money/whole-amount';
 
 export interface PdfLineItem {
   name: string;
@@ -339,14 +339,14 @@ export class DocumentPdfService {
         ['Subtotal', money(spec.subtotal)],
         ['Discount', signed('-', spec.discountTotal)],
         ['Tax', signed('+', spec.taxTotal)],
-        ['Grand Total', money(spec.grandTotal)],
+        ['Grand Total', wholeAmount(spec.grandTotal)],
         ...(returned > 0
-          ? ([['Returned', signed('-', returned)], ['Net Total', money(spec.grandTotal - returned)]] as Array<[string, string]>)
+          ? ([['Returned', signed('-', returned)], ['Net Total', wholeAmount(spec.grandTotal - returned)]] as Array<[string, string]>)
           : []),
         ...(spec.partyOutstanding !== undefined
           ? ([
-              ['Previous Balance', money(spec.partyPreviousBalance ?? 0)],
-              ['Accumulative Balance', money(spec.partyOutstanding)],
+              ['Previous Balance', wholeAmount(spec.partyPreviousBalance ?? 0)],
+              ['Accumulative Balance', wholeAmount(spec.partyOutstanding)],
             ] as Array<[string, string]>)
           : []),
       ];
@@ -395,10 +395,10 @@ export class DocumentPdfService {
       totalRow('Subtotal', money(spec.subtotal));
       totalRow('Discount', signed('-', spec.discountTotal));
       totalRow('Tax', signed('+', spec.taxTotal));
-      totalRow('Grand total', money(spec.grandTotal), true, true);
+      totalRow('Grand total', wholeAmount(spec.grandTotal), true, true);
       if (returned > 0) {
         totalRow('Returned', signed('-', returned));
-        totalRow('Net total', money(spec.grandTotal - returned), true, true);
+        totalRow('Net total', wholeAmount(spec.grandTotal - returned), true, true);
       }
     }
     // After returns the amount due is the net total; refunds already paid out don't count as paid.
@@ -416,14 +416,14 @@ export class DocumentPdfService {
     doc.font('Helvetica').fontSize(9);
     const status = [
       `Payment status: ${spec.paymentStatus}`,
-      `Amount paid: ${money(netPaid)}`,
-      ...((spec.advanceApplied ?? 0) > 0 ? [`Paid from advance: ${money(spec.advanceApplied!)}`] : []),
+      `Amount paid: ${wholeAmount(netPaid)}`,
+      ...((spec.advanceApplied ?? 0) > 0 ? [`Paid from advance: ${wholeAmount(spec.advanceApplied!)}`] : []),
     ].join('     ');
     ensure(14);
     if (due > 0.005) {
       // "Balance due" is bold, on the same line as the rest of the status.
       doc.text(`${status}     `, 50, y, { width: 495, continued: true });
-      doc.font('Helvetica-Bold').text(`Balance due: ${money(due)}`);
+      doc.font('Helvetica-Bold').text(`Balance due: ${wholeAmount(due)}`);
       doc.font('Helvetica');
     } else {
       doc.text(status, 50, y, { width: 495 });
@@ -431,7 +431,7 @@ export class DocumentPdfService {
     y += 16;
     if (spec.partyAdvanceBalance !== undefined) {
       ensure(16);
-      doc.font('Helvetica-Bold').text(`Remaining advance: ${money(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
+      doc.font('Helvetica-Bold').text(`Remaining advance: ${wholeAmount(spec.partyAdvanceBalance)}`, 50, y, { width: 495 });
       doc.font('Helvetica');
       y += 16;
     }
@@ -445,7 +445,7 @@ export class DocumentPdfService {
         ensure(12);
         const label = [payment.date.toLocaleDateString(), payment.method, payment.reference].filter(Boolean).join(' · ');
         doc.text(label, 50, y, { width: 380 });
-        doc.text(money(payment.amount), 440, y, { width: 105, align: 'right' });
+        doc.text(wholeAmount(payment.amount), 440, y, { width: 105, align: 'right' });
         y += 11;
       }
       y += 5;
