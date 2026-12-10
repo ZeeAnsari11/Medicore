@@ -22,6 +22,7 @@ import {
 } from '@medicore/ui';
 import { useCustomers } from '@/hooks/use-customers';
 import { useLocations } from '@/hooks/use-locations';
+import { useBranches } from '@/hooks/use-branches';
 import { useRouter } from 'next/navigation';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ApiError } from '@/lib/api-client';
@@ -40,6 +41,8 @@ export default function CustomersPage() {
   const locations = useLocations();
   const [cities, setCities] = useState<string[]>([]);
   const [territories, setTerritories] = useState<string[]>([]);
+  const { branches } = useBranches();
+  const [branchIds, setBranchIds] = useState<string[]>([]);
 
   const distinct = (pick: (c: Customer) => string | undefined) =>
     [...new Set(customers.map((c) => pick(c)?.trim()).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
@@ -57,11 +60,18 @@ export default function CustomersPage() {
   const visible = useMemo(
     () =>
       customers.filter(
-        (c) => (cities.length === 0 || cities.includes(c.city?.trim() ?? '')) && (territories.length === 0 || territories.includes(c.territory?.trim() ?? '')),
+        (c) => (branchIds.length === 0 || branchIds.includes(c.branchId ?? '')) && (cities.length === 0 || cities.includes(c.city?.trim() ?? '')) && (territories.length === 0 || territories.includes(c.territory?.trim() ?? '')),
       ),
-    [customers, cities, territories],
+    [customers, cities, territories, branchIds],
   );
   const shown = useShownRows(visible);
+  const owing = shown.rows.filter((c) => (c.outstandingBalance ?? 0) > 0.01);
+  const boxes = [
+    ['Customers', String(shown.rows.length)],
+    ['Dealers', String(shown.rows.filter((c) => c.isDealer).length)],
+    ['With balance', String(owing.length)],
+    ['Total outstanding', wholeAmount(owing.reduce((n, c) => n + (c.outstandingBalance ?? 0), 0))],
+  ];
 
   const selected = selectedId ? customers.find((c) => c.id === selectedId) : undefined;
 
@@ -154,7 +164,7 @@ export default function CustomersPage() {
       <PageHeader
         report={<ReportButton
           title="Customers"
-          info={[`City: ${cities.length ? cities.join(', ') : 'All'}`, `Territory: ${territories.length ? territories.join(', ') : 'All'}`]}
+          info={[`Branch: ${branchIds.length ? branches.filter((b) => branchIds.includes(b.id)).map((b) => b.name).join(', ') : 'All'}`, `City: ${cities.length ? cities.join(', ') : 'All'}`, `Territory: ${territories.length ? territories.join(', ') : 'All'}`]}
           totalColumns={['Outstanding']}
           rows={shown.rows.map((c) => ({
             Name: c.name,
@@ -192,6 +202,15 @@ export default function CustomersPage() {
       ) : customers.length === 0 ? (
         <EmptyState icon={Users} title="No customers yet" description="Add a customer to start recording sales" />
       ) : (
+        <>
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+              {boxes.map(([label, value]) => (
+                <div key={label} className="rounded-md border p-3">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+                  <p className="text-lg font-semibold">{value}</p>
+                </div>
+              ))}
+            </div>
         <DataTable
           defaultHiddenColumns={['code']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
@@ -199,18 +218,21 @@ export default function CustomersPage() {
           data={visible}
           toolbar={
             <div className="flex flex-wrap gap-2">
+              <MultiSelect label="Branch" allLabel="All branches" options={branches.map((b) => ({ value: b.id, label: b.name }))} value={branchIds} onChange={setBranchIds} />
               <MultiSelect label="City" allLabel="All cities" options={cityOptions} value={cities} onChange={setCities} />
               <MultiSelect label="Territory" allLabel="All territories" options={territoryOptions} value={territories} onChange={setTerritories} />
             </div>
           }
-          filtersActive={cities.length > 0 || territories.length > 0}
+          filtersActive={branchIds.length > 0 || cities.length > 0 || territories.length > 0}
           onClearFilters={() => {
+            setBranchIds([]);
             setCities([]);
             setTerritories([]);
           }}
           searchPlaceholder="Search customers..."
           onRowClick={(row) => has('customers:update') && handleOpenEdit(row.id)}
         />
+        </>
       )}
 
       {dialogMode && (

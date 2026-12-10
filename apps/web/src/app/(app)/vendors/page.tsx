@@ -24,6 +24,7 @@ import {
 import { useVendors } from '@/hooks/use-vendors';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranches } from '@/hooks/use-branches';
+import { MultiSelect } from '@/components/ssr/multi-select';
 import { VendorDialog } from './components/vendor-dialog';
 import type { Vendor } from '@medicore/shared-types';
 
@@ -32,7 +33,19 @@ type DialogMode = 'create' | 'edit' | null;
 export default function VendorsPage() {
   const router = useRouter();
   const { vendors, isLoading, error, setStatus } = useVendors();
-  const shown = useShownRows(vendors);
+  const [branchIds, setBranchIds] = useState<string[]>([]);
+  const visible = useMemo(
+    () => vendors.filter((v) => branchIds.length === 0 || branchIds.includes(v.branchId ?? '')),
+    [vendors, branchIds],
+  );
+  const shown = useShownRows(visible);
+  const owed = shown.rows.filter((v) => (v.outstandingBalance ?? 0) > 0.01);
+  const boxes = [
+    ['Vendors', String(shown.rows.length)],
+    ['Active', String(shown.rows.filter((v) => v.isActive).length)],
+    ['With payable', String(owed.length)],
+    ['Total payable', wholeAmount(owed.reduce((n, v) => n + (v.outstandingBalance ?? 0), 0))],
+  ];
   const { has } = usePermissions();
   const { branches } = useBranches();
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
@@ -175,14 +188,31 @@ export default function VendorsPage() {
       ) : vendors.length === 0 ? (
         <EmptyState icon={Truck} title="No vendors yet" description="Add a vendor to start recording purchases" />
       ) : (
+        <>
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+              {boxes.map(([label, value]) => (
+                <div key={label} className="rounded-md border p-3">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+                  <p className="text-lg font-semibold">{value}</p>
+                </div>
+              ))}
+            </div>
         <DataTable
           defaultHiddenColumns={['address']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
-          data={vendors}
+          data={visible}
+          toolbar={
+            <div className="flex flex-wrap gap-2">
+              <MultiSelect label="Branch" allLabel="All branches" options={branches.map((b) => ({ value: b.id, label: b.name }))} value={branchIds} onChange={setBranchIds} />
+            </div>
+          }
+          filtersActive={branchIds.length > 0}
+          onClearFilters={() => setBranchIds([])}
           searchPlaceholder="Search vendors..."
           onRowClick={(row) => has('vendors:update') && handleOpenEdit(row.id)}
         />
+        </>
       )}
 
       <VendorDialog
