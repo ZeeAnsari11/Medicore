@@ -22,6 +22,7 @@ import {
 } from '@medicore/ui';
 import { useCustomers } from '@/hooks/use-customers';
 import { useLocations } from '@/hooks/use-locations';
+import { useBranches } from '@/hooks/use-branches';
 import { useRouter } from 'next/navigation';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ApiError } from '@/lib/api-client';
@@ -38,6 +39,7 @@ export default function CustomersPage() {
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const locations = useLocations();
+  const { branches } = useBranches();
   const [cities, setCities] = useState<string[]>([]);
   const [territories, setTerritories] = useState<string[]>([]);
 
@@ -97,6 +99,7 @@ export default function CustomersPage() {
     () => [
       { id: 'customerNumber', header: 'ID', accessorFn: (c) => c.customerNumber ?? 0, cell: ({ getValue }) => (getValue() as number) || '—' },
       { accessorKey: 'name', header: 'Name' },
+      { id: 'branch', header: 'Branch', accessorFn: (c) => branches.find((b) => b.id === c.branchId)?.name ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       { id: 'code', header: 'Code', accessorFn: (c) => c.code ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       {
         id: 'contact',
@@ -152,7 +155,7 @@ export default function CustomersPage() {
         ),
       },
     ],
-    [has, isDeleting, handleDelete],
+    [has, isDeleting, handleDelete, branches],
   );
 
   return (
