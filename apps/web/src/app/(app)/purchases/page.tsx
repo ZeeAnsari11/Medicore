@@ -363,10 +363,10 @@ export default function PurchasesPage() {
         <StatCards
           items={[
             { title: 'Purchases', value: total, count: true },
-            { title: 'Total purchased', value: summary.billed },
-            { title: 'Total paid', value: summary.paid },
-            { title: 'Purchase returns', value: summary.returned ?? 0, hint: 'Returned to vendors' },
-            { title: 'Outstanding', value: summary.outstanding, hint: 'Owed to vendors' },
+            { title: 'Total purchased', value: summary.billed, whole: true },
+            { title: 'Total paid', value: summary.paid, whole: true },
+            { title: 'Purchase returns', value: summary.returned ?? 0, whole: true, hint: 'Returned to vendors' },
+            { title: 'Outstanding', value: summary.outstanding, whole: true, hint: 'Owed to vendors' },
           ]}
           note={hasFilters ? 'Totals follow the filters above.' : undefined}
         />

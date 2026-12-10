@@ -225,8 +225,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const filter = this.buildListFilter(tenantId, branchId, query);
-    // Totals across every matching invoice, only when the list is narrowed to one customer or Order Booker.
-    const wantsSummary = !!(query.customerId || query.orderBookerId);
+    // Totals across every matching invoice, for all customers as well as one customer or Order Booker.
     const [items, total, summary] = await Promise.all([
       this.saleModel
         .find(filter)
@@ -235,7 +234,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         .skip((page - 1) * limit)
         .limit(limit),
       this.saleModel.countDocuments(filter),
-      wantsSummary ? this.summarize(filter) : undefined,
+      this.summarize(filter),
     ]);
     return { items, total, page, limit, ...(summary ? { summary } : {}) };
   }
