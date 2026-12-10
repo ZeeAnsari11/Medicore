@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { moneyAmount } from '@/lib/whole-amount';
+import { wholeAmount } from '@/lib/whole-amount';
 import Link from 'next/link';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -25,7 +25,7 @@ import type { PartyKind } from '@/hooks/use-ledgers';
 
 const PAGE_SIZES = [25, 50, 100, 200];
 // Whole amounts, like the invoices and the Sales list.
-const money = (n: number) => moneyAmount(n);
+const money = (n: number) => wholeAmount(n);
 
 /** Where a document opens. Sales and purchases open their detail dialog via ?open=. */
 export function documentHref(ref: LedgerReference): string {
