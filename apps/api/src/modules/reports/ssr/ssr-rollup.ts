@@ -329,6 +329,8 @@ export interface Derived {
   bonus: number;
   /** Whether the free units were claimed from the manufacturer: all of them, not all, or none given. */
   bonusClaimed: 'yes' | 'no' | 'vendor' | null;
+  /** Free units already claimed (or covered by the vendor's purchase bonus): lets a partly claimed product show "Yes (n)". */
+  bonusClaimedQty: number;
   /** Whether the discount given was claimed from the manufacturers: all of it, not all, or no discount given. */
   discountClaimed: 'yes' | 'no' | null;
   netSale: number;
@@ -373,6 +375,7 @@ export function derive(m: Metrics): Derived {
     grossSale: round2(netUnits),
     bonus: round2(m.bonusUnits),
     discountClaimed: m.discountClaimable > 0.005 ? (m.discountClaimedAmount >= m.discountClaimable - 0.005 ? 'yes' : 'no') : null,
+    bonusClaimedQty: round2(Math.max(0, Math.min(m.bonusUnits, m.bonusClaimedUnits + m.bonusCoveredUnits))),
     bonusClaimed:
       m.bonusUnits > 0.0001
         ? m.bonusClaimedUnits + m.bonusCoveredUnits >= m.bonusUnits - 0.0001

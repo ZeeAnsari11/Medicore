@@ -152,6 +152,8 @@ describe('SSR roll-up', () => {
     expect(none.bonusClaimed).toBe('no');
     const part = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(2)], bonusClaimed: [bonus(1)] })).m);
     expect(part.bonusClaimed).toBe('no');
+    expect(part.bonusClaimedQty).toBeGreaterThan(0); // the claimed part is reported, so the screens show "Yes (n)"
+    expect(part.bonusClaimedQty).toBeLessThan(part.bonus)
     const all = derive(firstCell(base({ sales: [sale(10, 100)], bonusSold: [bonus(2)], bonusClaimed: [bonus(2)] })).m);
     expect(all.bonusClaimed).toBe('yes');
     expect(all.cogs).toBe(none.cogs);
