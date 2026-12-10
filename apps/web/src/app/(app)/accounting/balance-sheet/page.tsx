@@ -2,65 +2,17 @@
 
 import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { StatCards } from '@/components/layout/stat-cards';
 import { ReportButton } from '@/components/layout/report-button';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import {
-  Alert,
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Input,
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-  Button,
-} from '@medicore/ui';
+import { Alert, Badge, Input, Button } from '@medicore/ui';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
+import { BalanceSheetTable } from './balance-sheet-table';
 import { useBalanceSheet } from '@/hooks/use-ledger-reports';
-import type { BalanceSheetRow } from '@medicore/shared-types';
-import { moneyAmount, roundMoney } from '@/lib/whole-amount';
+import { roundMoney } from '@/lib/whole-amount';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
-}
-
-function Section({ title, rows, total }: { title: string; rows: BalanceSheetRow[]; total: number }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Account</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.accountId}>
-                <TableCell>{row.accountName}</TableCell>
-                <TableCell className="text-right tabular-nums">{moneyAmount(row.amount)}</TableCell>
-              </TableRow>
-            ))}
-            <TableRow>
-              <TableCell className="font-medium">Total {title}</TableCell>
-              <TableCell className="text-right font-medium tabular-nums">{moneyAmount(total)}</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
 }
 
 export default function BalanceSheetPage() {
@@ -127,15 +79,7 @@ export default function BalanceSheetPage() {
             </Badge>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Section title="Assets" rows={balanceSheet.assets} total={balanceSheet.totalAssets} />
-            <div className="space-y-6">
-              <Section title="Liabilities" rows={balanceSheet.liabilities} total={balanceSheet.totalLiabilities} />
-              <Section title="Equity" rows={balanceSheet.equity} total={balanceSheet.totalEquity} />
-            </div>
-          </div>
-
-          <StatCards className="mb-0" items={[{ title: 'Net Income (included in Equity)', value: balanceSheet.netIncome }]} />
+          <BalanceSheetTable data={balanceSheet} />
         </div>
       )}
     </PageAccessGuard>

@@ -134,17 +134,17 @@ export class LedgerReportsService {
       if (account.type === AccountType.ASSET) {
         const amount = roundMoney(t.debit - t.credit);
         if (amount === 0) continue;
-        assets.push({ accountId: account.id, accountName: account.name, amount });
+        assets.push({ accountId: account.id, accountCode: account.code, accountName: account.name, amount });
         totalAssets += amount;
       } else if (account.type === AccountType.LIABILITY) {
         const amount = roundMoney(t.credit - t.debit);
         if (amount === 0) continue;
-        liabilities.push({ accountId: account.id, accountName: account.name, amount });
+        liabilities.push({ accountId: account.id, accountCode: account.code, accountName: account.name, amount });
         totalLiabilities += amount;
       } else if (account.type === AccountType.EQUITY) {
         const amount = roundMoney(t.credit - t.debit);
         if (amount === 0) continue;
-        equity.push({ accountId: account.id, accountName: account.name, amount });
+        equity.push({ accountId: account.id, accountCode: account.code, accountName: account.name, amount });
         totalEquity += amount;
       } else if (account.type === AccountType.REVENUE) {
         netIncome += t.credit - t.debit;

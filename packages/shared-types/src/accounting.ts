@@ -648,6 +648,8 @@ export interface ProfitStatement {
 
 export interface BalanceSheetRow {
   accountId: string;
+  /** Chart-of-accounts code (1500 is Fixed Assets, 2300 Loans Payable): the screens group the rows by it. */
+  accountCode?: string;
   accountName: string;
   amount: number;
 }
