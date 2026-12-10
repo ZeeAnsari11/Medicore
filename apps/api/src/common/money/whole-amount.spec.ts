@@ -1,4 +1,4 @@
-import { roundWhole, toWhole, wholeAmount } from './whole-amount';
+import { roundPrice, roundWhole, toWhole, wholeAmount } from './whole-amount';
 
 describe('wholeAmount', () => {
   it('rounds normally and groups digits the Pakistani way (3, then 2 by 2)', () => {
@@ -32,5 +32,15 @@ describe('toWhole', () => {
     expect(toWhole({ value: undefined })).toBeUndefined();
     expect(toWhole({ value: '12.5' })).toBe('12.5');
     expect(toWhole({ value: Number.NaN })).toBeNaN();
+  });
+});
+
+describe('roundPrice', () => {
+  it('keeps up to 2 decimals and never pads: 3.5 stays 3.5, 3 stays 3', () => {
+    expect(roundPrice(3.5)).toBe(3.5);
+    expect(roundPrice(3)).toBe(3);
+    expect(String(roundPrice(3.0))).toBe('3');
+    expect(roundPrice(382.6599)).toBe(382.66);
+    expect(roundPrice(0.004)).toBe(0);
   });
 });

@@ -15,7 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMethod, PaymentStatus } from '@medicore/shared-types';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toPrice, toWhole } from '../../../common/money/whole-amount';
 
 export class ManualBatchAllocationDto {
   @IsString()
@@ -43,7 +43,7 @@ export class CreateSaleItemDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
-  @Transform(toWhole)
+  @Transform(toPrice)
   unitPrice?: number;
 
   @IsNumber()

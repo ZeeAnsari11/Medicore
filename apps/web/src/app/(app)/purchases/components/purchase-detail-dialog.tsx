@@ -37,7 +37,7 @@ import { FullReturnConfirm } from '@/components/returns/full-return-confirm';
 import { ReturnsSection } from '@/components/returns/returns-section';
 import { useDocumentReturns } from '@/hooks/use-returns';
 import type { Purchase, PurchaseReturn } from '@medicore/shared-types';
-import { wholeAmount, signedWhole } from '@/lib/whole-amount';
+import { wholeAmount, signedWhole, priceAmount } from '@/lib/whole-amount';
 
 interface PurchaseDetailDialogProps {
   open: boolean;
@@ -216,7 +216,7 @@ export function PurchaseDetailDialog({
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
                     {showReturn && <TableCell className="text-right">{returnedQty(item.batchId) || '—'}</TableCell>}
-                    <TableCell className="text-right">{wholeAmount(item.purchasePrice)}</TableCell>
+                    <TableCell className="text-right">{priceAmount(item.purchasePrice)}</TableCell>
                     <TableCell className="text-right">{wholeAmount(item.quantity * item.purchasePrice)}</TableCell>
                     {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}

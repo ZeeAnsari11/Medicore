@@ -29,7 +29,7 @@ import {
   withRemainingStock,
   type SaleLine,
 } from './sale-line-utils';
-import { wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { dealerPriceFromCp } from '@medicore/shared-types';
 
 export interface EntryDraft {
@@ -143,7 +143,7 @@ export function SaleEntryRow({
 
   // An order booker never sells below the dealer price (DP, CP + 6%); an admin, who lowers a confirmed order's price,
   // never below CP. The discounted price is what counts.
-  const minPrice = product ? (isAdmin ? Math.round(product.cp) : dealerPriceFromCp(product.cp)) : 0;
+  const minPrice = product ? (isAdmin ? roundPrice(product.cp) : dealerPriceFromCp(product.cp)) : 0;
   const netPrice = (Number(unitPrice) || 0) * (1 - (Number(draft.discountPercent) || 0) / 100);
   const belowFloor = !!product && unitPrice !== '' && Math.round(netPrice * 100) < Math.round(minPrice * 100);
   // An order booker is always told the dealer price: it is the limit they work to. CP is only named to someone who may see prices.
@@ -290,7 +290,7 @@ export function SaleEntryRow({
           />
           {canViewPrices && product && (
             <p className="text-xs font-semibold leading-tight text-foreground">
-              TP {wholeAmount(product.tp)} · CP {wholeAmount(product.cp)} · DP {wholeAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}
+              TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}
             </p>
           )}
         </div>
@@ -418,7 +418,7 @@ export function SaleEntryRow({
           <Input
             id={IDS.unitPrice}
             type="number"
-            step="1"
+            step="0.01"
             min={0}
             className="h-9 text-sm"
             aria-invalid={invalid('unitPrice')}

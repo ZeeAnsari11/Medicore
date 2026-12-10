@@ -17,7 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentStatus } from '@medicore/shared-types';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toPrice, toWhole } from '../../../common/money/whole-amount';
 
 export class CreatePurchaseItemDto {
   @IsMongoId()
@@ -41,12 +41,12 @@ export class CreatePurchaseItemDto {
 
   @IsNumber()
   @Min(0)
-  @Transform(toWhole)
+  @Transform(toPrice)
   purchasePrice: number;
 
   @IsNumber()
   @Min(0)
-  @Transform(toWhole)
+  @Transform(toPrice)
   sellingPrice: number;
 
   @IsNumber()

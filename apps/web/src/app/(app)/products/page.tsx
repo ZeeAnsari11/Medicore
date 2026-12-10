@@ -28,7 +28,7 @@ import { ProductStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import { ProductDialog } from './components/product-dialog';
 import { BarcodeLabelDialog } from './components/barcode-label-dialog';
 import type { Product } from '@medicore/shared-types';
-import { wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 
 type DialogMode = 'create' | 'edit' | null;
 
@@ -97,7 +97,7 @@ export default function ProductsPage() {
         header: 'TP',
         cell: ({ getValue }) => {
           const v = getValue() as number | undefined;
-          return v != null ? wholeAmount(v) : '—';
+          return v != null ? priceAmount(v) : '—';
         },
       },
       {
@@ -105,14 +105,14 @@ export default function ProductsPage() {
         header: 'CP',
         cell: ({ getValue }) => {
           const v = getValue() as number | undefined;
-          return v != null ? wholeAmount(v) : '—';
+          return v != null ? priceAmount(v) : '—';
         },
       },
       {
         id: 'dp',
         header: 'DP',
         accessorFn: (p) => dealerPriceFromCp(p.cp),
-        cell: ({ getValue }) => wholeAmount(getValue() as number),
+        cell: ({ getValue }) => priceAmount(getValue() as number),
       },
       {
         accessorKey: 'rp',
@@ -179,8 +179,8 @@ export default function ProductsPage() {
             Category: p.category?.name ?? '',
             Barcode: p.barcode ?? '',
             Unit: p.unit,
-            TP: Math.round(p.tp),
-            CP: Math.round(p.cp),
+            TP: roundPrice(p.tp),
+            CP: roundPrice(p.cp),
             DP: dealerPriceFromCp(p.cp),
             RP: Math.round(p.rp ?? 0),
             'Min stock': p.minStockLevel ?? '',

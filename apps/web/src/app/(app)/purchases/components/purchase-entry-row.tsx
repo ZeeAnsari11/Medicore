@@ -7,7 +7,7 @@ import { useLastPurchasePrices } from '@/hooks/use-purchases';
 import { LastPriceHint } from '@/components/last-price-hint';
 import type { Product, VendorProduct } from '@medicore/shared-types';
 import { lineTotal, todayIso, type PurchaseLine } from './purchase-line-utils';
-import { wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { dealerPriceFromCp } from '@medicore/shared-types';
 
 export interface PurchaseEntryDraft {
@@ -296,7 +296,7 @@ export function PurchaseEntryRow({
           <Input
             id={IDS.purchasePrice}
             type="number"
-            step="1"
+            step="0.01"
             min={0}
             className="h-9 text-sm"
             aria-invalid={invalid('purchasePrice')}
@@ -315,8 +315,8 @@ export function PurchaseEntryRow({
           {Number(draft.purchasePrice) > 0 && cpPercent > 0 && (
             <p className="text-xs text-muted-foreground">
               {rateBasis === 'CP'
-                ? `TP ${wholeAmount(Math.round(Number(draft.purchasePrice) / (1 - cpPercent / 100)))} · DP ${wholeAmount(dealerPriceFromCp(Math.round(Number(draft.purchasePrice))))}`
-                : `CP ${wholeAmount(Math.round(Number(draft.purchasePrice) * (1 - cpPercent / 100)))} · DP ${wholeAmount(dealerPriceFromCp(Math.round(Number(draft.purchasePrice) * (1 - cpPercent / 100))))}`}
+                ? `TP ${priceAmount(roundPrice(Number(draft.purchasePrice) / (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.purchasePrice))))}`
+                : `CP ${priceAmount(roundPrice(Number(draft.purchasePrice) * (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.purchasePrice) * (1 - cpPercent / 100))))}`}
             </p>
           )}
         </div>

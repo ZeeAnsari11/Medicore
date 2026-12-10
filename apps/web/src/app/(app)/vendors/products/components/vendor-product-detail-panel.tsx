@@ -6,7 +6,7 @@ import { Button, Input, Label, Badge, toast } from '@medicore/ui';
 import { EmptyState } from '@/components/layout/empty-state';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { VendorProduct, UpdateVendorProductRequest, Product } from '@medicore/shared-types';
-import { wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount, priceAmount } from '@/lib/whole-amount';
 import { dealerPriceFromCp } from '@medicore/shared-types';
 
 interface VendorProductDetailPanelProps {
@@ -76,9 +76,9 @@ export function VendorProductDetailPanel({ link, product, update, remove, onEdit
             <DetailRow label="Barcode" value={product.barcode || '—'} />
             <DetailRow label="Unit" value={product.unit} />
             <DetailRow label="Packing" value={product.packing || '—'} />
-            <DetailRow label="TP (trade)" value={`Rs. ${wholeAmount(product.tp)}`} />
-            <DetailRow label="CP (cost)" value={`Rs. ${wholeAmount(product.cp)}`} />
-            <DetailRow label="DP (dealer)" value={`Rs. ${wholeAmount(dealerPriceFromCp(product.cp))}`} />
+            <DetailRow label="TP (trade)" value={`Rs. ${priceAmount(product.tp)}`} />
+            <DetailRow label="CP (cost)" value={`Rs. ${priceAmount(product.cp)}`} />
+            <DetailRow label="DP (dealer)" value={`Rs. ${priceAmount(dealerPriceFromCp(product.cp))}`} />
             <DetailRow label="RP (retail)" value={product.rp !== undefined ? `Rs. ${wholeAmount(product.rp)}` : '—'} />
             <DetailRow label="Min stock level" value={product.minStockLevel !== undefined ? String(product.minStockLevel) : '—'} />
             <DetailRow label="Status" value={product.status === 'ACTIVE' ? 'Active' : 'Discontinued'} />

@@ -117,7 +117,7 @@ export function plannedFromItem(item: {
 
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
-import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
+import { wholeAmount, roundWhole, roundPrice } from '../../common/money/whole-amount';
 
 /** A sale price is usual when it is the product's TP, or what the customer paid for it last time; anything else is unusual. */
 export const isUnusualPrice = (price: number, tp: number, lastPaid?: number) =>
@@ -460,12 +460,12 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
 
         // Sales are made at TP unless the caller overrides it. After discount the price is never below the dealer price
         // (DP, CP + 6%) for an order booker, or below CP for an admin (who lowers a confirmed order's price).
-        const unitPrice = roundWhole(item.unitPrice ?? product.tp);
+        const unitPrice = roundPrice(item.unitPrice ?? product.tp);
         const netUnitPrice = unitPrice * (1 - (item.discountPercent ?? 0) / 100);
         const floor = minSalePrice(product.cp, isAdmin);
-        if (roundWhole(netUnitPrice) < floor) {
+        if (roundPrice(netUnitPrice) < floor) {
           throw new BadRequestException(
-            belowMinPriceMessage(product.name, roundWhole(netUnitPrice), floor, isAdmin),
+            belowMinPriceMessage(product.name, roundPrice(netUnitPrice), floor, isAdmin),
           );
         }
 

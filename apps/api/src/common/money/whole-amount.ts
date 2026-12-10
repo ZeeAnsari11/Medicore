@@ -9,5 +9,14 @@ export function roundWhole(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
+/** A unit price (TP, CP, DP) rounded to at most 2 decimals for storage: 3.5 stays 3.5 and 3 stays 3 (a number, never padded to "3.00"). */
+export function roundPrice(value: number): number {
+  const rounded = Math.sign(value) * (Math.round(Math.abs(value) * 100) / 100);
+  return rounded === 0 ? 0 : rounded;
+}
+
+/** For `@Transform(toPrice)` on a unit price of a request body: rounded to at most 2 decimals before it is validated and saved. */
+export const toPrice = ({ value }: { value: unknown }) => (typeof value === 'number' && Number.isFinite(value) ? roundPrice(value) : value);
+
 /** For `@Transform(toWhole)` on a money field of a request body: a number is rounded to a whole amount before it is validated and saved. */
 export const toWhole = ({ value }: { value: unknown }) => (typeof value === 'number' && Number.isFinite(value) ? roundWhole(value) : value);

@@ -74,16 +74,16 @@ interface LineComputation {
 
 
 /**
- * The unit cost (CP) of a purchase line whose rate is the TP, as a whole number (half rounds up). A line with a Disc % takes
+ * The unit cost (CP) of a purchase line whose rate is the TP, to at most 2 decimals (3.5 stays 3.5, 3 stays 3). A line with a Disc % takes
  * that off the rate (425 with 8% is 391); a line with none takes off `configuredPercent`, the branch's "Calculate CP / TP on %"
  * (0 when it is off; 425 at 15% is 361). It is what a batch is valued at, and the product's cost price.
  */
 export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }, configuredPercent = 0) =>
-  Math.round(line.purchasePrice * (1 - ((line.discountPercent ?? 0) > 0 ? (line.discountPercent ?? 0) : configuredPercent) / 100));
+  roundPrice(line.purchasePrice * (1 - ((line.discountPercent ?? 0) > 0 ? (line.discountPercent ?? 0) : configuredPercent) / 100));
 
-/** The TP that goes with a CP when the branch's "Calculate CP / TP on %" is p: CP = TP less p%, so TP = CP / (1 - p%). Whole number. */
+/** The TP that goes with a CP when the branch's "Calculate CP / TP on %" is p: CP = TP less p%, so TP = CP / (1 - p%), to at most 2 decimals. */
 export const tpFromCp = (cp: number, percent: number) =>
-  percent > 0 && percent < 100 ? Math.round(cp / (1 - percent / 100)) : cp;
+  percent > 0 && percent < 100 ? roundPrice(cp / (1 - percent / 100)) : cp;
 
 /**
  * One line with its prices settled. When the rate is the TP (default), CP comes from the line's Disc % or the branch's
@@ -99,14 +99,14 @@ function computeLine(
   const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
   const taxable = lineSubtotal - lineDiscount;
   const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
-  const unitCost = rateBasis === 'CP' ? Math.round(item.purchasePrice) : lineUnitCost(item, cpPercent);
+  const unitCost = rateBasis === 'CP' ? roundPrice(item.purchasePrice) : lineUnitCost(item, cpPercent);
   const bonusQuantity = item.bonusQuantity ?? 0;
   return {
     ...item,
     bonusQuantity,
     receivedQty: item.quantity + bonusQuantity,
     batchCost: spreadUnitCost(unitCost, item.quantity, bonusQuantity),
-    sellingPrice: rateBasis === 'CP' ? tpFromCp(unitCost, cpPercent) : roundWhole(item.sellingPrice),
+    sellingPrice: rateBasis === 'CP' ? tpFromCp(unitCost, cpPercent) : roundPrice(item.sellingPrice),
     unitCost,
     lineSubtotal,
     lineDiscount,
@@ -119,7 +119,7 @@ import { CreatePurchaseReturnDto } from '../accounting/dto/create-purchase-retur
 import { ReturnsService } from '../accounting/returns.service';
 import { splitMovedLines } from './purchase-batch-move';
 import { spreadUnitCost } from './purchase-bonus';
-import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
+import { wholeAmount, roundWhole, roundPrice } from '../../common/money/whole-amount';
 
 @Injectable()
 export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {

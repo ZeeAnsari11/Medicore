@@ -15,7 +15,7 @@ import { ManufacturerDialog } from '../../manufacturers/components/manufacturer-
 import { CategoryQuickCreateDialog } from './category-quick-create-dialog';
 import { DEALER_PRICE_PERCENT, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Product } from '@medicore/shared-types';
-import { wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount, priceAmount } from '@/lib/whole-amount';
 import { DraftNotice } from '@/components/layout/draft-notice';
 import { useDialogDraft } from '@/hooks/use-dialog-draft';
 
@@ -288,7 +288,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
                 <Input
                   id={name}
                   type="number"
-                  step="1"
+                  step={name === 'rp' ? '1' : '0.01'}
                   placeholder={name === 'rp' ? 'Optional' : '0'}
                   disabled={priceLocked}
                   aria-invalid={!!errors[name]}
@@ -320,7 +320,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
                 tabIndex={-1}
                 aria-describedby="dp-note"
                 className="cursor-default bg-muted/60 text-muted-foreground"
-                value={Number.isFinite(cpValue) ? wholeAmount(dealerPriceFromCp(cpValue)) : ''}
+                value={Number.isFinite(cpValue) ? priceAmount(dealerPriceFromCp(cpValue)) : ''}
               />
               <p id="dp-note" className="text-xs text-muted-foreground">CP + {DEALER_PRICE_PERCENT}%, calculated</p>
             </div>

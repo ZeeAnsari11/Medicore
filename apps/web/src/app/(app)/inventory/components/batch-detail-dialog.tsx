@@ -14,7 +14,7 @@ import {
   Badge,
 } from '@medicore/ui';
 import { useProductBatches } from '@/hooks/use-inventory';
-import { wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount, priceAmount } from '@/lib/whole-amount';
 
 interface BatchDetailDialogProps {
   open: boolean;
@@ -81,8 +81,8 @@ export function BatchDetailDialog({ open, onOpenChange, productId, productName, 
                       </div>
                     </TableCell>
                     <TableCell>{batch.quantity}</TableCell>
-                    <TableCell>{batch.purchasePrice != null ? wholeAmount(batch.purchasePrice) : '—'}</TableCell>
-                    <TableCell>{batch.sellingPrice != null ? wholeAmount(batch.sellingPrice) : '—'}</TableCell>
+                    <TableCell>{batch.purchasePrice != null ? priceAmount(batch.purchasePrice) : '—'}</TableCell>
+                    <TableCell>{batch.sellingPrice != null ? priceAmount(batch.sellingPrice) : '—'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

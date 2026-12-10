@@ -36,7 +36,7 @@ import {
   useSale,
   useUpdateOrderPrices,
 } from '@/hooks/use-sales';
-import { wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { SaleStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Sale } from '@medicore/shared-types';
 
@@ -110,7 +110,7 @@ function OrderLinesTable({
                   <Input
                     type="number"
                     min={0}
-                    step="1"
+                    step="0.01"
                     aria-label={`Rate for ${item.productName}`}
                     aria-invalid={!!edit.errors?.[i]}
                     title={item.lastPrice !== undefined ? `Last price ${wholeAmount(item.lastPrice)}` : undefined}
@@ -571,12 +571,12 @@ function OrderDetailDialog({
     const cp = cpOf.get(item.productId);
     if (text === undefined || text.trim() === '' || cp === undefined) return;
     const net = (Number(text) || 0) * (1 - (item.discountPercent ?? 0) / 100);
-    const floor = isAdmin ? Math.round(cp) : dealerPriceFromCp(cp);
-    if (Math.round(net) < floor) {
+    const floor = isAdmin ? roundPrice(cp) : dealerPriceFromCp(cp);
+    if (roundPrice(net) < floor) {
       errors[index] = !isAdmin
-        ? `Below dealer price (${wholeAmount(floor)})`
+        ? `Below dealer price (${priceAmount(floor)})`
         : has('sales:view_prices')
-          ? `Below cost (${wholeAmount(floor)})`
+          ? `Below cost (${priceAmount(floor)})`
           : 'Below minimum price';
     }
   });

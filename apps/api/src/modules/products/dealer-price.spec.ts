@@ -7,10 +7,10 @@ describe('dealerPriceFromCp', () => {
     expect(dealerPriceFromCp(1000)).toBe(1060);
   });
 
-  it('is a whole number, rounding half up: 361 + 6% is 382.66, so 383', () => {
-    expect(dealerPriceFromCp(361)).toBe(383);
+  it('keeps up to 2 decimals and no padding: 361 + 6% is 382.66, 75 + 6% is 79.5', () => {
+    expect(dealerPriceFromCp(361)).toBe(382.66);
     expect(dealerPriceFromCp(250)).toBe(265);
-    expect(dealerPriceFromCp(75)).toBe(80); // 79.5
+    expect(dealerPriceFromCp(75)).toBe(79.5)
   });
 
   it('is 0 for a product with no cost price yet', () => {
