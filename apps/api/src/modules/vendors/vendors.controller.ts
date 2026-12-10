@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { VendorsService } from './vendors.service';
+import { PartyBalanceService } from '../accounting/party-balance.service';
 import { CreateVendorDto } from './dto/create-vendor.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { UpdateVendorStatusDto } from './dto/update-vendor-status.dto';
@@ -10,7 +11,10 @@ import type { AuthenticatedUser } from '@medicore/shared-types';
 
 @Controller('vendors')
 export class VendorsController {
-  constructor(private readonly vendorsService: VendorsService) {}
+  constructor(
+    private readonly vendorsService: VendorsService,
+    private readonly partyBalanceService: PartyBalanceService,
+  ) {}
 
   @RequirePermission('vendors:read', 'purchases:create')
   @Get()
@@ -18,8 +22,11 @@ export class VendorsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('manufacturerId') manufacturerId?: string,
   ) {
-    const vendors = await this.vendorsService.listForTenant(user.tenantId, manufacturerId);
-    return vendors.map((v) => this.vendorsService.toVendorResponse(v));
+    const [vendors, balances] = await Promise.all([
+      this.vendorsService.listForTenant(user.tenantId, manufacturerId),
+      this.partyBalanceService.getAllVendorBalances(user.tenantId),
+    ]);
+    return vendors.map((v) => this.vendorsService.toVendorResponse(v, balances[v.id] ?? 0));
   }
 
   @RequirePermission('vendors:read', 'purchases:create')

@@ -8,6 +8,8 @@ export interface Vendor extends TenantOwnedEntity {
   contactPhone?: string;
   address?: string;
   isActive: boolean;
+  /** What we still owe this vendor (list view only; ledger-derived). */
+  outstandingBalance?: number;
 }
 
 export interface CreateVendorRequest {

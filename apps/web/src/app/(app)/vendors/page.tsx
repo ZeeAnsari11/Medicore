@@ -1,5 +1,6 @@
 'use client';
 
+import { wholeAmount } from '@/lib/whole-amount';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, AlertCircle, Truck, MoreHorizontal, Tags } from 'lucide-react';
@@ -73,6 +74,14 @@ export default function VendorsPage() {
         cell: ({ row }) => row.original.contactPhone || '—',
       },
       { id: 'address', header: 'Address', accessorFn: (v) => v.address ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
+      {
+        accessorKey: 'outstandingBalance',
+        header: 'Payable',
+        cell: ({ getValue }) => {
+          const due = (getValue() as number | undefined) ?? 0;
+          return due > 0.01 ? <Badge variant="warning">{wholeAmount(due)}</Badge> : wholeAmount(due);
+        },
+      },
       {
         accessorKey: 'isActive',
         header: 'Status',

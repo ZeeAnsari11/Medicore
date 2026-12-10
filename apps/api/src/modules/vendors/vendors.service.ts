@@ -314,7 +314,7 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
     );
   }
 
-  toVendorResponse(vendor: VendorDocument): VendorType {
+  toVendorResponse(vendor: VendorDocument, outstandingBalance?: number): VendorType {
     const obj = vendor.toObject() as any;
     return {
       id: obj._id.toString(),
@@ -326,6 +326,7 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
       contactPhone: obj.contactPhone,
       address: obj.address,
       isActive: obj.isActive,
+      outstandingBalance,
       createdAt: obj.createdAt,
       updatedAt: obj.updatedAt,
     };
