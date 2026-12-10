@@ -19,6 +19,7 @@ import { NestFactory } from '@nestjs/core';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { AppModule } from '../src/app.module';
+import { runWithoutTenantScope } from '../src/common/tenancy/tenant-context';
 import { AccountingPostingService } from '../src/modules/accounting/accounting-posting.service';
 
 const isLocal = (uri: string) => !uri.startsWith('mongodb+srv:') && /^mongodb:\/\/([^@/]*@)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?[/,?]/.test(uri);
@@ -163,7 +164,7 @@ async function main() {
   await app.close();
 }
 
-main().catch((err) => {
+runWithoutTenantScope(main).catch((err) => {
   console.error(err);
   process.exit(1);
 });
