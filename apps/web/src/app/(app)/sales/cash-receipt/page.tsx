@@ -166,6 +166,14 @@ export default function CashReceiptPage() {
   const branchFilter = useBranchFilter();
 
   const { branchId, setBranchId } = branchFilter;
+  // An admin viewing all branches starts on the main branch (they can switch any time); branch users are pinned to their own.
+  const { branches: branchList } = branchFilter;
+  useEffect(() => {
+    if (isAdmin && !branchId) {
+      const main = branchList.find((b) => b.isMain) ?? branchList[0];
+      if (main) setBranchId(main.id);
+    }
+  }, [isAdmin, branchId, branchList, setBranchId]);
   // Which sheet is open; it can only be switched while the sheet is empty.
   const [kind, setKind] = useState<ReceiptKind>('sale');
   const txPrefix = RECEIPT_KIND[kind].prefix;
