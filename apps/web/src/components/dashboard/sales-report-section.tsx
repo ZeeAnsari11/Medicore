@@ -30,7 +30,7 @@ import {
 import { useSalesReport } from '@/hooks/use-reports';
 import { exportToCsv } from '@/lib/export-csv';
 import type { SalesReportTopProduct } from '@medicore/shared-types';
-import { moneyAmount, roundMoney } from '@/lib/whole-amount';
+import { roundMoney, wholeAmount } from '@/lib/whole-amount';
 
 const PIE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
 
@@ -52,7 +52,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
       {
         accessorKey: 'revenue',
         header: 'Revenue',
-        cell: ({ getValue }) => moneyAmount(getValue() as number),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
     ],
     [],
