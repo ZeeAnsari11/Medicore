@@ -248,8 +248,8 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     else if (v === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   };
   const selectedCustomer = customers.find((c) => c.id === customerId);
-  // No customer picked means the branch's walk-in customer, who always pays in full.
-  const mustPayInFull = !isEdit && (!customerId || !!selectedCustomer?.isWalkIn);
+  // The branch's walk-in customer always pays in full.
+  const mustPayInFull = !isEdit && !!selectedCustomer?.isWalkIn;
 
   useEffect(() => {
     if (mustPayInFull && paymentStatus !== PaymentStatus.PAID) setValue('paymentStatus', PaymentStatus.PAID);
@@ -436,7 +436,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
                 value={value}
                 onChange={onChange}
                 options={customers.map(customerOption)}
-                placeholder={branchId ? 'Walk-in (no customer)' : 'Select a branch first'}
+                placeholder={branchId ? 'Select a customer' : 'Select a branch first'}
                 disabled={!branchId}
                 onCreateNew={() => setCustomerDialogOpen(true)}
                 createLabel={() => 'Create new customer'}
@@ -737,7 +737,8 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           )}
           <Button
             type="submit"
-            disabled={isSaving || !branchId || lines.length === 0}
+            disabled={isSaving || !branchId || !customerId || lines.length === 0}
+            title={customerId ? undefined : 'Choose a customer first'}
           >
             {isSaving ? (isEdit ? 'Saving...' : 'Selling...') : isEdit ? 'Save Changes' : 'Complete Sale'}
           </Button>

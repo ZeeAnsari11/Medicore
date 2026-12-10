@@ -20,6 +20,7 @@ import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { AppModule } from '../src/app.module';
 import type { CustomerDocument } from '../src/modules/customers/schemas/customer.schema';
+import { runWithoutTenantScope } from '../src/common/tenancy/tenant-context';
 import { ensureWalkInCustomer } from '../src/modules/customers/walk-in-customer';
 
 const isLocal = (uri: string) => !uri.startsWith('mongodb+srv:') && /^mongodb:\/\/([^@/]*@)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?[/,?]/.test(uri);
@@ -43,7 +44,7 @@ async function main() {
     const tenantId = String(branch.tenantId);
     const noCustomer = { tenantId: branch.tenantId, branchId: branch._id, $or: [{ customerId: null }, { customerId: '' }, { customerId: { $exists: false } }] };
     const saleCount = await sales.countDocuments(noCustomer);
-    const hasWalkIn = (await customerModel.countDocuments({ tenantId: branch.tenantId, branchId: branch._id, isWalkIn: true })) > 0;
+    const hasWalkIn = (await connection.collection('customers').countDocuments({ tenantId: branch.tenantId, branchId: branch._id, isWalkIn: true })) > 0;
     const ar = await connection.collection('accounts').findOne({ tenantId: branch.tenantId, systemKey: 'ACCOUNTS_RECEIVABLE' });
     const arFilter = ar
       ? { tenantId: branch.tenantId, branchId: branch._id, lines: { $elemMatch: { accountId: String(ar._id), $or: [{ partyId: null }, { partyId: { $exists: false } }] } } }
@@ -60,7 +61,7 @@ async function main() {
     }
     if (!apply) continue;
 
-    const walkIn = await ensureWalkInCustomer(customerModel, tenantId, String(branch._id));
+    const walkIn = await runWithoutTenantScope(() => ensureWalkInCustomer(customerModel, tenantId, String(branch._id)));
     await sales.updateMany(noCustomer, { $set: { customerId: walkIn.id } });
     if (arFilter) {
       await entries.updateMany(

@@ -36,7 +36,6 @@ import { buildSalesReportPdf } from './sales-report-pdf';
 import { allocationsOf, splitBonus } from './bonus';
 import { belowMinPriceMessage, minSalePrice } from './min-sale-price';
 import { customerFilter, isWalkInFilter } from './walk-in-filter';
-import { ensureWalkInCustomer } from '../customers/walk-in-customer';
 import { orderDayRange, sortOrdersForConfirmation } from './order-processing.util';
 import {
   InvoiceType,
@@ -688,11 +687,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         if (!branch) throw new NotFoundException('Branch not found');
 
         let customer: CustomerDocument | null = null;
-        // No customer named: the sale goes to the branch's walk-in customer, who always pays in full.
-        if (!dto.customerId) {
-          customer = await ensureWalkInCustomer(this.customerModel, tenantId, branchId, session);
-          dto.customerId = customer.id;
-        } else {
+        // An order always names its customer: the branch's walk-in customer (who pays in full) or a real one.
+        if (!dto.customerId) throw new BadRequestException('Choose a customer. Pick the Walk-in Customer for a walk-in sale');
+        {
           customer = await this.customerModel
             .findOne({
               _id: dto.customerId,
