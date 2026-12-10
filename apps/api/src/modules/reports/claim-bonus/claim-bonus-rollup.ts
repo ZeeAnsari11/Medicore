@@ -66,7 +66,7 @@ export function allocateCovered(lines: CoverableLine[], pool: Map<string, number
   return covered;
 }
 
-const round2 = (n: number) => Number(n.toPrecision(15));
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Rows grouped by manufacturer, then product, with quantity and value totals (values only when the rows carry them). */
 export function groupByManufacturer(rows: ClaimBonusRow[], withValues: boolean) {

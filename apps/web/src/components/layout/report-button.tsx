@@ -53,7 +53,7 @@ function totalsRow(rows: Array<Record<string, Cell>>, columns: string[] | undefi
   const anyDecimals = columns.some(hasDecimals);
   heads.forEach((h, i) => {
     if (columns.includes(h)) {
-      const sum = Number(rows.reduce((n, r) => n + toNumber(r[h]), 0).toPrecision(15));
+      const sum = Math.round(rows.reduce((n, r) => n + toNumber(r[h]), 0) * 100) / 100;
       const decimals = hasDecimals(h) || (anyDecimals && rows.every((r) => r[h] === '' || r[h] === null || r[h] === undefined));
       const isAmountText = !hasDecimals(h) && rows.some((r) => typeof r[h] === 'string' && /^-?[\d,]+$/.test(r[h] as string));
       row[h] = isAmountText ? moneyAmount(sum) : decimals ? sum.toFixed(2) : sum;

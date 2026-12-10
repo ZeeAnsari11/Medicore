@@ -23,14 +23,14 @@ export class UpdateCashPaymentTransactionRowDto {
   @IsString()
   invoiceId: string;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
   @Transform(toMoney)
   amount: number;
 
   /** Difference written off with this entry. Omitted on an existing entry = keep the stored one; 0 takes it off. */
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Transform(toMoney)
   difference?: number;

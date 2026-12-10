@@ -36,12 +36,11 @@ describe('toWhole', () => {
 });
 
 describe('roundPrice', () => {
-  it('keeps every decimal (no rounding), never pads, and drops only float noise', () => {
+  it('keeps up to 2 decimals and never pads: 3.5 stays 3.5, 3 stays 3', () => {
     expect(roundPrice(3.5)).toBe(3.5);
     expect(roundPrice(3)).toBe(3);
     expect(String(roundPrice(3.0))).toBe('3');
-    expect(roundPrice(382.6599)).toBe(382.6599);
-    expect(roundPrice(0.004)).toBe(0.004);
-    expect(roundPrice(0.1 + 0.2)).toBe(0.3);
+    expect(roundPrice(382.6599)).toBe(382.66);
+    expect(roundPrice(0.004)).toBe(0);
   });
 });

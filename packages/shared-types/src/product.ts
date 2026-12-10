@@ -4,8 +4,8 @@ import { ProductStatus } from './enums';
 /** The dealer price is the cost price plus this percentage. */
 export const DEALER_PRICE_PERCENT = 6;
 
-/** Dealer price (DP): CP plus 6%, exactly, not rounded (3.5 stays 3.5, 3 stays 3). It is worked out, never stored. */
-export const dealerPriceFromCp = (cp: number): number => Number((cp * (1 + DEALER_PRICE_PERCENT / 100)).toPrecision(15));
+/** Dealer price (DP): CP plus 6%, to at most 2 decimals (3.5 stays 3.5, 3 stays 3). It is worked out, never stored. */
+export const dealerPriceFromCp = (cp: number): number => Math.round(cp * (1 + DEALER_PRICE_PERCENT / 100) * 100) / 100;
 
 export interface Product extends BranchOwnedEntity {
   name: string;

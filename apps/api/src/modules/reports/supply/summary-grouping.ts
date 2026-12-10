@@ -1,6 +1,6 @@
 import type { SupplySummaryArea, SupplySummaryBooker, SupplySummaryCity, SupplySummaryReport, SupplySummaryRow } from '@medicore/shared-types';
 
-const round2 = (n: number) => Number(n.toPrecision(15));
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** What the summary needs of an invoice. */
 export interface SummaryInvoice {

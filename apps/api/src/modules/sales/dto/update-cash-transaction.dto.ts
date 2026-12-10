@@ -23,7 +23,7 @@ export class UpdateCashTransactionRowDto {
   @IsString()
   invoiceId: string;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
   @Transform(toMoney)
   amount: number;
@@ -33,7 +33,7 @@ export class UpdateCashTransactionRowDto {
    * a number sets it (the entry's payment, ledger lines and Expenses record are edited in place).
    */
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Transform(toMoney)
   difference?: number;
