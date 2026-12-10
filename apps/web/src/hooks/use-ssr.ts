@@ -39,6 +39,7 @@ export interface SsrRow {
   bonusClaimedQty?: number;
   /** Discount given claimed from manufacturers: all (yes), not all (no), or no discount given (null). */
   discountClaimed: 'yes' | 'no' | null;
+  discountClaimedAmount?: number;
   netSale: number;
   netSaleValue: number;
   expBrk: number;

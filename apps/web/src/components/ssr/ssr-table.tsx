@@ -41,7 +41,7 @@ const COLS: Col[] = [
   { key: 'grossSale', label: 'Gross Sale', sortKey: 'grossSale', render: (r) => qty(r.grossSale) },
   { key: 'bonus', label: 'Bonus', render: (r) => qty(r.bonus) },
   { key: 'bonusClaimed', label: 'Bonus Claimed', render: (r) => (r.bonusClaimed === 'yes' ? 'Yes' : r.bonusClaimed === 'no' ? ((r.bonusClaimedQty ?? 0) > 0.0001 ? `Yes (${qty(r.bonusClaimedQty!)})` : 'No') : r.bonusClaimed === 'vendor' ? 'Vendor' : '') },
-  { key: 'discountClaimed', label: 'Discount Claimed', render: (r) => (r.discountClaimed === 'yes' ? 'Yes' : r.discountClaimed === 'no' ? 'No' : '') },
+  { key: 'discountClaimed', label: 'Discount Claimed', render: (r) => (r.discountClaimed === 'yes' ? 'Yes' : r.discountClaimed === 'no' ? ((r.discountClaimedAmount ?? 0) > 0.005 ? `Yes (${money(r.discountClaimedAmount)})` : 'No') : '') },
   { key: 'netSale', label: 'Net Sale', sortKey: 'netSale', render: (r) => qty(r.netSale) },
   { key: 'netSaleValue', label: 'Net Sale Value', sortKey: 'netSaleValue', render: (r) => <b>{money(r.netSaleValue)}</b> },
   { key: 'closingQty', label: 'Closing Qty', sortKey: 'closingQty', render: (r) => qty(r.closingQty) },

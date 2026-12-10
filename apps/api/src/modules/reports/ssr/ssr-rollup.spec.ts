@@ -193,6 +193,7 @@ describe('SSR roll-up', () => {
     expect(none.discountClaimed).toBe('no');
     const part = derive(firstCell(base({ sales: [sale(10, 100)], discountLines: [line(10, true), line(5, false)] })).m);
     expect(part.discountClaimed).toBe('no');
+    expect(part.discountClaimedAmount).toBeGreaterThan(0) // the claimed part is reported, so the screens show "Yes (amount)"
     const all = derive(firstCell(base({ sales: [sale(10, 100)], discountLines: [line(10, true), line(5, true)] })).m);
     expect(all.discountClaimed).toBe('yes');
     expect(all.netSales).toBe(none.netSales);
