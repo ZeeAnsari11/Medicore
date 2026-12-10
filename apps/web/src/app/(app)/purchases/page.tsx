@@ -5,7 +5,6 @@ import { wholeAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Plus, Receipt } from 'lucide-react';
-import { StatCards } from '@/components/layout/stat-cards';
 import { ReportButton } from '@/components/layout/report-button';
 import { apiFetch } from '@/lib/api-client';
 import { PageHeader } from '@/components/layout/page-header';
@@ -360,16 +359,20 @@ export default function PurchasesPage() {
       </div>
 
       {summary && (
-        <StatCards
-          items={[
-            { title: 'Purchases', value: total, count: true },
-            { title: 'Total purchased', value: summary.billed, whole: true },
-            { title: 'Total paid', value: summary.paid, whole: true },
-            { title: 'Purchase returns', value: summary.returned ?? 0, whole: true, hint: 'Returned to vendors' },
-            { title: 'Outstanding', value: summary.outstanding, whole: true, hint: 'Owed to vendors' },
-          ]}
-          note={hasFilters ? 'Totals follow the filters above.' : undefined}
-        />
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+          {[
+            ['Purchases', String(total)],
+            ['Total purchased', wholeAmount(summary.billed)],
+            ['Total paid', wholeAmount(summary.paid)],
+            ['Purchase returns', wholeAmount(summary.returned ?? 0)],
+            ['Outstanding', wholeAmount(summary.outstanding)],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-md border p-3">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+              <p className="text-lg font-semibold">{value}</p>
+            </div>
+          ))}
+        </div>
       )}
 
       {isLoading ? (
