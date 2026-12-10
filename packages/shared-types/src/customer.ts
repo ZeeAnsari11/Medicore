@@ -37,6 +37,8 @@ export interface Customer extends TenantOwnedEntity {
    * from posted journal entries, never stored. Present on list responses;
    * omitted where the caller doesn't need it.
    */
+  /** The branch's walk-in customer (one per branch): cannot be edited or deleted, always pays in full. */
+  isWalkIn?: boolean;
   outstandingBalance?: number;
   /** Everything sold to this customer and what has been received against it (list view only). */
   totalSold?: number;

@@ -248,6 +248,12 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     else if (v === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   };
   const selectedCustomer = customers.find((c) => c.id === customerId);
+  // No customer picked means the branch's walk-in customer, who always pays in full.
+  const mustPayInFull = !isEdit && (!customerId || !!selectedCustomer?.isWalkIn);
+
+  useEffect(() => {
+    if (mustPayInFull && paymentStatus !== PaymentStatus.PAID) setValue('paymentStatus', PaymentStatus.PAID);
+  }, [mustPayInFull, paymentStatus, setValue]);
 
   useEffect(() => {
     if (isEdit) return;
@@ -678,7 +684,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
                 control={control}
                 name="paymentStatus"
                 render={({ field: { value, onChange } }) => (
-                  <Select value={value} onValueChange={onChange}>
+                  <Select value={value} onValueChange={onChange} disabled={mustPayInFull}>
                     <SelectTrigger className="h-10 w-40"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value={PaymentStatus.UNPAID}>Unpaid</SelectItem>

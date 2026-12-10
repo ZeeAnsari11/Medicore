@@ -62,6 +62,10 @@ export class Customer {
   @Prop({ required: true, default: false })
   showOutstandingOnInvoice: boolean;
 
+  /** The branch's own walk-in customer: made with the branch, never edited or deleted, and always paid in full. */
+  @Prop({ required: true, default: false })
+  isWalkIn: boolean;
+
   @Prop({ required: true, default: 0 })
   totalDue: number;
 
@@ -83,6 +87,7 @@ export class Customer {
 export const CustomerSchema = SchemaFactory.createForClass(Customer);
 
 CustomerSchema.index({ tenantId: 1, clientOpId: 1 }, { unique: true, partialFilterExpression: { clientOpId: { $type: 'string' } } });
+CustomerSchema.index({ tenantId: 1, branchId: 1 }, { unique: true, partialFilterExpression: { isWalkIn: true } });
 CustomerSchema.index({ tenantId: 1, branchId: 1, phone: 1 });
 CustomerSchema.index({ tenantId: 1, branchId: 1, territory: 1 });
 CustomerSchema.index({ tenantId: 1, customerSeq: 1 }, { unique: true, partialFilterExpression: { customerSeq: { $type: 'number' } } });

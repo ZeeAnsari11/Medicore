@@ -139,6 +139,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
     if (!customer) {
       throw new NotFoundException('Customer not found');
     }
+    if (customer.isWalkIn) throw new ConflictException('The walk-in customer cannot be changed');
 
     // The DTO instance declares every field (undefined when absent from the body): apply only what was sent.
     Object.assign(
@@ -171,6 +172,8 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
     if (!customer) {
       throw new NotFoundException('Customer not found');
     }
+
+    if (customer.isWalkIn) throw new ConflictException('The walk-in customer cannot be removed');
 
     // Ledger-derived — never customer.totalDue (deprecated, not a source of truth).
     const balance = await this.partyBalanceService.getCustomerBalance(tenantId, id);
@@ -205,6 +208,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
       isDealer: obj.isDealer,
       showOutstandingOnInvoice: obj.showOutstandingOnInvoice ?? false,
       totalDue: obj.totalDue,
+      isWalkIn: obj.isWalkIn || undefined,
       outstandingBalance,
       totalSold: totals?.sold,
       totalReceived: totals?.received,

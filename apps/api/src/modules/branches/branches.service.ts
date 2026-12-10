@@ -2,6 +2,8 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Branch, BranchDocument } from './schemas/branch.schema';
+import { Customer, CustomerDocument } from '../customers/schemas/customer.schema';
+import { ensureWalkInCustomer } from '../customers/walk-in-customer';
 import { TenantScopedRepository } from '../../common/database/tenant-scoped.repository';
 import { UsersService } from '../users/users.service';
 import { CreateBranchDto } from './dto/create-branch.dto';
@@ -18,6 +20,7 @@ const BRANCH_DATA_COLLECTIONS = [
 export class BranchesService extends TenantScopedRepository<BranchDocument> {
   constructor(
     @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
+    @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
     private readonly usersService: UsersService,
   ) {
     super(branchModel);
@@ -37,7 +40,7 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       await this.unsetExistingMain(tenantId);
     }
 
-    return this.branchModel.create({
+    const branch = await this.branchModel.create({
       tenantId: new Types.ObjectId(tenantId),
       name: dto.name,
       code: dto.code.toUpperCase(),
@@ -46,6 +49,9 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       isMain: dto.isMain ?? false,
       isActive: true,
     });
+    // Every branch starts with its walk-in customer, so a sale with no named customer still has someone on the ledger.
+    await ensureWalkInCustomer(this.customerModel, tenantId, branch.id);
+    return branch;
   }
 
   async listForTenant(tenantId: string) {
@@ -142,12 +148,16 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     // A branch with any data keeps it: deactivate it instead (readable, no new documents).
     const [tenant, branchOid] = [new Types.ObjectId(tenantId), new Types.ObjectId(id)];
     for (const collection of BRANCH_DATA_COLLECTIONS) {
-      const count = await this.branchModel.db.collection(collection).countDocuments({ tenantId: tenant, branchId: branchOid });
+      // The branch's own walk-in customer does not count as data: it goes with the branch.
+      const count = await this.branchModel.db
+        .collection(collection)
+        .countDocuments({ tenantId: tenant, branchId: branchOid, ...(collection === 'customers' ? { isWalkIn: { $ne: true } } : {}) });
       if (count > 0) {
         throw new ConflictException(`This branch has ${collection.replace('_', ' ')} on record. Deactivate it instead of deleting.`);
       }
     }
 
+    await this.customerModel.deleteMany({ tenantId: tenant, branchId: branchOid, isWalkIn: true });
     await this.deleteById(tenantId, id);
   }
 

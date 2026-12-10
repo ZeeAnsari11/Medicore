@@ -465,7 +465,9 @@ export class ReturnsService {
     writeOffCost = roundWhole(writeOffCost);
     const total = roundWhole(revenue + tax);
 
-    const mode = dto.settlement?.mode ?? ReturnSettlementMode.ADJUST;
+    // A walk-in customer holds no credit: what was paid for the returned goods is refunded.
+    const walkIn = sale.customerId ? !!(await this.customerModel.exists({ _id: sale.customerId, isWalkIn: true })) : false;
+    const mode = walkIn ? ReturnSettlementMode.REFUND : (dto.settlement?.mode ?? ReturnSettlementMode.ADJUST);
     const split = settle({
       grandTotal: sale.grandTotal,
       returnedTotal: sale.returnedTotal,

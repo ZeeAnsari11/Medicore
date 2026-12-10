@@ -36,6 +36,7 @@ import { buildSalesReportPdf } from './sales-report-pdf';
 import { allocationsOf, splitBonus } from './bonus';
 import { belowMinPriceMessage, minSalePrice } from './min-sale-price';
 import { customerFilter, isWalkInFilter } from './walk-in-filter';
+import { ensureWalkInCustomer } from '../customers/walk-in-customer';
 import { orderDayRange, sortOrdersForConfirmation } from './order-processing.util';
 import {
   InvoiceType,
@@ -687,7 +688,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         if (!branch) throw new NotFoundException('Branch not found');
 
         let customer: CustomerDocument | null = null;
-        if (dto.customerId) {
+        // No customer named: the sale goes to the branch's walk-in customer, who always pays in full.
+        if (!dto.customerId) {
+          customer = await ensureWalkInCustomer(this.customerModel, tenantId, branchId, session);
+          dto.customerId = customer.id;
+        } else {
           customer = await this.customerModel
             .findOne({
               _id: dto.customerId,
@@ -739,6 +744,10 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           dto.amountPaid,
           grandTotal,
         );
+
+        if (customer.isWalkIn && amountPaid < grandTotal - 0.01) {
+          throw new BadRequestException('A walk-in sale must be paid in full');
+        }
 
         // Paying from the customer's advance: no cash moves, the advance is spent first and whatever is left
         // follows the normal payment fields. The customer row is written first so two invoices created at the
@@ -910,6 +919,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
             })
             .session(session);
           if (!customer) throw new NotFoundException('Customer not found');
+          if (customer.isWalkIn) throw new BadRequestException('A walk-in sale is paid in full, so it cannot be moved to unpaid. Choose a real customer');
         }
 
         const before = this.auditSnapshot(sale);

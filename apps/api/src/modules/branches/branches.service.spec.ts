@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { BranchesService } from './branches.service';
 
-const service = () => new BranchesService({} as never, {} as never);
+const service = () => new BranchesService({} as never, {} as never, {} as never);
 
 /** A branch document as the service sees it: `save` hands itself back and `toObject` is the stored record. */
 const branchDoc = (stored: Record<string, unknown> = {}) => {

@@ -130,7 +130,7 @@ export default function CustomersPage() {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => handleOpenEdit(row.original.id)} disabled={!has('customers:update')}>
+              <DropdownMenuItem onClick={() => handleOpenEdit(row.original.id)} disabled={!has('customers:update') || row.original.isWalkIn}>
                 Edit
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -141,7 +141,7 @@ export default function CustomersPage() {
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => handleDelete(row.original.id)}
-                disabled={!has('customers:delete') || isDeleting}
+                disabled={!has('customers:delete') || isDeleting || row.original.isWalkIn}
                 className="text-destructive"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
@@ -224,7 +224,7 @@ export default function CustomersPage() {
             setTerritories([]);
           }}
           searchPlaceholder="Search customers..."
-          onRowClick={(row) => has('customers:update') && handleOpenEdit(row.id)}
+          onRowClick={(row) => has('customers:update') && !row.isWalkIn && handleOpenEdit(row.id)}
         />
         </>
       )}
