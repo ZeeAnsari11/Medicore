@@ -1,7 +1,7 @@
 'use client';
 
 import { toAfterFrom } from '@/lib/date-range';
-import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount } from '@/lib/whole-amount';
 import { customerOption } from '@/lib/party-label';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -180,17 +180,17 @@ export default function SalesPage() {
       {
         accessorKey: 'grandTotal',
         header: 'Gross Sale',
-        cell: ({ getValue }) => moneyAmount(getValue() as number),
+        cell: ({ getValue }) => wholeAmount(getValue() as number),
       },
       {
         id: 'saleReturn',
         header: 'Sale Return',
-        cell: ({ row }) => moneyAmount(row.original.returnedTotal ?? 0),
+        cell: ({ row }) => wholeAmount(row.original.returnedTotal ?? 0),
       },
       {
         id: 'netSale',
         header: 'Net Sale / Payable',
-        cell: ({ row }) => moneyAmount(netOf(row.original)),
+        cell: ({ row }) => wholeAmount(netOf(row.original)),
       },
       {
         id: 'paid',
@@ -403,7 +403,7 @@ export default function SalesPage() {
               <span className="font-medium">{summary.orders} orders</span>
               <span className="text-muted-foreground">
                 {' · Net '}
-                {moneyAmount(summary.net)}
+                {wholeAmount(summary.net)}
                 {' · Due '}
                 {wholeAmount(summary.remaining)}
               </span>
@@ -412,9 +412,9 @@ export default function SalesPage() {
         >
           {[
             ['Orders', String(summary.orders)],
-            ['Gross Sale', moneyAmount(summary.gross)],
-            ['Sale Return', moneyAmount(summary.returned)],
-            ['Net Sale / Payable', moneyAmount(summary.net)],
+            ['Gross Sale', wholeAmount(summary.gross)],
+            ['Sale Return', wholeAmount(summary.returned)],
+            ['Net Sale / Payable', wholeAmount(summary.net)],
             ['Paid', wholeAmount(summary.paid)],
             ['Remaining Bal', wholeAmount(summary.remaining)],
           ].map(([label, value]) => (

@@ -19,7 +19,7 @@ export const roundPrice = roundMoney;
 /** "-24.5" / "+5" for a deduction or addition; a plain "0" when it rounds to nothing (no "-0"). */
 export function signedMoney(sign: '-' | '+', value: number): string {
   const text = moneyAmount(value);
-  return text === '0' ? '0' : `${sign}${text}`;
+  return text === moneyAmount(0) ? text : `${sign}${text}`;
 }
 
 /** An invoice or bill total, a previous or accumulative balance, a payment or a receipt: a whole number with no decimal point ("1,012"). */
