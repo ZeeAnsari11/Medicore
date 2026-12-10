@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { moneyAmount } from '@/lib/whole-amount';
+import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
 import { toAfterFrom } from '@/lib/date-range';
 import { Button, Input, cn } from '@medicore/ui';
 
@@ -8,6 +8,8 @@ export interface StatCardItem {
   value: number | string;
   /** Shown as a plain count ("12") instead of money ("12.00"). */
   count?: boolean;
+  /** Money shown as a whole number (no decimals). */
+  whole?: boolean;
   /** Small line under the value. */
   hint?: string;
   /** Makes the whole box a link. */
@@ -27,7 +29,7 @@ export function StatBox({ item }: { item: StatCardItem }) {
           item.title
         )}
       </p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{typeof item.value === 'number' && !item.count ? moneyAmount(item.value) : item.value}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{typeof item.value === 'number' && !item.count ? (item.whole ? wholeAmount(item.value) : moneyAmount(item.value)) : item.value}</p>
       {item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
     </div>
   );

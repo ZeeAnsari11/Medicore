@@ -88,7 +88,7 @@ function FinanceKpis({ branchId }: { branchId: string | null }) {
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">Finance</h2>
-      <StatCards className="mb-0" items={cards.map((c) => ({ title: c.title, value: c.value ?? 0, href: c.href }))} />
+      <StatCards className="mb-0" items={cards.map((c) => ({ title: c.title, value: c.value ?? 0, href: c.href, whole: true }))} />
     </section>
   );
 }

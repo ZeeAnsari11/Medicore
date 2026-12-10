@@ -98,10 +98,10 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
           <StatCards
             className="mb-0"
             items={[
-              { title: 'Total Revenue', value: report.summary.totalRevenue },
+              { title: 'Total Revenue', value: report.summary.totalRevenue, whole: true },
               { title: 'Total Transactions', value: report.summary.totalTransactions, count: true },
-              { title: 'Avg Order Value', value: report.summary.averageOrderValue },
-              { title: 'Tax Collected', value: report.summary.totalTaxCollected },
+              { title: 'Avg Order Value', value: report.summary.averageOrderValue, whole: true },
+              { title: 'Tax Collected', value: report.summary.totalTaxCollected, whole: true },
             ]}
           />
 
