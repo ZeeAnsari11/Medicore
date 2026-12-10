@@ -1,6 +1,6 @@
 'use client';
 
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import { useCallback, useMemo, useState } from 'react';
 import { DraftNotice } from '@/components/layout/draft-notice';
 import { useDialogDraft } from '@/hooks/use-dialog-draft';
@@ -46,7 +46,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import type { FundsAccount, Lender } from '@medicore/shared-types';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 const num = (v: string) => (v === '' ? 0 : Number(v));
 
 function FundsSelect({ value, onChange, label }: { value: FundsAccount; onChange: (v: FundsAccount) => void; label: string }) {
@@ -154,7 +154,7 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="principal">Amount borrowed</Label>
-            <Input id="principal" type="number" min="0" step="1" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+            <Input id="principal" type="number" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
           </div>
           <FundsSelect label="Received in" value={method} onChange={setMethod} />
           <div className="space-y-1.5">
@@ -484,12 +484,12 @@ function PayDialog({ lender, onClose }: { lender: Lender | null; onClose: () => 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="payPrincipal">Amount paid</Label>
-            <Input id="payPrincipal" type="number" min="0" step="1" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+            <Input id="payPrincipal" type="number" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
             {tooMuch && <p className="text-xs text-destructive">More than is remaining.</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="payInterest">Interest paid</Label>
-            <Input id="payInterest" type="number" min="0" step="1" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} />
+            <Input id="payInterest" type="number" min="0" step="0.01" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} />
           </div>
           <FundsSelect label="Paid from" value={method} onChange={setMethod} />
           <div className="space-y-1.5">

@@ -17,7 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentStatus } from '@medicore/shared-types';
-import { toPrice, toWhole } from '../../../common/money/whole-amount';
+import { toPrice, toMoney } from '../../../common/money/whole-amount';
 
 export class CreatePurchaseItemDto {
   @IsMongoId()
@@ -112,7 +112,7 @@ export class CreatePurchaseDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
-  @Transform(toWhole)
+  @Transform(toMoney)
   amountPaid?: number;
 
   /** Spend the vendor's unspent advance on this bill first (the form asks before saving). */

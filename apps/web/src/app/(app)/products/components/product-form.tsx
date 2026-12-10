@@ -15,7 +15,7 @@ import { ManufacturerDialog } from '../../manufacturers/components/manufacturer-
 import { CategoryQuickCreateDialog } from './category-quick-create-dialog';
 import { DEALER_PRICE_PERCENT, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Product } from '@medicore/shared-types';
-import { wholeAmount, priceAmount } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount } from '@/lib/whole-amount';
 import { DraftNotice } from '@/components/layout/draft-notice';
 import { useDialogDraft } from '@/hooks/use-dialog-draft';
 

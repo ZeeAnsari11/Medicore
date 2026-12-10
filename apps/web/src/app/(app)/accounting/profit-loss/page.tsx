@@ -27,7 +27,7 @@ import { useBranchFilter } from '@/hooks/use-branch-filter';
 import type { ProfitBreakdownRow, ProfitGroupBy } from '@medicore/shared-types';
 import { useProfitBreakdown, useProfitLoss } from '@/hooks/use-ledger-reports';
 import { ProfitStatementView } from './profit-statement-view';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney } from '@/lib/whole-amount';
 import { ReportButton } from '@/components/layout/report-button';
 import { useShownRows } from '@/hooks/use-shown-rows';
 
@@ -78,7 +78,7 @@ export default function ProfitLossPage() {
   // The rows the table is showing after its search, so the report and the totals match what was searched for.
   const shown = useShownRows(breakdown?.rows ?? NO_ROWS);
   const breakdownColumns = useMemo<ColumnDef<ProfitBreakdownRow>[]>(() => {
-    const num = (header: string, value: (r: ProfitBreakdownRow) => number, format: (n: number) => string = wholeAmount): ColumnDef<ProfitBreakdownRow> => ({
+    const num = (header: string, value: (r: ProfitBreakdownRow) => number, format: (n: number) => string = moneyAmount): ColumnDef<ProfitBreakdownRow> => ({
       id: header,
       header,
       accessorFn: value,
@@ -125,9 +125,9 @@ export default function ProfitLossPage() {
                 [group.column]: r.label,
                 Invoices: r.invoices,
                 Units: r.netUnits,
-                'Net sales': Math.round(r.netSales),
-                Cost: Math.round(r.cogs),
-                'Gross profit': Math.round(r.grossProfit),
+                'Net sales': roundMoney(r.netSales),
+                Cost: roundMoney(r.cogs),
+                'Gross profit': roundMoney(r.grossProfit),
                 Profit: profitPercent(r.grossProfit, r.netSales),
               }))}
             />
@@ -224,9 +224,9 @@ export default function ProfitLossPage() {
                     <span className="font-medium">Total{allShown ? '' : ' (rows shown)'}</span>
                     <span>Invoices <b>{breakdownTotals.invoices}</b></span>
                     <span>Units <b>{breakdownTotals.netUnits}</b></span>
-                    <span>Net sales <b>{wholeAmount(breakdownTotals.netSales)}</b></span>
-                    <span>Cost <b>{wholeAmount(breakdownTotals.cogs)}</b></span>
-                    <span>Gross profit <b>{wholeAmount(breakdownTotals.grossProfit)}</b></span>
+                    <span>Net sales <b>{moneyAmount(breakdownTotals.netSales)}</b></span>
+                    <span>Cost <b>{moneyAmount(breakdownTotals.cogs)}</b></span>
+                    <span>Gross profit <b>{moneyAmount(breakdownTotals.grossProfit)}</b></span>
                     <span>Profit <b>{profitPercent(breakdownTotals.grossProfit, breakdownTotals.netSales)}</b></span>
                   </div>
                 )}
@@ -265,12 +265,12 @@ export default function ProfitLossPage() {
                   {profitLoss.revenue.map((row) => (
                     <TableRow key={row.accountId}>
                       <TableCell>{row.accountName}</TableCell>
-                      <TableCell className="text-right tabular-nums">{wholeAmount(row.amount)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{moneyAmount(row.amount)}</TableCell>
                     </TableRow>
                   ))}
                   <TableRow>
                     <TableCell className="font-medium">Total Revenue</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">{wholeAmount(profitLoss.totalRevenue)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{moneyAmount(profitLoss.totalRevenue)}</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
@@ -293,12 +293,12 @@ export default function ProfitLossPage() {
                   {profitLoss.expenses.map((row) => (
                     <TableRow key={row.accountId}>
                       <TableCell>{row.accountName}</TableCell>
-                      <TableCell className="text-right tabular-nums">{wholeAmount(row.amount)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{moneyAmount(row.amount)}</TableCell>
                     </TableRow>
                   ))}
                   <TableRow>
                     <TableCell className="font-medium">Total Expenses</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">{wholeAmount(profitLoss.totalExpenses)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{moneyAmount(profitLoss.totalExpenses)}</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>

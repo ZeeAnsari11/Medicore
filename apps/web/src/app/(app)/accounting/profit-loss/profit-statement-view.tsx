@@ -19,13 +19,13 @@ import {
 import { useManufacturers } from '@/hooks/use-manufacturers';
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
 import { profitStatementQuery, useProfitStatement } from '@/hooks/use-ledger-reports';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
 const ALL = '__all__';
 
 /** 1,235; negatives in brackets like the printed statement. */
 const money = (n: number) => {
-  const text = wholeAmount(Math.abs(n));
+  const text = moneyAmount(Math.abs(n));
   return n <= -0.5 ? `(${text})` : text;
 };
 

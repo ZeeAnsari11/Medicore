@@ -25,7 +25,7 @@ import {
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useBalanceSheet } from '@/hooks/use-ledger-reports';
 import type { BalanceSheetRow } from '@medicore/shared-types';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney } from '@/lib/whole-amount';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -49,12 +49,12 @@ function Section({ title, rows, total }: { title: string; rows: BalanceSheetRow[
             {rows.map((row) => (
               <TableRow key={row.accountId}>
                 <TableCell>{row.accountName}</TableCell>
-                <TableCell className="text-right tabular-nums">{wholeAmount(row.amount)}</TableCell>
+                <TableCell className="text-right tabular-nums">{moneyAmount(row.amount)}</TableCell>
               </TableRow>
             ))}
             <TableRow>
               <TableCell className="font-medium">Total {title}</TableCell>
-              <TableCell className="text-right font-medium tabular-nums">{wholeAmount(total)}</TableCell>
+              <TableCell className="text-right font-medium tabular-nums">{moneyAmount(total)}</TableCell>
             </TableRow>
           </TableBody>
         </Table>
@@ -82,13 +82,13 @@ export default function BalanceSheetPage() {
           rows={
             balanceSheet
               ? [
-                  ...balanceSheet.assets.map((r) => ({ Section: 'Assets', Account: r.accountName, Amount: Math.round(r.amount) })),
-                  { Section: 'Assets', Account: 'Total assets', Amount: Math.round(balanceSheet.totalAssets) },
-                  ...balanceSheet.liabilities.map((r) => ({ Section: 'Liabilities', Account: r.accountName, Amount: Math.round(r.amount) })),
-                  { Section: 'Liabilities', Account: 'Total liabilities', Amount: Math.round(balanceSheet.totalLiabilities) },
-                  ...balanceSheet.equity.map((r) => ({ Section: 'Equity', Account: r.accountName, Amount: Math.round(r.amount) })),
-                  { Section: 'Equity', Account: 'Net income (included in equity)', Amount: Math.round(balanceSheet.netIncome) },
-                  { Section: 'Equity', Account: 'Total equity', Amount: Math.round(balanceSheet.totalEquity) },
+                  ...balanceSheet.assets.map((r) => ({ Section: 'Assets', Account: r.accountName, Amount: roundMoney(r.amount) })),
+                  { Section: 'Assets', Account: 'Total assets', Amount: roundMoney(balanceSheet.totalAssets) },
+                  ...balanceSheet.liabilities.map((r) => ({ Section: 'Liabilities', Account: r.accountName, Amount: roundMoney(r.amount) })),
+                  { Section: 'Liabilities', Account: 'Total liabilities', Amount: roundMoney(balanceSheet.totalLiabilities) },
+                  ...balanceSheet.equity.map((r) => ({ Section: 'Equity', Account: r.accountName, Amount: roundMoney(r.amount) })),
+                  { Section: 'Equity', Account: 'Net income (included in equity)', Amount: roundMoney(balanceSheet.netIncome) },
+                  { Section: 'Equity', Account: 'Total equity', Amount: roundMoney(balanceSheet.totalEquity) },
                 ]
               : []
           }

@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { ClaimDiscountReport, DiscountClaimDetail } from '@medicore/shared-types';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
-import { wholeAmount } from '../../../common/money/whole-amount';
+import { moneyAmount } from '../../../common/money/whole-amount';
 
 const MARGIN = 28;
 const ROW = 12;
@@ -116,7 +116,7 @@ function draw(
         expiry: short(r.expiry),
         qty: String(r.quantity),
         pct: r.discountPercent === undefined ? '' : String(r.discountPercent),
-        amount: wholeAmount(r.amount),
+        amount: moneyAmount(r.amount),
         vendor: r.vendors.join(', '),
         claim: r.claimNumber === undefined ? '' : String(r.claimNumber),
       };
@@ -128,7 +128,7 @@ function draw(
     doc.font('Helvetica-Bold').fontSize(8).fillColor('#000');
     doc.text(group.name ? `Total: ${group.name}` : 'Total', xs[0] + 2, y + 4, { lineBreak: false });
     text(String(group.quantity), at('qty'), y + 4);
-    text(wholeAmount(group.amount), at('amount'), y + 4);
+    text(moneyAmount(group.amount), at('amount'), y + 4);
     y += ROW + 14;
   }
 
@@ -138,7 +138,7 @@ function draw(
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#000');
     doc.text(grand.label, xs[0] + 2, y + 4, { lineBreak: false });
     text(String(grand.quantity), at('qty'), y + 4);
-    text(wholeAmount(grand.amount), at('amount'), y + 4);
+    text(moneyAmount(grand.amount), at('amount'), y + 4);
   }
 
   drawPageFooters(doc, { preparedBy: header.printedBy, printedAt: header.printedAt });

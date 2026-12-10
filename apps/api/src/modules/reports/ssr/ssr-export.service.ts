@@ -15,7 +15,7 @@ import { User, UserDocument } from '../../users/schemas/user.schema';
 import { TenantsService } from '../../tenants/tenants.service';
 import type { SsrExportQueryDto, SsrQueryDto } from './ssr.dto';
 import type { SsrResult, SsrRow } from './ssr.service';
-import { wholeAmount } from '../../../common/money/whole-amount';
+import { moneyAmount } from '../../../common/money/whole-amount';
 
 interface Column {
   key: string;
@@ -32,7 +32,7 @@ interface Column {
 const yesNo = (v: 'yes' | 'no' | 'vendor' | null | undefined) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : v === 'vendor' ? 'Vendor' : '');
 /** "Yes" when all free units are claimed, "No" when none, "Yes (n)" when only n of them are. */
 const discountClaimedText = (r: { discountClaimed: 'yes' | 'no' | null; discountClaimedAmount?: number }) =>
-  r.discountClaimed === 'no' && (r.discountClaimedAmount ?? 0) > 0.005 ? `Yes (${wholeAmount(r.discountClaimedAmount!)})` : yesNo(r.discountClaimed);
+  r.discountClaimed === 'no' && (r.discountClaimedAmount ?? 0) > 0.005 ? `Yes (${moneyAmount(r.discountClaimedAmount!)})` : yesNo(r.discountClaimed);
 const bonusClaimedText = (r: { bonusClaimed: 'yes' | 'no' | 'vendor' | null; bonusClaimedQty?: number }) =>
   r.bonusClaimed === 'no' && (r.bonusClaimedQty ?? 0) > 0.0001 ? `Yes (${num(r.bonusClaimedQty!)})` : yesNo(r.bonusClaimed);
 
@@ -232,7 +232,7 @@ export class SsrExportService {
     const ALL_COLS: PdfCol[] = [
       { key: 'label', h1: '', h2: 'Item Description', w: 160, left: true, get: (i) => i.label },
       { key: 'pack', h1: '', h2: 'Pack', w: 62, left: true, get: (i) => i.pack ?? '' },
-      { key: 'rate', h1: 'Rate', h2: '(TP)', w: 50, get: (i) => wholeAmount(i.rate ?? 0) },
+      { key: 'rate', h1: 'Rate', h2: '(TP)', w: 50, get: (i) => moneyAmount(i.rate ?? 0) },
       { key: 'opening', h1: 'Opening', h2: 'Qty', w: 42, get: (i) => num(i.opening) },
       { key: 'purchased', h1: 'Pur', h2: 'Qty', w: 42, get: (i) => num(i.purchased) },
       { key: 'totalStock', h1: 'Total', h2: 'Stock', w: 45, get: (i) => num(i.totalStock) },
@@ -241,7 +241,7 @@ export class SsrExportService {
       { key: 'bonusClaimed', h1: 'Bonus', h2: 'Claimed', w: 42, get: (i) => bonusClaimedText(i) },
       { key: 'discountClaimed', h1: 'Discount', h2: 'Claimed', w: 46, get: (i) => discountClaimedText(i) },
       { key: 'netSale', h1: 'Net', h2: 'Sale', w: 38, get: (i) => num(i.netSale) },
-      { key: 'netSaleValue', h1: 'Net Sale', h2: 'Value', w: 62, get: (i) => wholeAmount(i.netSaleValue) },
+      { key: 'netSaleValue', h1: 'Net Sale', h2: 'Value', w: 62, get: (i) => moneyAmount(i.netSaleValue) },
       { key: 'closingQty', h1: 'Closing', h2: 'Qty', w: 42, get: (i) => num(i.closingQty) },
       { key: 'closingValue', h1: 'Closing Stock', h2: '(TP)', w: 62, get: (i) => money(i.closingValue) },
       { key: 'closingValueCp', h1: 'Closing Stock', h2: '(CP)', w: 62, get: (i) => money(i.closingValueCp) },
@@ -362,4 +362,4 @@ export class SsrExportService {
 const ROW_H = 13.5;
 
 const num = (n: number) => String(Math.round(n * 1000) / 1000);
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);

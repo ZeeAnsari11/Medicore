@@ -14,7 +14,7 @@ import {
   Badge,
 } from '@medicore/ui';
 import { useProductBatches } from '@/hooks/use-inventory';
-import { wholeAmount, priceAmount } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount } from '@/lib/whole-amount';
 
 interface BatchDetailDialogProps {
   open: boolean;

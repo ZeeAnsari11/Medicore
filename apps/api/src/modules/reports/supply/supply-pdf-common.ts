@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { SupplyReportHeader } from '@medicore/shared-types';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
-import { wholeAmount } from '../../../common/money/whole-amount';
+import { moneyAmount } from '../../../common/money/whole-amount';
 
 export const MARGIN = 28;
 export const GREEN = '#1b5e20';
@@ -9,7 +9,7 @@ export const GREY = '#555555';
 export const LIGHT = '#bdbdbd';
 
 /** 1,235 — whole rupees with thousands separators, as on the printed sheets. */
-export const money = (n: number) => wholeAmount(n);
+export const money = (n: number) => moneyAmount(n);
 
 /** `x DR` when the customer owes us, `x CR` when we owe them. */
 export const drCr = (n: number) => (n === 0 ? '0' : `${money(Math.abs(n))} ${n > 0 ? 'DR' : 'CR'}`);

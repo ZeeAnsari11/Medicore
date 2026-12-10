@@ -29,7 +29,7 @@ import {
   withRemainingStock,
   type SaleLine,
 } from './sale-line-utils';
-import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { dealerPriceFromCp } from '@medicore/shared-types';
 
 export interface EntryDraft {
@@ -148,9 +148,9 @@ export function SaleEntryRow({
   const belowFloor = !!product && unitPrice !== '' && Math.round(netPrice * 100) < Math.round(minPrice * 100);
   // An order booker is always told the dealer price: it is the limit they work to. CP is only named to someone who may see prices.
   const floorMessage = !isAdmin
-    ? `Below dealer price (${wholeAmount(minPrice)})`
+    ? `Below dealer price (${moneyAmount(minPrice)})`
     : canViewPrices
-      ? `Below cost (${wholeAmount(minPrice)})`
+      ? `Below cost (${moneyAmount(minPrice)})`
       : 'Below minimum price';
 
 
@@ -290,7 +290,7 @@ export function SaleEntryRow({
           />
           {canViewPrices && product && (
             <p className="text-xs font-semibold leading-tight text-foreground">
-              TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}
+              TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}
             </p>
           )}
         </div>
@@ -471,7 +471,7 @@ export function SaleEntryRow({
 
         <div className="col-span-4 space-y-1 @min-[960px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Total</Label>
-          <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{wholeAmount(preview)}</div>
+          <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{moneyAmount(preview)}</div>
         </div>
 
         <div className="col-span-2 space-y-1 @min-[960px]:col-span-1">

@@ -12,9 +12,9 @@ describe('receiptAmountsError', () => {
     expect(receiptAmountsError(46, 0, 45)).toBe('Amount exceeds the balance of 45');
   });
 
-  it('compares whole rupees: 45.4 is 45, 45.6 is 46', () => {
-    expect(receiptAmountsError(45.4, 0, 45)).toBeNull();
-    expect(receiptAmountsError(45.6, 0, 45)).not.toBeNull();
+  it('compares to the paisa: 45 is fine, 45.01 is within a cent, 45.5 is over', () => {
+    expect(receiptAmountsError(45.01, 0, 45)).toBeNull();
+    expect(receiptAmountsError(45.5, 0, 45)).toBe('Amount exceeds the balance of 45');
   });
 
   it('rejects a negative difference', () => {

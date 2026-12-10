@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { BonusClaimDetail } from '@medicore/shared-types';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
-import { wholeAmount } from '../../../common/money/whole-amount';
+import { moneyAmount } from '../../../common/money/whole-amount';
 
 const MARGIN = 28;
 const ROW = 12;
@@ -66,7 +66,7 @@ export function buildClaimPdf(claim: BonusClaimDetail, meta: { companyName: stri
   };
 
   let y = startPage();
-  const value = (n?: number) => (n === undefined ? '' : wholeAmount(n));
+  const value = (n?: number) => (n === undefined ? '' : moneyAmount(n));
   for (const r of claim.items) {
     if (y + ROW > bottom()) {
       doc.addPage();

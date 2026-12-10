@@ -11,7 +11,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { InvoiceType, PartyType, PaymentMethod } from '@medicore/shared-types';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 export class CreatePaymentAllocationDto {
   @IsEnum(InvoiceType)
@@ -22,7 +22,7 @@ export class CreatePaymentAllocationDto {
 
   @IsNumber()
   @IsPositive()
-  @Transform(toWhole)
+  @Transform(toMoney)
   amount: number;
 }
 
@@ -39,7 +39,7 @@ export class CreatePaymentDto {
 
   @IsNumber()
   @IsPositive()
-  @Transform(toWhole)
+  @Transform(toMoney)
   amount: number;
 
   @IsEnum(PaymentMethod)

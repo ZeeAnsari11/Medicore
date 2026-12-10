@@ -28,7 +28,7 @@ import type { JournalEntry } from '@medicore/shared-types';
 import { JournalEntryDialog } from './components/journal-entry-dialog';
 import { JournalEntryDetailDialog } from './components/journal-entry-detail-dialog';
 import { OpenFromUrl } from '@/components/open-from-url';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney } from '@/lib/whole-amount';
 
 export default function JournalEntriesPage() {
   const { has } = usePermissions();
@@ -82,8 +82,8 @@ export default function JournalEntriesPage() {
       { id: 'entryNumber', accessorFn: (e) => e.receiptNumber ?? e.entryNumber, header: 'Entry #' },
       { accessorKey: 'entryDate', header: 'Date', cell: ({ getValue }) => new Date(getValue() as string).toLocaleDateString() },
       { accessorKey: 'description', header: 'Description' },
-      { accessorKey: 'totalDebit', header: 'Debit', cell: ({ getValue }) => wholeAmount(getValue() as number) },
-      { accessorKey: 'totalCredit', header: 'Credit', cell: ({ getValue }) => wholeAmount(getValue() as number) },
+      { accessorKey: 'totalDebit', header: 'Debit', cell: ({ getValue }) => moneyAmount(getValue() as number) },
+      { accessorKey: 'totalCredit', header: 'Credit', cell: ({ getValue }) => moneyAmount(getValue() as number) },
       {
         accessorKey: 'status',
         header: 'Status',
@@ -109,8 +109,8 @@ export default function JournalEntriesPage() {
             'Entry #': e.receiptNumber ?? e.entryNumber,
             Date: day(e),
             Description: e.description,
-            Debit: Math.round(e.totalDebit),
-            Credit: Math.round(e.totalCredit),
+            Debit: roundMoney(e.totalDebit),
+            Credit: roundMoney(e.totalCredit),
             Status: e.status,
           }))}
         />}

@@ -4,7 +4,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
 import { cn } from '@/lib/utils';
 import { lineTotal, type SaleLine } from './sale-line-utils';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
 interface SaleLinesListProps {
   lines: SaleLine[];
@@ -58,11 +58,11 @@ export function SaleLinesList({ lines, editingGroupId, onEdit, onRemove }: SaleL
               <TableCell className="px-2 text-sm">{line.batchNumber}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.quantity}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.bonus || ''}</TableCell>
-              <TableCell className="px-2 text-right text-sm tabular-nums">{wholeAmount(line.unitPrice)}</TableCell>
+              <TableCell className="px-2 text-right text-sm tabular-nums">{moneyAmount(line.unitPrice)}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.discountPercent ?? 0}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.taxPercent ?? 0}</TableCell>
               <TableCell className="px-2 text-right text-sm font-medium tabular-nums">
-                {wholeAmount(lineTotal(line))}
+                {moneyAmount(lineTotal(line))}
               </TableCell>
               <TableCell className="whitespace-nowrap px-2 text-right">
                 {line.fromChallan ? (

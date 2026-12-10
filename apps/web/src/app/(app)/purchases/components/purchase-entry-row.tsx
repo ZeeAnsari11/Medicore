@@ -7,7 +7,7 @@ import { useLastPurchasePrices } from '@/hooks/use-purchases';
 import { LastPriceHint } from '@/components/last-price-hint';
 import type { Product, VendorProduct } from '@medicore/shared-types';
 import { lineTotal, todayIso, type PurchaseLine } from './purchase-line-utils';
-import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { dealerPriceFromCp } from '@medicore/shared-types';
 
 export interface PurchaseEntryDraft {
@@ -354,7 +354,7 @@ export function PurchaseEntryRow({
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Total</Label>
-          <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{wholeAmount(preview)}</div>
+          <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{moneyAmount(preview)}</div>
         </div>
 
         <div className="col-span-6 space-y-1 @min-[1040px]:col-span-1">

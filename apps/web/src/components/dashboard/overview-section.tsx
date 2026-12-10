@@ -4,9 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@medicore/ui';
 import { StatCards } from '@/components/layout/stat-cards';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useDashboardSummary } from '@/hooks/use-dashboard-summary';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 
 /** Local calendar day, yyyy-mm-dd. */
 const localDay = (d = new Date()) => d.toLocaleDateString('en-CA');

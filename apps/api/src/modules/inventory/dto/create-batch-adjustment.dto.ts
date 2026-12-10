@@ -10,7 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 export class CreateBatchAdjustmentDto {
   @IsMongoId()
@@ -36,13 +36,13 @@ export class CreateBatchAdjustmentDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
-  @Transform(toWhole)
+  @Transform(toMoney)
   purchasePrice?: number;
 
   @IsNumber()
   @Min(0)
   @IsOptional()
-  @Transform(toWhole)
+  @Transform(toMoney)
   sellingPrice?: number;
 
   @IsString()

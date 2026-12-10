@@ -133,7 +133,7 @@ export function JournalEntryDialog({ open, branchId, onOpenChange }: JournalEntr
             </div>
             <div className="space-y-1.5">
               <Label>Amount</Label>
-              <Input type="number" min="0" step="1" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input type="number" min="0" step="0.01" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">

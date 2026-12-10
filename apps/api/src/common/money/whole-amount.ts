@@ -18,5 +18,16 @@ export function roundPrice(value: number): number {
 /** For `@Transform(toPrice)` on a unit price of a request body: rounded to at most 2 decimals before it is validated and saved. */
 export const toPrice = ({ value }: { value: unknown }) => (typeof value === 'number' && Number.isFinite(value) ? roundPrice(value) : value);
 
+/** A money amount rounded to at most 2 decimals for storage and arithmetic: 3.5 stays 3.5, 3 stays 3 (a number, never padded to "3.00", never -0). */
+export const roundMoney = roundPrice;
+
+/** A money amount for display with lakh-style separators and up to 2 decimals, never padded: "1,16,407", "1,261.25", "3.5". */
+export function moneyAmount(value: number): string {
+  return roundMoney(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+}
+
+/** For `@Transform(toMoney)` on a money field of a request body: rounded to at most 2 decimals before it is validated and saved. */
+export const toMoney = toPrice;
+
 /** For `@Transform(toWhole)` on a money field of a request body: a number is rounded to a whole amount before it is validated and saved. */
 export const toWhole = ({ value }: { value: unknown }) => (typeof value === 'number' && Number.isFinite(value) ? roundWhole(value) : value);

@@ -17,7 +17,7 @@ import {
 } from '@medicore/ui';
 import { ReturnCondition } from '@medicore/shared-types';
 import { CONDITION_LABELS, type ReturnMode } from './use-return-mode';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
 /** The line-items table in return mode: tick lines, edit the return qty, see each line's return amount. */
 export function ReturnTable({ ret }: { ret: ReturnMode }) {
@@ -103,7 +103,7 @@ export function ReturnTable({ ret }: { ret: ReturnMode }) {
                     )}
                   </TableCell>
                 )}
-                <TableCell className="tabular-nums">{ret.ticked(r) ? wholeAmount(ret.amountOf(r)) : '—'}</TableCell>
+                <TableCell className="tabular-nums">{ret.ticked(r) ? moneyAmount(ret.amountOf(r)) : '—'}</TableCell>
                 {ret.kind === 'sale' && (
                   <TableCell className="w-32">
                     <Select

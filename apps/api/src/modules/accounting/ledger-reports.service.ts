@@ -11,7 +11,7 @@ import type {
   CashFlowResponse,
 } from '@medicore/shared-types';
 import { buildCashFlow } from './cash-flow';
-import { roundWhole } from '../../common/money/whole-amount';
+import { roundMoney } from '../../common/money/whole-amount';
 
 @Injectable()
 export class LedgerReportsService {
@@ -67,12 +67,12 @@ export class LedgerReportsService {
       const account = accountById.get(t._id);
       if (!account) continue;
       if (account.type === AccountType.REVENUE) {
-        const amount = roundWhole(t.credit - t.debit);
+        const amount = roundMoney(t.credit - t.debit);
         if (amount === 0) continue;
         revenue.push({ accountId: account.id, accountName: account.name, amount });
         totalRevenue += amount;
       } else if (account.type === AccountType.EXPENSE) {
-        const amount = roundWhole(t.debit - t.credit);
+        const amount = roundMoney(t.debit - t.credit);
         if (amount === 0) continue;
         expenses.push({ accountId: account.id, accountName: account.name, amount });
         totalExpenses += amount;
@@ -81,10 +81,10 @@ export class LedgerReportsService {
 
     return {
       revenue,
-      totalRevenue: roundWhole(totalRevenue),
+      totalRevenue: roundMoney(totalRevenue),
       expenses,
-      totalExpenses: roundWhole(totalExpenses),
-      netIncome: roundWhole(totalRevenue - totalExpenses),
+      totalExpenses: roundMoney(totalExpenses),
+      netIncome: roundMoney(totalRevenue - totalExpenses),
     };
   }
 
@@ -132,17 +132,17 @@ export class LedgerReportsService {
       const account = accountById.get(t._id);
       if (!account) continue;
       if (account.type === AccountType.ASSET) {
-        const amount = roundWhole(t.debit - t.credit);
+        const amount = roundMoney(t.debit - t.credit);
         if (amount === 0) continue;
         assets.push({ accountId: account.id, accountName: account.name, amount });
         totalAssets += amount;
       } else if (account.type === AccountType.LIABILITY) {
-        const amount = roundWhole(t.credit - t.debit);
+        const amount = roundMoney(t.credit - t.debit);
         if (amount === 0) continue;
         liabilities.push({ accountId: account.id, accountName: account.name, amount });
         totalLiabilities += amount;
       } else if (account.type === AccountType.EQUITY) {
-        const amount = roundWhole(t.credit - t.debit);
+        const amount = roundMoney(t.credit - t.debit);
         if (amount === 0) continue;
         equity.push({ accountId: account.id, accountName: account.name, amount });
         totalEquity += amount;
@@ -152,17 +152,17 @@ export class LedgerReportsService {
         netIncome -= t.debit - t.credit;
       }
     }
-    netIncome = roundWhole(netIncome);
+    netIncome = roundMoney(netIncome);
 
     const isBalanced = Math.abs(totalAssets - (totalLiabilities + totalEquity + netIncome)) < 0.01;
 
     return {
       assets,
-      totalAssets: roundWhole(totalAssets),
+      totalAssets: roundMoney(totalAssets),
       liabilities,
-      totalLiabilities: roundWhole(totalLiabilities),
+      totalLiabilities: roundMoney(totalLiabilities),
       equity,
-      totalEquity: roundWhole(totalEquity),
+      totalEquity: roundMoney(totalEquity),
       netIncome,
       isBalanced,
     };
@@ -262,8 +262,8 @@ export class LedgerReportsService {
       ]);
       if (!result) return 0;
       return direction === 'debitCredit'
-        ? roundWhole(result.debit - result.credit)
-        : roundWhole(result.credit - result.debit);
+        ? roundMoney(result.debit - result.credit)
+        : roundMoney(result.credit - result.debit);
     };
 
     const [totalReceivable, totalPayable, cashBalance, bankBalance] = await Promise.all([
@@ -287,7 +287,7 @@ export class LedgerReportsService {
     return {
       totalReceivable,
       totalPayable,
-      cashAndBankBalance: roundWhole(cashBalance + bankBalance),
+      cashAndBankBalance: roundMoney(cashBalance + bankBalance),
       netIncomeThisMonth: pl.netIncome,
       netIncome: net.netIncome,
     };

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
-import { wholeAmount } from '../../common/money/whole-amount';
+import { moneyAmount } from '../../common/money/whole-amount';
 import type { LedgerRow } from '@medicore/shared-types';
 
 export interface LedgerExportSpec {
@@ -60,7 +60,7 @@ interface Column {
 }
 
 // Whole amounts, like the invoices and the lists.
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
 
 /** The summary totals as a row of boxes (label over value) across the page, instead of a list down its left side. */

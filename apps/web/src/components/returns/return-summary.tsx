@@ -3,7 +3,7 @@
 import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@medicore/ui';
 import { PaymentMethod, ReturnReasonCode, ReturnSettlementMode } from '@medicore/shared-types';
 import { REASON_LABELS, type ReturnMode } from './use-return-mode';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
 /** Reason / notes / money choice and the live summary shown under the table in return mode. */
 export function ReturnSummary({ ret }: { ret: ReturnMode }) {
@@ -44,7 +44,7 @@ export function ReturnSummary({ ret }: { ret: ReturnMode }) {
       {s.excess > 0 && (
         <div className="space-y-1.5">
           <Label>
-            Excess {wholeAmount(s.excess)} over the outstanding balance
+            Excess {moneyAmount(s.excess)} over the outstanding balance
           </Label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select value={ret.mode} onValueChange={(v) => ret.setMode(v as ReturnSettlementMode)}>
@@ -73,16 +73,16 @@ export function ReturnSummary({ ret }: { ret: ReturnMode }) {
       )}
 
       <div className="ml-auto max-w-sm space-y-1 rounded-lg border bg-muted/30 p-3 text-sm">
-        <div className="flex justify-between font-medium"><span>Return total</span><span>{wholeAmount(s.returnTotal)}</span></div>
-        <div className="flex justify-between"><span className="text-muted-foreground">New net total</span><span>{wholeAmount(s.newNet)}</span></div>
-        <div className="flex justify-between"><span className="text-muted-foreground">New paid</span><span>{wholeAmount(s.newPaid)}</span></div>
-        <div className="flex justify-between"><span className="text-muted-foreground">New outstanding</span><span>{wholeAmount(s.newOutstanding)}</span></div>
+        <div className="flex justify-between font-medium"><span>Return total</span><span>{moneyAmount(s.returnTotal)}</span></div>
+        <div className="flex justify-between"><span className="text-muted-foreground">New net total</span><span>{moneyAmount(s.newNet)}</span></div>
+        <div className="flex justify-between"><span className="text-muted-foreground">New paid</span><span>{moneyAmount(s.newPaid)}</span></div>
+        <div className="flex justify-between"><span className="text-muted-foreground">New outstanding</span><span>{moneyAmount(s.newOutstanding)}</span></div>
         <p className="pt-1 text-xs text-muted-foreground">
           {s.excess <= 0
             ? 'Adjusted against the outstanding balance.'
             : s.refund > 0
-              ? `Adjusted against outstanding; ${wholeAmount(s.refund)} refunded now.`
-              : `Adjusted against outstanding; excess ${wholeAmount(s.excess)} becomes ${party} credit.`}
+              ? `Adjusted against outstanding; ${moneyAmount(s.refund)} refunded now.`
+              : `Adjusted against outstanding; excess ${moneyAmount(s.excess)} becomes ${party} credit.`}
         </p>
       </div>
     </div>

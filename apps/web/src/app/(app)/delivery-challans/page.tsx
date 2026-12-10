@@ -33,7 +33,7 @@ import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useCancelChallan, useDeliveryChallans } from '@/hooks/use-delivery-challans';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import type { DeliveryChallan, DeliveryChallanStatus } from '@medicore/shared-types';
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
@@ -197,8 +197,8 @@ function ChallanDialog({
                       <TableCell>{[...item.batchAllocations, ...(item.bonusAllocations ?? [])].map((a) => a.batchNumber).filter((b, n, all) => all.indexOf(b) === n).join(', ')}</TableCell>
                       <TableCell className="text-right">{item.quantity}</TableCell>
                       <TableCell className="text-right">{item.bonusQuantity || ''}</TableCell>
-                      <TableCell className="text-right">{wholeAmount(item.unitPrice)}</TableCell>
-                      <TableCell className="text-right">{wholeAmount(item.lineTotal)}</TableCell>
+                      <TableCell className="text-right">{moneyAmount(item.unitPrice)}</TableCell>
+                      <TableCell className="text-right">{moneyAmount(item.lineTotal)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

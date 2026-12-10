@@ -94,11 +94,11 @@ function computeLine(
   rateBasis: 'TP' | 'CP',
   cpPercent: number,
 ): LineComputation {
-  // Whole rupees at every step, so the invoice total is exactly the sum of its printed lines.
-  const lineSubtotal = roundWhole(item.quantity * item.purchasePrice);
-  const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+  // Rounded to 2 decimals at every step, so the invoice total is exactly the sum of its printed lines.
+  const lineSubtotal = roundMoney(item.quantity * item.purchasePrice);
+  const lineDiscount = roundMoney(lineSubtotal * ((item.discountPercent ?? 0) / 100));
   const taxable = lineSubtotal - lineDiscount;
-  const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
+  const lineTax = roundMoney(taxable * ((item.taxPercent ?? 0) / 100));
   const unitCost = rateBasis === 'CP' ? roundPrice(item.purchasePrice) : lineUnitCost(item, cpPercent);
   const bonusQuantity = item.bonusQuantity ?? 0;
   return {
@@ -119,7 +119,7 @@ import { CreatePurchaseReturnDto } from '../accounting/dto/create-purchase-retur
 import { ReturnsService } from '../accounting/returns.service';
 import { splitMovedLines } from './purchase-batch-move';
 import { spreadUnitCost } from './purchase-bonus';
-import { wholeAmount, roundWhole, roundPrice } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, roundPrice } from '../../common/money/whole-amount';
 
 @Injectable()
 export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
@@ -424,7 +424,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     if (!(due > 0.005)) return 0;
     await this.vendorModel.updateOne({ _id: new Types.ObjectId(vendorId) }, { $inc: { advanceSeq: 1 } }, { session });
     const available = await this.partyBalanceService.getVendorAdvanceBalance(tenantId, vendorId, session);
-    return roundWhole(Math.min(Math.max(available, 0), due));
+    return roundMoney(Math.min(Math.max(available, 0), due));
   }
 
   /** The vendor's unspent advance, for the "apply it to this purchase?" prompt on a new purchase. */
@@ -574,7 +574,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         if (dto.applyAdvance) {
           advanceApplied = await this.spendVendorAdvance(tenantId, dto.vendorId, grandTotal, session);
           if (!(advanceApplied > 0)) throw new BadRequestException('This vendor has no advance to apply');
-          const cashPaid = roundWhole(Math.min(dto.amountPaid ?? 0, grandTotal - advanceApplied));
+          const cashPaid = roundMoney(Math.min(dto.amountPaid ?? 0, grandTotal - advanceApplied));
           ({ amountPaid, paymentStatus } = resolvePayment(
             grandTotal,
             undefined,
@@ -1086,21 +1086,21 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       throw new BadRequestException('Cannot record a payment on a cancelled purchase');
     }
 
-    const delta = roundWhole(dto.amountPaid - purchase.amountPaid);
+    const delta = roundMoney(dto.amountPaid - purchase.amountPaid);
     if (delta < -0.01) {
       throw new BadRequestException(
         "Reducing a recorded payment isn't supported here — void the specific payment from Accounting → Payments instead.",
       );
     }
 
-    const outstanding = roundWhole(
+    const outstanding = roundMoney(
       purchase.grandTotal -
         (purchase.returnedTotal ?? 0) -
         (purchase.amountPaid - (purchase.refundedTotal ?? 0)),
     );
     if (delta > outstanding + 0.01) {
       throw new BadRequestException(
-        `Payment of ${wholeAmount(delta)} exceeds the outstanding balance of ${wholeAmount(outstanding)}`,
+        `Payment of ${moneyAmount(delta)} exceeds the outstanding balance of ${moneyAmount(outstanding)}`,
       );
     }
 
@@ -1235,7 +1235,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         id: obj._id.toString(),
         paymentNumber: obj.paymentSeq ? String(obj.paymentSeq) : undefined,
         paymentDate: new Date(obj.paymentDate).toISOString(),
-        amount: roundWhole(applied),
+        amount: roundMoney(applied),
         method: obj.method,
         reference: obj.reference,
         notes: obj.notes,
@@ -1248,7 +1248,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             {
               id: `${row.id}-difference`,
               paymentDate: row.paymentDate,
-              amount: roundWhole(obj.differenceAmount),
+              amount: roundMoney(obj.differenceAmount),
               isDifference: true,
               notes: 'Difference (Purchase Discount)',
               recordedBy,
@@ -1274,7 +1274,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       .map((r) => ({
         id: `refund-${r.id}`,
         paymentDate: r.returnDate.toISOString(),
-        amount: roundWhole(r.settlement!.refundAmount),
+        amount: roundMoney(r.settlement!.refundAmount),
         method: r.settlement!.method,
         reference: r.returnNumber,
         isRefund: true,
@@ -1282,15 +1282,15 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       }));
 
     // A payment entered when the purchase was created has no Payment record of its own.
-    const initial = roundWhole(purchase.amountPaid - rows.reduce((sum, r) => sum + r.amount, 0));
+    const initial = roundMoney(purchase.amountPaid - rows.reduce((sum, r) => sum + r.amount, 0));
     if (initial > 0.01) {
-      const fromAdvance = roundWhole(Math.min(purchase.advanceApplied ?? 0, initial));
+      const fromAdvance = roundMoney(Math.min(purchase.advanceApplied ?? 0, initial));
       const at = ((purchase as any).createdAt as Date).toISOString();
       if (initial - fromAdvance > 0.01) {
         rows.unshift({
           id: 'initial',
           paymentDate: at,
-          amount: roundWhole(initial - fromAdvance),
+          amount: roundMoney(initial - fromAdvance),
           isInitial: true,
           recordedBy: nameOf(purchase.createdBy),
         });
@@ -1511,7 +1511,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       returnedTotal: obj.returnedTotal ?? 0,
       refundedTotal: obj.refundedTotal ?? 0,
       returnStatus: obj.returnStatus ?? ReturnStatus.NONE,
-      netTotal: roundWhole(obj.grandTotal - (obj.returnedTotal ?? 0)),
+      netTotal: roundMoney(obj.grandTotal - (obj.returnedTotal ?? 0)),
       purchaseDate: obj.purchaseDate.toISOString(),
       notes: obj.notes,
       paymentTerms: obj.paymentTerms,

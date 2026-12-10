@@ -46,7 +46,7 @@ import {
   type LookupInvoice,
   type ReceiptKind,
 } from '@/hooks/use-cash-receipts';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
 const METHOD = PaymentMethod.CASH;
 
@@ -137,7 +137,7 @@ const rowOfInvoice = (inv: LookupInvoice, amount = '', difference = ''): SheetRo
   difference,
 });
 
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
 const todayIso = () => {
   const d = new Date();
@@ -999,7 +999,7 @@ export default function CashReceiptPage() {
                 type="number"
                 inputMode="decimal"
                 min={0}
-                step="1"
+                step="0.01"
                 value={amountInput}
                 disabled={!selected || !selected.payable}
                 placeholder={selected && !selected.payable ? 'Already paid' : undefined}
@@ -1029,7 +1029,7 @@ export default function CashReceiptPage() {
                 type="number"
                 inputMode="decimal"
                 min={0}
-                step="1"
+                step="0.01"
                 value={differenceInput}
                 disabled={!selected || !selected.payable}
                 aria-label="Difference"
@@ -1222,7 +1222,7 @@ export default function CashReceiptPage() {
                     }}
                     type="number"
                     min={0}
-                    step="1"
+                    step="0.01"
                     className="ml-auto h-8 w-28 text-right"
                     value={r.amount}
                     aria-invalid={!!r.error}
@@ -1243,7 +1243,7 @@ export default function CashReceiptPage() {
                     <Input
                       type="number"
                       min={0}
-                      step="1"
+                      step="0.01"
                       aria-label="Row difference"
                       className="ml-auto h-8 w-24 text-right"
                       value={r.difference}

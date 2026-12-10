@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
 export interface LastPrice {
   productId: string;
@@ -9,7 +9,7 @@ export interface LastPrice {
 }
 
 export function formatRs(n: number): string {
-  return `Rs. ${wholeAmount(n)}`;
+  return `Rs. ${moneyAmount(n)}`;
 }
 
 interface LastPriceHintProps {

@@ -15,7 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMethod, PaymentStatus } from '@medicore/shared-types';
-import { toPrice, toWhole } from '../../../common/money/whole-amount';
+import { toPrice, toMoney } from '../../../common/money/whole-amount';
 
 export class ManualBatchAllocationDto {
   @IsString()
@@ -95,7 +95,7 @@ export class CreateSaleDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
-  @Transform(toWhole)
+  @Transform(toMoney)
   amountPaid?: number;
 
   /** Pay (part of) the invoice from the customer's advance; the server works out how much. */

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
-import { wholeAmount } from '../money/whole-amount';
+import { moneyAmount } from '../money/whole-amount';
 
 export interface PdfLineItem {
   name: string;
@@ -90,7 +90,7 @@ export interface PdfDocumentSpec {
 }
 
 /** Whole rupees with thousands separators, rounded normally (.5 and up goes up, -23.75 becomes -24). */
-const WHOLE = wholeAmount;
+const WHOLE = moneyAmount;
 
 // A4 is 841.89 pt high. The footer sits at the very bottom, ~20 pt from the edge (inside what printers can reach); the
 // body and the footer note stop above it.

@@ -20,9 +20,9 @@ import {
 import { OpenFromUrl } from '@/components/open-from-url';
 import { ReturnSettlementMode } from '@medicore/shared-types';
 import type { SaleReturn } from '@medicore/shared-types';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 
 /** How the return was settled: taken off the invoice, refunded (with the method) and/or left as customer credit. */
 export function settlementLabel(r: Pick<SaleReturn, 'settlement'>): string {

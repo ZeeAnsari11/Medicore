@@ -92,10 +92,10 @@ export function plannedFromItem(item: {
   bonusAllocations?: AllocationLine[];
 }): PlannedLine {
   // The same whole-rupee steps as planItems, so the line total is exactly what was printed on the challan.
-  const lineSubtotal = roundWhole(item.quantity * item.unitPrice);
-  const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+  const lineSubtotal = roundMoney(item.quantity * item.unitPrice);
+  const lineDiscount = roundMoney(lineSubtotal * ((item.discountPercent ?? 0) / 100));
   const taxable = lineSubtotal - lineDiscount;
-  const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
+  const lineTax = roundMoney(taxable * ((item.taxPercent ?? 0) / 100));
   const copy = (a: AllocationLine): AllocationLine => ({ batchId: a.batchId, batchNumber: a.batchNumber, expiryDate: a.expiryDate, quantity: a.quantity });
   return {
     productId: item.productId.toString(),
@@ -117,11 +117,11 @@ export function plannedFromItem(item: {
 
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
-import { wholeAmount, roundWhole, roundPrice } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, roundPrice } from '../../common/money/whole-amount';
 
 /** A sale price is usual when it is the product's TP, or what the customer paid for it last time; anything else is unusual. */
 export const isUnusualPrice = (price: number, tp: number, lastPaid?: number) =>
-  roundWhole(price) !== roundWhole(tp) && (lastPaid === undefined || roundWhole(price) !== roundWhole(lastPaid));
+  roundMoney(price) !== roundMoney(tp) && (lastPaid === undefined || roundMoney(price) !== roundMoney(lastPaid));
 
 @Injectable()
 export class SalesService extends BranchScopedRepository<SaleDocument> {
@@ -165,7 +165,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     if (!(due > 0.005)) return 0;
     await this.customerModel.updateOne({ _id: customerId }, { $inc: { advanceSeq: 1 } }, { session });
     const available = await this.partyBalance.getCustomerAdvanceBalance(tenantId, customerId, session);
-    return roundWhole(Math.min(Math.max(available, 0), due));
+    return roundMoney(Math.min(Math.max(available, 0), due));
   }
 
   /** The customer's unspent advance, for the "apply it to this invoice?" prompt on a new sale. */
@@ -288,11 +288,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     ]);
     return {
       orders: row?.orders ?? 0,
-      gross: roundWhole(row?.gross ?? 0),
-      returned: roundWhole(row?.returned ?? 0),
-      net: roundWhole(row?.net ?? 0),
-      paid: roundWhole(row?.paid ?? 0),
-      remaining: roundWhole(row?.remaining ?? 0),
+      gross: roundMoney(row?.gross ?? 0),
+      returned: roundMoney(row?.returned ?? 0),
+      net: roundMoney(row?.net ?? 0),
+      paid: roundMoney(row?.paid ?? 0),
+      remaining: roundMoney(row?.remaining ?? 0),
     };
   }
 
@@ -469,11 +469,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           );
         }
 
-        // Whole rupees at every step, so the invoice total is exactly the sum of its printed lines.
-        const lineSubtotal = roundWhole(item.quantity * unitPrice);
-        const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+        // Rounded to 2 decimals at every step, so the invoice total is exactly the sum of its printed lines.
+        const lineSubtotal = roundMoney(item.quantity * unitPrice);
+        const lineDiscount = roundMoney(lineSubtotal * ((item.discountPercent ?? 0) / 100));
         const taxable = lineSubtotal - lineDiscount;
-        const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
+        const lineTax = roundMoney(taxable * ((item.taxPercent ?? 0) / 100));
 
         planned.push({
           productId: item.productId,
@@ -749,7 +749,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           if (!customer) throw new BadRequestException('Choose a customer to apply an advance');
           advanceApplied = await this.spendAdvance(tenantId, customer.id, grandTotal, session);
           if (!(advanceApplied > 0)) throw new BadRequestException('This customer has no advance to apply');
-          const cashPaid = roundWhole(Math.min(dto.amountPaid ?? 0, grandTotal - advanceApplied));
+          const cashPaid = roundMoney(Math.min(dto.amountPaid ?? 0, grandTotal - advanceApplied));
           ({ amountPaid, paymentStatus } = resolvePayment(
             grandTotal,
             undefined,
@@ -1154,8 +1154,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           left.set(key, balance);
           advanceOf.set(key, balance);
         }
-        advanceWouldCover = roundWhole(Math.min(left.get(key)!, Math.max(obj.grandTotal - (obj.amountPaid ?? 0), 0)));
-        left.set(key, roundWhole(left.get(key)! - advanceWouldCover));
+        advanceWouldCover = roundMoney(Math.min(left.get(key)!, Math.max(obj.grandTotal - (obj.amountPaid ?? 0), 0)));
+        left.set(key, roundMoney(left.get(key)! - advanceWouldCover));
       }
       const customerAdvance = customer?._id ? advanceOf.get(String(customer._id)) : undefined;
       rows.push({
@@ -1238,9 +1238,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           const item = sale.items[line.index];
           if (!item) throw new BadRequestException('Order line not found');
           const floor = minSalePrice(cpOf.get(item.productId.toString()) ?? 0, isAdmin);
-          const net = roundWhole(line.unitPrice * (1 - (item.discountPercent ?? 0) / 100));
+          const net = roundMoney(line.unitPrice * (1 - (item.discountPercent ?? 0) / 100));
           if (net < floor) errors.push(belowMinPriceMessage(item.productName, net, floor, isAdmin));
-          item.unitPrice = roundWhole(line.unitPrice);
+          item.unitPrice = roundMoney(line.unitPrice);
         }
         if (errors.length) throw new BadRequestException(errors.join('; '));
 
@@ -1249,10 +1249,10 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         let discountTotal = 0;
         let taxTotal = 0;
         for (const item of sale.items) {
-          const lineSubtotal = roundWhole(item.quantity * item.unitPrice);
-          const lineDiscount = roundWhole(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+          const lineSubtotal = roundMoney(item.quantity * item.unitPrice);
+          const lineDiscount = roundMoney(lineSubtotal * ((item.discountPercent ?? 0) / 100));
           const taxable = lineSubtotal - lineDiscount;
-          const lineTax = roundWhole(taxable * ((item.taxPercent ?? 0) / 100));
+          const lineTax = roundMoney(taxable * ((item.taxPercent ?? 0) / 100));
           item.lineTotal = taxable + lineTax;
           subtotal += lineSubtotal;
           discountTotal += lineDiscount;
@@ -1311,7 +1311,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
             const fromAdvance = await this.spendAdvance(
               tenantId,
               sale.customerId,
-              roundWhole(sale.grandTotal - sale.amountPaid),
+              roundMoney(sale.grandTotal - sale.amountPaid),
               session,
             );
             if (fromAdvance > 0) {
@@ -1513,19 +1513,19 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       throw new NotFoundException('Sale not found');
     }
 
-    const delta = roundWhole(dto.amountPaid - sale.amountPaid);
+    const delta = roundMoney(dto.amountPaid - sale.amountPaid);
     if (delta < -0.01) {
       throw new BadRequestException(
         "Reducing a recorded payment isn't supported here — void the specific payment from Accounting → Payments instead.",
       );
     }
 
-    const outstanding = roundWhole(
+    const outstanding = roundMoney(
       sale.grandTotal - (sale.returnedTotal ?? 0) - (sale.amountPaid - (sale.refundedTotal ?? 0)),
     );
     if (delta > outstanding + 0.01) {
       throw new BadRequestException(
-        `Payment of ${wholeAmount(delta)} exceeds the outstanding balance of ${wholeAmount(outstanding)}`,
+        `Payment of ${moneyAmount(delta)} exceeds the outstanding balance of ${moneyAmount(outstanding)}`,
       );
     }
 
@@ -1587,7 +1587,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
 
         const fresh = await this.saleModel.findById(sale.id).session(session);
         if (!fresh) throw new NotFoundException('Sale not found');
-        fresh.amountPaid = roundWhole(fresh.amountPaid + delta);
+        fresh.amountPaid = roundMoney(fresh.amountPaid + delta);
         fresh.editVersion = (fresh.editVersion ?? 0) + 1; // write-conflicts with a concurrent invoice edit
         const netTotal = fresh.grandTotal - (fresh.returnedTotal ?? 0);
         const netPaid = fresh.amountPaid - (fresh.refundedTotal ?? 0);
@@ -1631,7 +1631,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         id: obj._id.toString(),
         paymentNumber: obj.paymentSeq ? String(obj.paymentSeq) : undefined,
         paymentDate: new Date(obj.paymentDate).toISOString(),
-        amount: roundWhole(applied),
+        amount: roundMoney(applied),
         method: obj.method,
         reference: obj.reference,
         notes: obj.notes,
@@ -1644,7 +1644,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
             {
               id: `${row.id}-difference`,
               paymentDate: row.paymentDate,
-              amount: roundWhole(obj.differenceAmount),
+              amount: roundMoney(obj.differenceAmount),
               isDifference: true,
               expenseId: obj.differenceExpenseId,
               expenseNumber: expenseSeqById.get(obj.differenceExpenseId),
@@ -1672,22 +1672,22 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       .map((r) => ({
         id: `refund-${r.id}`,
         paymentDate: r.returnDate.toISOString(),
-        amount: roundWhole(r.settlement!.refundAmount),
+        amount: roundMoney(r.settlement!.refundAmount),
         method: r.settlement!.method,
         reference: r.returnNumber,
         isRefund: true,
         recordedBy: nameOf(r.createdBy),
       }));
 
-    const initial = roundWhole(sale.amountPaid - rows.reduce((sum, r) => sum + r.amount, 0));
+    const initial = roundMoney(sale.amountPaid - rows.reduce((sum, r) => sum + r.amount, 0));
     if (initial > 0.01) {
-      const fromAdvance = roundWhole(Math.min(sale.advanceApplied ?? 0, initial));
+      const fromAdvance = roundMoney(Math.min(sale.advanceApplied ?? 0, initial));
       const at = ((sale as any).createdAt as Date).toISOString();
       if (initial - fromAdvance > 0.01) {
         rows.unshift({
           id: 'initial',
           paymentDate: at,
-          amount: roundWhole(initial - fromAdvance),
+          amount: roundMoney(initial - fromAdvance),
           method: sale.paymentMethod,
           isInitial: true,
           recordedBy: nameOf((sale as any).createdBy),
@@ -2085,7 +2085,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       returnedTotal: obj.returnedTotal ?? 0,
       refundedTotal: obj.refundedTotal ?? 0,
       returnStatus: obj.returnStatus ?? ReturnStatus.NONE,
-      netTotal: roundWhole(obj.grandTotal - (obj.returnedTotal ?? 0)),
+      netTotal: roundMoney(obj.grandTotal - (obj.returnedTotal ?? 0)),
       saleDate: obj.saleDate.toISOString(),
       notes: obj.notes,
       paymentTerms: obj.paymentTerms,

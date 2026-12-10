@@ -1,6 +1,6 @@
 import { IsBoolean, IsMongoId, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 /** Body of `POST /products/:productId/vendors` (the product comes from the path). */
 export class AddProductVendorDto {
@@ -13,7 +13,7 @@ export class AddProductVendorDto {
 
   @IsNumber()
   @Min(0)
-  @Transform(toWhole)
+  @Transform(toMoney)
   purchasePrice: number;
 
   @IsBoolean()

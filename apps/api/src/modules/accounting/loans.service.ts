@@ -8,7 +8,7 @@ import { AccountingPostingService, PostLineInput } from './accounting-posting.se
 import { SequenceService } from '../../common/sequence/sequence.service';
 import { explainUnexpected } from './unexpected-error';
 import { CreateLoanDto, CreateLoanRepaymentDto } from './dto/loan.dto';
-import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
 
 @Injectable()
 export class LoansService {
@@ -91,9 +91,9 @@ export class LoansService {
     session: ClientSession,
   ) {
     const interest = dto.interest ?? 0;
-    const outstanding = roundWhole(loan.principal - loan.repayments.reduce((n, r) => n + r.principal, 0));
+    const outstanding = roundMoney(loan.principal - loan.repayments.reduce((n, r) => n + r.principal, 0));
     if (dto.principal > outstanding + 0.005) {
-      throw new BadRequestException(`Only ${wholeAmount(outstanding)} of this loan is outstanding`);
+      throw new BadRequestException(`Only ${moneyAmount(outstanding)} of this loan is outstanding`);
     }
     const acc = await this.postingService.resolveSystemAccounts(tenantId, [dto.method, 'LOANS_PAYABLE', 'INTEREST_EXPENSE'] as const, session);
     const funds = acc[dto.method];
@@ -103,7 +103,7 @@ export class LoansService {
     const lines: PostLineInput[] = [];
     if (dto.principal > 0) lines.push({ accountId: payable.id, debit: dto.principal, credit: 0, description });
     if (interest > 0) lines.push({ accountId: interestAccount.id, debit: interest, credit: 0, description });
-    lines.push({ accountId: funds.id, debit: 0, credit: roundWhole(dto.principal + interest), description });
+    lines.push({ accountId: funds.id, debit: 0, credit: roundMoney(dto.principal + interest), description });
     const date = dto.date ? new Date(dto.date) : new Date();
     const entry = await this.postingService.postJournalEntry({
       tenantId,
@@ -153,9 +153,9 @@ export class LoansService {
 
   toResponse(loan: LoanDocument): LoanResponse {
     const obj = loan.toObject();
-    const principalRepaid = roundWhole(obj.repayments.reduce((n, r) => n + r.principal, 0));
-    const interestPaid = roundWhole(obj.repayments.reduce((n, r) => n + r.interest, 0));
-    const outstanding = roundWhole(obj.principal - principalRepaid);
+    const principalRepaid = roundMoney(obj.repayments.reduce((n, r) => n + r.principal, 0));
+    const interestPaid = roundMoney(obj.repayments.reduce((n, r) => n + r.interest, 0));
+    const outstanding = roundMoney(obj.principal - principalRepaid);
     return {
       id: String(obj._id),
       branchId: String(obj.branchId),

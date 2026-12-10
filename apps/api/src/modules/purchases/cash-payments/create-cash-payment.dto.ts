@@ -16,7 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaymentMethod } from '@medicore/shared-types';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 export class CashPaymentRowDto {
   @IsString()
@@ -24,14 +24,14 @@ export class CashPaymentRowDto {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
-  @Transform(toWhole)
+  @Transform(toMoney)
   amount: number;
 
   /** Written off with the customer's agreement so the invoice is settled. */
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  @Transform(toWhole)
+  @Transform(toMoney)
   difference?: number;
 
   @IsOptional()

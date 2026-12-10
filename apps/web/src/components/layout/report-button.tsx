@@ -12,7 +12,7 @@ import { exportToCsv } from '@/lib/export-csv';
 import { useAuth } from '@/hooks/use-auth';
 import { useBranches } from '@/hooks/use-branches';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
 type Cell = string | number | null | undefined;
 
@@ -56,7 +56,7 @@ function totalsRow(rows: Array<Record<string, Cell>>, columns: string[] | undefi
       const sum = Math.round(rows.reduce((n, r) => n + toNumber(r[h]), 0) * 100) / 100;
       const decimals = hasDecimals(h) || (anyDecimals && rows.every((r) => r[h] === '' || r[h] === null || r[h] === undefined));
       const isAmountText = !hasDecimals(h) && rows.some((r) => typeof r[h] === 'string' && /^-?[\d,]+$/.test(r[h] as string));
-      row[h] = isAmountText ? wholeAmount(sum) : decimals ? sum.toFixed(2) : sum;
+      row[h] = isAmountText ? moneyAmount(sum) : decimals ? sum.toFixed(2) : sum;
     } else row[h] = i === 0 ? 'Total' : '';
   });
   return row;

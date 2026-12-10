@@ -1,6 +1,6 @@
 import { IsBoolean, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 export class UpdateVendorProductDto {
   @IsString()
@@ -10,7 +10,7 @@ export class UpdateVendorProductDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
-  @Transform(toWhole)
+  @Transform(toMoney)
   purchasePrice?: number;
 
   @IsBoolean()

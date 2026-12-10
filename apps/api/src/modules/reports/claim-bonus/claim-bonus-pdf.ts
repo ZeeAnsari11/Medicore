@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { ClaimBonusReport } from '@medicore/shared-types';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
-import { wholeAmount } from '../../../common/money/whole-amount';
+import { moneyAmount } from '../../../common/money/whole-amount';
 
 const MARGIN = 28;
 const ROW = 12;
@@ -79,7 +79,7 @@ export function buildClaimBonusPdf(report: ClaimBonusReport): PDFKit.PDFDocument
       y = startPage();
     }
   };
-  const value = (n?: number) => (n === undefined ? '' : wholeAmount(n));
+  const value = (n?: number) => (n === undefined ? '' : moneyAmount(n));
 
   if (report.rows.length === 0) {
     doc.font('Helvetica').fontSize(10).fillColor(GREY).text('No bonus to claim for these filters.', MARGIN, y + 10, { lineBreak: false });
@@ -100,9 +100,9 @@ export function buildClaimBonusPdf(report: ClaimBonusReport): PDFKit.PDFDocument
         batch: r.batchNumber,
         expiry: short(r.expiry),
         qty: String(r.quantity),
-        cp: r.cp === undefined ? '' : wholeAmount(r.cp),
+        cp: r.cp === undefined ? '' : moneyAmount(r.cp),
         vcp: value(r.valueCp),
-        tp: r.tp === undefined ? '' : wholeAmount(r.tp),
+        tp: r.tp === undefined ? '' : moneyAmount(r.tp),
         vtp: value(r.valueTp),
         vendor: r.vendors.join(', '),
         claim: r.claimNumber === undefined ? '' : String(r.claimNumber),

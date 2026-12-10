@@ -1,5 +1,5 @@
 import type { CashFlowResponse, CashFlowRow, CashFlowSection } from '@medicore/shared-types';
-import { roundWhole } from '../../common/money/whole-amount';
+import { roundMoney } from '../../common/money/whole-amount';
 
 /** How each kind of entry that touches Cash/Bank is shown on the cash flow report. */
 const CASH_FLOW_KINDS: Record<string, { section: CashFlowSection; label: string }> = {
@@ -73,28 +73,28 @@ export function buildCashFlow(rawGroups: CashFlowGroup[]): CashFlowResponse {
       const row: CashFlowRow = {
         sourceType: g.sourceType,
         label: kind.label,
-        inflow: roundWhole(g.debit),
-        outflow: roundWhole(g.credit),
-        net: roundWhole(g.debit - g.credit),
+        inflow: roundMoney(g.debit),
+        outflow: roundMoney(g.credit),
+        net: roundMoney(g.debit - g.credit),
       };
       rowsBySection.set(kind.section, [...(rowsBySection.get(kind.section) ?? []), row]);
     }
 
     const sections = CASH_FLOW_SECTIONS.map(({ section, label }) => {
       const rows = (rowsBySection.get(section) ?? []).sort((a, b) => b.inflow + b.outflow - (a.inflow + a.outflow));
-      const inflow = roundWhole(rows.reduce((n, r) => n + r.inflow, 0));
-      const outflow = roundWhole(rows.reduce((n, r) => n + r.outflow, 0));
-      return { section, label, inflow, outflow, net: roundWhole(inflow - outflow), rows };
+      const inflow = roundMoney(rows.reduce((n, r) => n + r.inflow, 0));
+      const outflow = roundMoney(rows.reduce((n, r) => n + r.outflow, 0));
+      return { section, label, inflow, outflow, net: roundMoney(inflow - outflow), rows };
     });
-    const totalInflow = roundWhole(sections.reduce((n, s) => n + s.inflow, 0));
-    const totalOutflow = roundWhole(sections.reduce((n, s) => n + s.outflow, 0));
-    const netChange = roundWhole(totalInflow - totalOutflow);
+    const totalInflow = roundMoney(sections.reduce((n, s) => n + s.inflow, 0));
+    const totalOutflow = roundMoney(sections.reduce((n, s) => n + s.outflow, 0));
+    const netChange = roundMoney(totalInflow - totalOutflow);
     return {
-      openingCash: roundWhole(opening),
+      openingCash: roundMoney(opening),
       sections,
       totalInflow,
       totalOutflow,
       netChange,
-      closingCash: roundWhole(opening + netChange),
+      closingCash: roundMoney(opening + netChange),
     };
 }

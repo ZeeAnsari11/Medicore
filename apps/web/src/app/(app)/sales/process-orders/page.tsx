@@ -36,7 +36,7 @@ import {
   useSale,
   useUpdateOrderPrices,
 } from '@/hooks/use-sales';
-import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { SaleStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Sale } from '@medicore/shared-types';
 
@@ -113,7 +113,7 @@ function OrderLinesTable({
                     step="0.01"
                     aria-label={`Rate for ${item.productName}`}
                     aria-invalid={!!edit.errors?.[i]}
-                    title={item.lastPrice !== undefined ? `Last price ${wholeAmount(item.lastPrice)}` : undefined}
+                    title={item.lastPrice !== undefined ? `Last price ${moneyAmount(item.lastPrice)}` : undefined}
                     className={`ml-auto h-7 w-20 text-right text-xs ${
                       edit.errors?.[i] ? 'border-destructive' : (() => {
                         const tone = rateTone(Number(edit.values[i] ?? item.unitPrice), item.lastPrice);
@@ -131,20 +131,20 @@ function OrderLinesTable({
                   return tone ? (
                     <span
                       className={`inline-block rounded px-1.5 py-0.5 ${TONE_BOX[tone]}`}
-                      title={`Last price ${wholeAmount(item.lastPrice ?? 0)}`}
+                      title={`Last price ${moneyAmount(item.lastPrice ?? 0)}`}
                     >
-                      {wholeAmount(item.unitPrice)}
+                      {moneyAmount(item.unitPrice)}
                     </span>
                   ) : (
-                    wholeAmount(item.unitPrice)
+                    moneyAmount(item.unitPrice)
                   );
                 })()
               )}
             </TableCell>
-            <TableCell className="text-right">{wholeAmount(item.quantity * item.unitPrice)}</TableCell>
+            <TableCell className="text-right">{moneyAmount(item.quantity * item.unitPrice)}</TableCell>
             {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
             {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
-            <TableCell className="text-right font-medium">{wholeAmount(item.lineTotal)}</TableCell>
+            <TableCell className="text-right font-medium">{moneyAmount(item.lineTotal)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -158,7 +158,7 @@ const highlightClass = (item: { discountPercent?: number; bonusQuantity?: number
     ? 'bg-amber-100/70 font-semibold hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20'
     : undefined;
 
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
 
@@ -408,7 +408,7 @@ function BookerOrders({
                       >
                         {o.advanceWouldCover >= o.grandTotal - 0.005
                           ? 'Paid from advance'
-                          : `Advance ${wholeAmount(o.advanceWouldCover)} applied`}
+                          : `Advance ${moneyAmount(o.advanceWouldCover)} applied`}
                       </span>
                     )}
                   </TableCell>
@@ -450,8 +450,8 @@ function BookerOrders({
                   <span>
                     <span className="font-medium">{o.orderNumber}</span> · {o.customerName ?? 'Customer'}
                     <span className="block text-xs text-muted-foreground">
-                      Advance {wholeAmount(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts{' '}
-                      {wholeAmount(o.advanceWouldCover ?? 0)} of the {wholeAmount(o.grandTotal)} invoice.
+                      Advance {moneyAmount(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts{' '}
+                      {moneyAmount(o.advanceWouldCover ?? 0)} of the {moneyAmount(o.grandTotal)} invoice.
                     </span>
                   </span>
                 </label>

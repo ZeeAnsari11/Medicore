@@ -13,7 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PartyType } from '@medicore/shared-types';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 export class CreateManualJournalEntryLineDto {
   @IsString()
@@ -21,12 +21,12 @@ export class CreateManualJournalEntryLineDto {
 
   @IsNumber()
   @Min(0)
-  @Transform(toWhole)
+  @Transform(toMoney)
   debit: number;
 
   @IsNumber()
   @Min(0)
-  @Transform(toWhole)
+  @Transform(toMoney)
   credit: number;
 
   @IsEnum(PartyType)

@@ -12,13 +12,13 @@ import { Alert, Badge, Button, DataTable, FilterPanel, Input, type ColumnDef } f
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { RECEIPT_KIND, useCashTransactionsPage, type CashTransactionSummary, type ReceiptKind } from '@/hooks/use-cash-receipts';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney } from '@/lib/whole-amount';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 // Marks a filter that is currently narrowing the list.
 const ACTIVE = 'border-primary ring-1 ring-primary';
 
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
 
 export default function CashReceiptTransactionsPage() {
@@ -107,7 +107,7 @@ export default function CashReceiptTransactionsPage() {
             Date: fmtDate(t.date),
             [purchase ? 'Vendors' : 'Customers']: t.customers.join(', '),
             Entries: t.count,
-            Total: Math.round(t.total),
+            Total: roundMoney(t.total),
           }))}
         />}
         back={{ href: '/sales/cash-receipt', label: 'Back to Cash Receipt' }}

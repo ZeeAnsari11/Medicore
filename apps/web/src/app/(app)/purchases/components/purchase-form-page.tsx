@@ -39,7 +39,7 @@ import { PriceChangeDialog, type PriceChangeRow } from './price-change-dialog';
 import { PurchaseEntryRow, type PurchaseEditTarget } from './purchase-entry-row';
 import { PurchaseLinesList } from './purchase-lines-list';
 import { isBatchMove, lineTotal, mergeIdenticalLines, type PurchaseLine } from './purchase-line-utils';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney } from '@/lib/whole-amount';
 
 interface PurchaseFormValues {
   vendorId: string;
@@ -199,7 +199,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
 
   useEffect(() => {
     if (isEdit) return;
-    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', Math.round(grandTotal));
+    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', roundMoney(grandTotal));
     else if (paymentStatus === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   }, [isEdit, paymentStatus, grandTotal, setValue]);
 
@@ -623,13 +623,13 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         {advanceOffered && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
             <p className="text-sm">
-              You have already paid this vendor <span className="font-semibold tabular-nums">{wholeAmount(advanceBalance)}</span> in advance.
+              You have already paid this vendor <span className="font-semibold tabular-nums">{moneyAmount(advanceBalance)}</span> in advance.
               {applyAdvance ? (
                 <>
                   {' '}
-                  <span className="font-semibold tabular-nums">{wholeAmount(advanceUsed)}</span> will be paid from it
+                  <span className="font-semibold tabular-nums">{moneyAmount(advanceUsed)}</span> will be paid from it
                   {advanceBalance - advanceUsed > 0.005 && (
-                    <> and <span className="font-semibold tabular-nums">{wholeAmount(advanceBalance - advanceUsed)}</span> stays as advance</>
+                    <> and <span className="font-semibold tabular-nums">{moneyAmount(advanceBalance - advanceUsed)}</span> stays as advance</>
                   )}
                   .
                 </>
@@ -666,13 +666,13 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="amountPaid">Amount paid</Label>
-              <Input id="amountPaid" type="number" step="1" {...register('amountPaid')} />
+              <Input id="amountPaid" type="number" step="0.01" {...register('amountPaid')} />
             </div>
           </div>
           )}
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Grand total</p>
-            <p className="text-2xl font-semibold tabular-nums">{wholeAmount(grandTotal)}</p>
+            <p className="text-2xl font-semibold tabular-nums">{moneyAmount(grandTotal)}</p>
           </div>
         </div>
 
@@ -700,8 +700,8 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             <h2 className="text-lg font-semibold">Apply vendor advance?</h2>
             <p className="text-sm text-muted-foreground">
               {vendors.find((v) => v.id === vendorId)?.company ?? 'This vendor'} has an advance of{' '}
-              <span className="font-semibold tabular-nums text-foreground">{wholeAmount(advanceBalance)}</span>. Apply{' '}
-              <span className="font-semibold tabular-nums text-foreground">{wholeAmount(advanceOffer)}</span> to this purchase?
+              <span className="font-semibold tabular-nums text-foreground">{moneyAmount(advanceBalance)}</span>. Apply{' '}
+              <span className="font-semibold tabular-nums text-foreground">{moneyAmount(advanceOffer)}</span> to this purchase?
             </p>
             <div className="flex justify-end gap-2">
               <Button

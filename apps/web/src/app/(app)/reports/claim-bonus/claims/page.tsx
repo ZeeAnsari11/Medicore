@@ -8,7 +8,7 @@ import { ReportButton } from '@/components/layout/report-button';
 import { DateRangeFilter } from '@/components/layout/stat-cards';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { Alert, FilterPanel, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney } from '@/lib/whole-amount';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useBonusClaims } from '@/hooks/use-claim-bonus';
@@ -47,7 +47,7 @@ function ClaimsContent() {
             Manufacturer: c.manufacturerName,
             Lines: c.lines,
             'Bonus qty': c.quantity,
-            ...(withValues ? { 'Value at CP': Math.round(c.valueCp ?? 0), 'Value at TP': Math.round(c.valueTp ?? 0) } : {}),
+            ...(withValues ? { 'Value at CP': roundMoney(c.valueCp ?? 0), 'Value at TP': roundMoney(c.valueTp ?? 0) } : {}),
             Note: c.note ?? '',
           }))}
         />}
@@ -105,8 +105,8 @@ function ClaimsContent() {
                 <TableCell className="text-right font-medium">{c.quantity}</TableCell>
                 {withValues && (
                   <>
-                    <TableCell className="text-right">{wholeAmount(c.valueCp ?? 0)}</TableCell>
-                    <TableCell className="text-right">{wholeAmount(c.valueTp ?? 0)}</TableCell>
+                    <TableCell className="text-right">{moneyAmount(c.valueCp ?? 0)}</TableCell>
+                    <TableCell className="text-right">{moneyAmount(c.valueTp ?? 0)}</TableCell>
                   </>
                 )}
                 <TableCell className="text-muted-foreground">{c.note ?? ''}</TableCell>

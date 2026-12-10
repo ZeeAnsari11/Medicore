@@ -12,7 +12,7 @@ import type {
 } from '@medicore/shared-types';
 import { apiFetch, apiFetchBlob, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
 
 const KEY = ['reports', 'claim-discount'];
@@ -67,7 +67,7 @@ export function useMarkClaimed(branchId: string | null) {
       queryClient.invalidateQueries({ queryKey: KEY });
       // The claim posts a cash entry: refresh General Receipts, the ledgers, Cash + Bank and Cash Flow.
       queryClient.invalidateQueries({ queryKey: ['accounting'] });
-      toast.success(result.claims.map((c) => `Claim #${c.claimNumber} (${c.manufacturerName}, ${wholeAmount(c.amount)})`).join(' · '));
+      toast.success(result.claims.map((c) => `Claim #${c.claimNumber} (${c.manufacturerName}, ${moneyAmount(c.amount)})`).join(' · '));
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not mark the discount as claimed'),
   });

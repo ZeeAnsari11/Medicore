@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import type { Expense } from '@medicore/shared-types';
 import { fitText } from '../../common/pdf/fit-text';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
-import { wholeAmount } from '../../common/money/whole-amount';
+import { moneyAmount } from '../../common/money/whole-amount';
 
 export interface ExpenseLedgerSpec {
   businessName: string;
@@ -27,7 +27,7 @@ interface Column {
 }
 
 const money = (n: number) =>
-  wholeAmount(n);
+  moneyAmount(n);
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
 const METHOD: Record<string, string> = {

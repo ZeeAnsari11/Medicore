@@ -32,7 +32,7 @@ import {
   TableRow,
 } from '@medicore/ui';
 import { toAfterFrom } from '@/lib/date-range';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import { useUrlState } from '@/hooks/use-url-state';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
@@ -61,7 +61,7 @@ const spinner = (
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
 
-const amount = (n?: number) => (n === undefined ? '—' : wholeAmount(n));
+const amount = (n?: number) => (n === undefined ? '—' : moneyAmount(n));
 
 interface Col {
   key: string;
@@ -160,7 +160,7 @@ function ClaimBonusContent() {
   // Group and grand totals: the label sits in the first shown column unless that column carries a total itself.
   const labelKey = shown.find((c) => c.key !== 'claim')?.key;
   const totalCell = (c: Col, _i: number, label: string, t: { quantity: number; valueCp?: number; valueTp?: number }) => {
-    const value = c.key === 'qty' ? t.quantity : c.key === 'vcp' && withValues ? wholeAmount(t.valueCp ?? 0) : c.key === 'vtp' && withValues ? wholeAmount(t.valueTp ?? 0) : null;
+    const value = c.key === 'qty' ? t.quantity : c.key === 'vcp' && withValues ? moneyAmount(t.valueCp ?? 0) : c.key === 'vtp' && withValues ? moneyAmount(t.valueTp ?? 0) : null;
     return (
       <TableCell key={c.key} className={c.right ? 'text-right' : undefined}>
         {value ?? (c.key === labelKey ? label : null)}

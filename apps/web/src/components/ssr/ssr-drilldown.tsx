@@ -15,9 +15,9 @@ import {
   TableRow,
 } from '@medicore/ui';
 import { useSsrInvoices } from '@/hooks/use-ssr';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 
 interface Props {
   product: { id: string; label: string } | null;

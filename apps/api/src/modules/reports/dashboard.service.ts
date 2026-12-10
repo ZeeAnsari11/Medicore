@@ -11,7 +11,7 @@ import { Branch, BranchDocument } from '../branches/schemas/branch.schema';
 import { PaymentStatus, PurchaseStatus } from '@medicore/shared-types';
 import type { DashboardBranchRow, DashboardSummary } from '@medicore/shared-types';
 import { NOT_PENDING } from '../sales/not-pending';
-import { roundWhole } from '../../common/money/whole-amount';
+import { roundMoney } from '../../common/money/whole-amount';
 
 interface Group {
   _id: Types.ObjectId;
@@ -89,8 +89,8 @@ export class DashboardService {
           branchName: b.name,
           salesOrders: s?.orders ?? 0,
           salesOrdersToday: s?.ordersToday ?? 0,
-          salesAmount: roundWhole(s?.amount ?? 0),
-          salesAmountToday: roundWhole(s?.amountToday ?? 0),
+          salesAmount: roundMoney(s?.amount ?? 0),
+          salesAmountToday: roundMoney(s?.amountToday ?? 0),
           purchaseOrders: p?.orders ?? 0,
           purchaseOrdersToday: p?.ordersToday ?? 0,
         };
@@ -102,8 +102,8 @@ export class DashboardService {
       totals: {
         salesOrders: sum(sales, (g) => g.orders),
         salesOrdersToday: sum(sales, (g) => g.ordersToday),
-        salesAmount: roundWhole(sum(sales, (g) => g.amount)),
-        salesAmountToday: roundWhole(sum(sales, (g) => g.amountToday)),
+        salesAmount: roundMoney(sum(sales, (g) => g.amount)),
+        salesAmountToday: roundMoney(sum(sales, (g) => g.amountToday)),
         purchaseOrders: sum(purchases, (g) => g.orders),
         purchaseOrdersToday: sum(purchases, (g) => g.ordersToday),
         openInvoices: sum(sales, (g) => g.open),

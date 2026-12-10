@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, Badge } from '@medicore/ui';
 import { JournalEntryStatus } from '@medicore/shared-types';
 import type { JournalEntry } from '@medicore/shared-types';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import { useAccounts } from '@/hooks/use-accounts';
 import { useBranches } from '@/hooks/use-branches';
 
@@ -43,7 +43,7 @@ export function JournalEntryDetailDialog({ entry, onOpenChange }: JournalEntryDe
             </div>
             <div>
               <span className="text-muted-foreground">Amount: </span>
-              {wholeAmount(amount)}
+              {moneyAmount(amount)}
             </div>
             <div>
               <span className="text-muted-foreground">Date: </span>

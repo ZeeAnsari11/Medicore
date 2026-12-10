@@ -1,6 +1,6 @@
 import { IsDateString, IsIn, IsMongoId, IsNumber, IsOptional, IsPositive, IsString, Min, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 export class CreateFixedAssetDto {
   @IsMongoId()
@@ -13,7 +13,7 @@ export class CreateFixedAssetDto {
 
   @IsNumber()
   @IsPositive()
-  @Transform(toWhole)
+  @Transform(toMoney)
   cost: number;
 
   @IsDateString()
@@ -35,7 +35,7 @@ export class DisposeFixedAssetDto {
 
   @IsNumber()
   @Min(0)
-  @Transform(toWhole)
+  @Transform(toMoney)
   proceeds: number;
 
   @IsIn(['CASH', 'BANK'])

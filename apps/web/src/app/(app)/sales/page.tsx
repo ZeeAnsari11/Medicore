@@ -1,7 +1,7 @@
 'use client';
 
 import { toAfterFrom } from '@/lib/date-range';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import { customerOption } from '@/lib/party-label';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -180,27 +180,27 @@ export default function SalesPage() {
       {
         accessorKey: 'grandTotal',
         header: 'Gross Sale',
-        cell: ({ getValue }) => wholeAmount(getValue() as number),
+        cell: ({ getValue }) => moneyAmount(getValue() as number),
       },
       {
         id: 'saleReturn',
         header: 'Sale Return',
-        cell: ({ row }) => wholeAmount(row.original.returnedTotal ?? 0),
+        cell: ({ row }) => moneyAmount(row.original.returnedTotal ?? 0),
       },
       {
         id: 'netSale',
         header: 'Net Sale / Payable',
-        cell: ({ row }) => wholeAmount(netOf(row.original)),
+        cell: ({ row }) => moneyAmount(netOf(row.original)),
       },
       {
         id: 'paid',
         header: 'Paid',
-        cell: ({ row }) => wholeAmount(row.original.amountPaid),
+        cell: ({ row }) => moneyAmount(row.original.amountPaid),
       },
       {
         id: 'remaining',
         header: 'Remaining Bal',
-        cell: ({ row }) => wholeAmount(remainingOf(row.original)),
+        cell: ({ row }) => moneyAmount(remainingOf(row.original)),
       },
       {
         accessorKey: 'paymentStatus',
@@ -403,20 +403,20 @@ export default function SalesPage() {
               <span className="font-medium">{summary.orders} orders</span>
               <span className="text-muted-foreground">
                 {' · Net '}
-                {wholeAmount(summary.net)}
+                {moneyAmount(summary.net)}
                 {' · Due '}
-                {wholeAmount(summary.remaining)}
+                {moneyAmount(summary.remaining)}
               </span>
             </>
           }
         >
           {[
             ['Orders', String(summary.orders)],
-            ['Gross Sale', wholeAmount(summary.gross)],
-            ['Sale Return', wholeAmount(summary.returned)],
-            ['Net Sale / Payable', wholeAmount(summary.net)],
-            ['Paid', wholeAmount(summary.paid)],
-            ['Remaining Bal', wholeAmount(summary.remaining)],
+            ['Gross Sale', moneyAmount(summary.gross)],
+            ['Sale Return', moneyAmount(summary.returned)],
+            ['Net Sale / Payable', moneyAmount(summary.net)],
+            ['Paid', moneyAmount(summary.paid)],
+            ['Remaining Bal', moneyAmount(summary.remaining)],
           ].map(([label, value]) => (
             <div key={label} className="rounded-md border p-3">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>

@@ -8,14 +8,14 @@ import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import type { BonusClaimLine } from '@medicore/shared-types';
 import { useState } from 'react';
 import { Alert, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useUrlState } from '@/hooks/use-url-state';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBonusClaim, useClaimExport } from '@/hooks/use-claim-bonus';
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' });
-const amount = (n?: number) => (n === undefined ? '—' : wholeAmount(n));
+const amount = (n?: number) => (n === undefined ? '—' : moneyAmount(n));
 
 interface Col {
   key: string;
@@ -115,7 +115,7 @@ function ClaimDetailContent() {
                 ))}
                 <TableRow className="font-semibold">
                   {shown.map((c, n) => {
-                    const value = c.key === 'qty' ? claim.quantity : c.key === 'vcp' ? wholeAmount(claim.valueCp ?? 0) : c.key === 'vtp' ? wholeAmount(claim.valueTp ?? 0) : null;
+                    const value = c.key === 'qty' ? claim.quantity : c.key === 'vcp' ? moneyAmount(claim.valueCp ?? 0) : c.key === 'vtp' ? moneyAmount(claim.valueTp ?? 0) : null;
                     return (
                       <TableCell key={c.key} className={c.right ? 'text-right' : undefined}>
                         {value ?? (n === 0 ? 'Total' : null)}

@@ -12,7 +12,7 @@ import {
 } from 'class-validator';
 import { PaymentMethod } from '@medicore/shared-types';
 import { Transform } from 'class-transformer';
-import { toWhole } from '../../../common/money/whole-amount';
+import { toMoney } from '../../../common/money/whole-amount';
 
 export class CreateExpenseDto {
   @IsMongoId()
@@ -35,7 +35,7 @@ export class CreateExpenseDto {
 
   @IsNumber()
   @IsPositive()
-  @Transform(toWhole)
+  @Transform(toMoney)
   amount: number;
 
   @IsDateString()

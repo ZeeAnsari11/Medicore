@@ -8,7 +8,7 @@ import { ReportButton } from '@/components/layout/report-button';
 import { DateRangeFilter } from '@/components/layout/stat-cards';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { Alert, FilterPanel, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney } from '@/lib/whole-amount';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useDiscountClaims } from '@/hooks/use-claim-discount';
@@ -46,7 +46,7 @@ function ClaimsContent() {
             Manufacturer: c.manufacturerName,
             Lines: c.lines,
             Qty: c.quantity,
-            Discount: Math.round(c.amount),
+            Discount: roundMoney(c.amount),
             Note: c.note ?? '',
           }))}
         />}
@@ -97,7 +97,7 @@ function ClaimsContent() {
                 <TableCell>{c.manufacturerName}</TableCell>
                 <TableCell className="text-right">{c.lines}</TableCell>
                 <TableCell className="text-right">{c.quantity}</TableCell>
-                <TableCell className="text-right font-medium">{wholeAmount(c.amount)}</TableCell>
+                <TableCell className="text-right font-medium">{moneyAmount(c.amount)}</TableCell>
                 <TableCell className="text-muted-foreground">{c.note ?? ''}</TableCell>
               </TableRow>
             ))}

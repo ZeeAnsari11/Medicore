@@ -37,7 +37,7 @@ import { ReturnSummary } from '@/components/returns/return-summary';
 import { useReturnMode } from '@/components/returns/use-return-mode';
 import { FullReturnConfirm } from '@/components/returns/full-return-confirm';
 import { CollapsibleCard } from '@/components/collapsible-card';
-import { wholeAmount, signedWhole } from '@/lib/whole-amount';
+import { moneyAmount, signedMoney } from '@/lib/whole-amount';
 import { ReturnsSection } from '@/components/returns/returns-section';
 import { useDocumentReturns } from '@/hooks/use-returns';
 
@@ -334,11 +334,11 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
                     {showReturn && <TableCell className="text-right">{returnedText(item) || '—'}</TableCell>}
-                    <TableCell className="text-right">{wholeAmount(item.unitPrice)}</TableCell>
-                    <TableCell className="text-right">{wholeAmount(item.quantity * item.unitPrice)}</TableCell>
+                    <TableCell className="text-right">{moneyAmount(item.unitPrice)}</TableCell>
+                    <TableCell className="text-right">{moneyAmount(item.quantity * item.unitPrice)}</TableCell>
                     {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
                     {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
-                    <TableCell className="text-right font-medium">{wholeAmount(item.lineTotal - returnedAmount(item))}</TableCell>
+                    <TableCell className="text-right font-medium">{moneyAmount(item.lineTotal - returnedAmount(item))}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -348,28 +348,28 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
           {ret.active && <ReturnSummary ret={ret} />}
 
           <div className="ml-auto max-w-xs space-y-1 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{wholeAmount(sale.subtotal)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>{signedWhole('-', sale.discountTotal)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{signedWhole('+', sale.taxTotal)}</span></div>
-            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{wholeAmount(sale.grandTotal)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{moneyAmount(sale.subtotal)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>{signedMoney('-', sale.discountTotal)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{signedMoney('+', sale.taxTotal)}</span></div>
+            <div className="flex justify-between font-semibold border-t pt-1"><span>Grand total</span><span>{moneyAmount(sale.grandTotal)}</span></div>
             {(sale.returnedTotal ?? 0) > 0 && (
               <>
-                <div className="flex justify-between"><span className="text-muted-foreground">Returned</span><span>{signedWhole('-', sale.returnedTotal ?? 0)}</span></div>
-                <div className="flex justify-between font-semibold"><span>Net total</span><span>{wholeAmount(netTotal)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Returned</span><span>{signedMoney('-', sale.returnedTotal ?? 0)}</span></div>
+                <div className="flex justify-between font-semibold"><span>Net total</span><span>{moneyAmount(netTotal)}</span></div>
               </>
             )}
             {/* Only present when this customer is set to show it (Customers > Show outstanding balance on invoice). */}
             {sale.customerOutstandingBalance !== undefined && (
               <>
-                <div className="flex justify-between border-t pt-1"><span className="text-muted-foreground">Previous balance</span><span>{wholeAmount(sale.customerPreviousBalance ?? 0)}</span></div>
-                <div className="flex justify-between font-bold"><span>Accumulative balance</span><span>{wholeAmount(sale.customerOutstandingBalance)}</span></div>
+                <div className="flex justify-between border-t pt-1"><span className="text-muted-foreground">Previous balance</span><span>{moneyAmount(sale.customerPreviousBalance ?? 0)}</span></div>
+                <div className="flex justify-between font-bold"><span>Accumulative balance</span><span>{moneyAmount(sale.customerOutstandingBalance)}</span></div>
               </>
             )}
             {/* Only on an invoice that was paid from the customer's advance: what is left of it. */}
             {sale.customerAdvanceBalance !== undefined && (
               <div className="flex justify-between border-t pt-1 font-bold">
                 <span>Remaining advance</span>
-                <span>{wholeAmount(sale.customerAdvanceBalance)}</span>
+                <span>{moneyAmount(sale.customerAdvanceBalance)}</span>
               </div>
             )}
           </div>
@@ -416,7 +416,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                           )}
                         </TableCell>
                         <TableCell className="text-sm">{new Date(payment.paymentDate).toLocaleDateString()}</TableCell>
-                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{wholeAmount(payment.amount)}</TableCell>
+                        <TableCell className="tabular-nums">{payment.isRefund ? '-' : ''}{moneyAmount(payment.amount)}</TableCell>
                         <TableCell className="text-sm">
                           {payment.isRefund
                             ? `Refund${payment.method ? ` · ${METHOD_LABELS[payment.method]}` : ''}`
@@ -458,23 +458,23 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
             <div className="space-y-1.5 rounded-lg border p-3 bg-muted/30">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{differenceTotal > 0 ? 'Received' : 'Total paid'}</span>
-                <span>{wholeAmount(sale.amountPaid - differenceTotal)}</span>
+                <span>{moneyAmount(sale.amountPaid - differenceTotal)}</span>
               </div>
               {differenceTotal > 0 && (
                 <>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Difference (written off)</span>
-                    <span>{wholeAmount(differenceTotal)}</span>
+                    <span>{moneyAmount(differenceTotal)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total settled</span>
-                    <span>{wholeAmount(sale.amountPaid)}</span>
+                    <span>{moneyAmount(sale.amountPaid)}</span>
                   </div>
                 </>
               )}
               <div className="flex justify-between text-sm font-bold">
                 <span>Balance due</span>
-                <span>{wholeAmount(outstanding)}</span>
+                <span>{moneyAmount(outstanding)}</span>
               </div>
               {outstanding <= 0.01 ? (
                 <p className="text-sm text-muted-foreground">This invoice is fully paid.</p>
@@ -486,7 +486,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                       className="h-8"
                       type="number"
                       min="0"
-                      step="1"
+                      step="0.01"
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     />
@@ -495,7 +495,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                     </Button>
                   </div>
                   {paymentAmount > outstanding + 0.01 && (
-                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>
+                    <p className="text-xs text-destructive">Amount cannot exceed the outstanding {moneyAmount(outstanding)}.</p>
                   )}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="space-y-1">

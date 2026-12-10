@@ -1,6 +1,6 @@
 'use client';
 
-import { wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useState } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
@@ -57,7 +57,7 @@ const spinner = (
   </div>
 );
 
-const money = (n: number) => wholeAmount(n);
+const money = (n: number) => moneyAmount(n);
 
 export function PartyLedgerPage({ config }: { config: PartyLedgerConfig }) {
   return (

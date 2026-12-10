@@ -32,7 +32,7 @@ import type {
 } from '@medicore/shared-types';
 import { LedgerQueryDto, PartyBalancesQueryDto } from './dto/ledger-query.dto';
 import { DIFFERENCE_LINE_DESCRIPTION } from './difference';
-import { wholeAmount, roundWhole } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
 
 /** A single export may not exceed this many rows; ask the user to narrow the period instead. */
 export const EXPORT_ROW_CAP = 20000;
@@ -79,7 +79,7 @@ function parseTo(value?: string): Date | null {
   return to;
 }
 
-const money2 = (n: number) => wholeAmount(n);
+const money2 = (n: number) => moneyAmount(n);
 
 /** A claim's entry is shown by its claim id (Bonus Claim #4, Discount Claim #3), also for entries made before they were labelled that way. */
 function claimLabel(r: { sourceType: JournalEntrySourceType; entryNumber: string; description: string }): string | undefined {
@@ -346,12 +346,12 @@ export class LedgersService {
 
     const summary: PartyLedgerSummary = {
       openingBalance: page.openingBalance,
-      billed: roundWhole(billed),
-      settled: roundWhole(settled),
-      returns: roundWhole(returns),
-      voids: roundWhole(voids),
-      advances: roundWhole(advances),
-      other: roundWhole(other),
+      billed: roundMoney(billed),
+      settled: roundMoney(settled),
+      returns: roundMoney(returns),
+      voids: roundMoney(voids),
+      advances: roundMoney(advances),
+      other: roundMoney(other),
       closingBalance: page.closingBalance,
     };
     return { ...page, partyId, partyName, summary };
@@ -470,18 +470,18 @@ export class LedgersService {
 
     let rows: PartyBalanceRow[] = parties.map((p) => {
       const id = p.id as string;
-      const acct = roundWhole(accountBalance.get(id) ?? 0);
-      const adv = roundWhole(advanceBalance.get(id) ?? 0);
+      const acct = roundMoney(accountBalance.get(id) ?? 0);
+      const adv = roundMoney(advanceBalance.get(id) ?? 0);
       return {
         partyId: id,
         name: isCustomer ? (p as CustomerDocument).name : (p as VendorDocument).company,
         territory: isCustomer ? (p as CustomerDocument).territory || undefined : undefined,
         accountBalance: acct,
         advanceBalance: adv,
-        balance: roundWhole(acct - adv),
-        billed: roundWhole(billedBy.get(id) ?? 0),
-        settled: roundWhole(settledBy.get(id) ?? 0),
-        returns: roundWhole(returnsBy.get(id) ?? 0),
+        balance: roundMoney(acct - adv),
+        billed: roundMoney(billedBy.get(id) ?? 0),
+        settled: roundMoney(settledBy.get(id) ?? 0),
+        returns: roundMoney(returnsBy.get(id) ?? 0),
       };
     });
     if (q.hasBalance === 'true') {
@@ -505,10 +505,10 @@ export class LedgersService {
       page,
       limit,
       totals: {
-        partiesAccountTotal: roundWhole(partiesAccountTotal),
-        accountTotal: roundWhole(accountTotal),
-        unattributed: roundWhole(accountTotal - partiesAccountTotal),
-        advanceTotal: roundWhole(advanceTotal),
+        partiesAccountTotal: roundMoney(partiesAccountTotal),
+        accountTotal: roundMoney(accountTotal),
+        unattributed: roundMoney(accountTotal - partiesAccountTotal),
+        advanceTotal: roundMoney(advanceTotal),
       },
       summary: await this.allPartiesSummary(tenantId, branchId, kind, from, to),
     };
@@ -599,14 +599,14 @@ export class LedgersService {
     const other = closing - (opening + billed - settled - returns - voids - advances);
 
     return {
-      openingBalance: roundWhole(opening),
-      billed: roundWhole(billed),
-      settled: roundWhole(settled),
-      returns: roundWhole(returns),
-      voids: roundWhole(voids),
-      advances: roundWhole(advances),
-      other: roundWhole(other),
-      closingBalance: roundWhole(closing),
+      openingBalance: roundMoney(opening),
+      billed: roundMoney(billed),
+      settled: roundMoney(settled),
+      returns: roundMoney(returns),
+      voids: roundMoney(voids),
+      advances: roundMoney(advances),
+      other: roundMoney(other),
+      closingBalance: roundMoney(closing),
     };
   }
 
@@ -854,12 +854,12 @@ export class LedgersService {
               type: isPurchaseReturn ? ('PURCHASE' as const) : ('SALE' as const),
               id: sale.id,
               number: sale.number,
-              amount: roundWhole(Math.max(r.debit, r.credit)),
+              amount: roundMoney(Math.max(r.debit, r.credit)),
             },
           ],
-          debit: roundWhole(r.debit),
-          credit: roundWhole(r.credit),
-          runningBalance: roundWhole(balance),
+          debit: roundMoney(r.debit),
+          credit: roundMoney(r.credit),
+          runningBalance: roundMoney(balance),
           ...(p.accountNames ? { accountName: p.accountNames.get(r.lineAccountId) } : {}),
         };
       }
@@ -888,13 +888,13 @@ export class LedgersService {
         ...(links?.invoices.length
           ? {
               invoices: isDifference
-                ? links.invoices.map((i) => ({ ...i, amount: roundWhole(Math.max(r.debit, r.credit)) }))
+                ? links.invoices.map((i) => ({ ...i, amount: roundMoney(Math.max(r.debit, r.credit)) }))
                 : links.invoices,
             }
           : {}),
-        debit: roundWhole(r.debit),
-        credit: roundWhole(r.credit),
-        runningBalance: roundWhole(balance),
+        debit: roundMoney(r.debit),
+        credit: roundMoney(r.credit),
+        runningBalance: roundMoney(balance),
         ...(p.accountNames ? { accountName: p.accountNames.get(r.lineAccountId) } : {}),
       };
     });
@@ -909,8 +909,8 @@ export class LedgersService {
           diff.description = `${diff.description} · ${note}`;
           continue;
         }
-        base.credit = roundWhole(base.credit + diff.credit);
-        base.debit = roundWhole(base.debit + diff.debit);
+        base.credit = roundMoney(base.credit + diff.credit);
+        base.debit = roundMoney(base.debit + diff.debit);
         base.runningBalance = diff.runningBalance;
         base.description = `${base.description} · ${note}`;
         rows.splice(rows.indexOf(diff), 1);
@@ -918,10 +918,10 @@ export class LedgersService {
     }
 
     return {
-      openingBalance: roundWhole(opening),
-      totalDebit: roundWhole(totalDebit),
-      totalCredit: roundWhole(totalCredit),
-      closingBalance: roundWhole(closing),
+      openingBalance: roundMoney(opening),
+      totalDebit: roundMoney(totalDebit),
+      totalCredit: roundMoney(totalCredit),
+      closingBalance: roundMoney(closing),
       rows,
       total,
       page,

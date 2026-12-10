@@ -28,7 +28,7 @@ import { ProductStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import { ProductDialog } from './components/product-dialog';
 import { BarcodeLabelDialog } from './components/barcode-label-dialog';
 import type { Product } from '@medicore/shared-types';
-import { wholeAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 
 type DialogMode = 'create' | 'edit' | null;
 
@@ -119,7 +119,7 @@ export default function ProductsPage() {
         header: 'RP',
         cell: ({ getValue }) => {
           const v = getValue() as number | undefined;
-          return v != null ? wholeAmount(v) : '—';
+          return v != null ? moneyAmount(v) : '—';
         },
       },
       {

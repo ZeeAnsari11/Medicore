@@ -21,12 +21,12 @@ describe('plannedFromItem (a delivery challan line carried into a sale)', () => 
     expect(line.lineTotal).toBe(110);
   });
 
-  it('works the line out in whole rupees like a new sale line (discount, then tax)', () => {
+  it('works the line out to 2 decimals like a new sale line (discount, then tax)', () => {
     const line = plannedFromItem(item({ discountPercent: 10, taxPercent: 5 }));
     expect(line.lineSubtotal).toBe(110);
     expect(line.lineDiscount).toBe(11);
-    expect(line.lineTax).toBe(5); // 99 * 5% = 4.95 -> 5
-    expect(line.lineTotal).toBe(104);
+    expect(line.lineTax).toBe(4.95); // 99 * 5% = 4.95
+    expect(line.lineTotal).toBe(103.95);
   });
 
   it('carries free units and their batches', () => {

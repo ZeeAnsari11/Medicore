@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { ProfitStatement } from '@medicore/shared-types';
 import { drawPageFooters, headerDate } from '../../../common/pdf/report-header';
-import { wholeAmount } from '../../../common/money/whole-amount';
+import { moneyAmount } from '../../../common/money/whole-amount';
 
 const GREEN = '#2e6b2e';
 const BLUE = '#3b78c4';
@@ -12,10 +12,10 @@ const SUB_RIGHT = 460;
 const AMT_RIGHT = 560;
 const ROW = 17;
 
-/** 1,235; negatives in brackets like the printed statement: (1,235). */
+/** 1,235.5; negatives in brackets like the printed statement: (1,235). */
 export const statementMoney = (n: number): string => {
-  const text = wholeAmount(Math.abs(n));
-  return n <= -0.5 ? `(${text})` : text;
+  const text = moneyAmount(Math.abs(n));
+  return n <= -0.005 ? `(${text})` : text;
 };
 
 /** The margin-wise "Profit & Loss Statement" printout (A4 portrait). */
