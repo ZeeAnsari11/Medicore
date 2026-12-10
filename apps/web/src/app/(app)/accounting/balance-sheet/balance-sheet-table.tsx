@@ -1,6 +1,6 @@
 import type { BalanceSheetResponse, BalanceSheetRow } from '@medicore/shared-types';
 import { Card, CardContent } from '@medicore/ui';
-import { moneyAmount, roundMoney } from '@/lib/whole-amount';
+import { roundMoney, wholeAmount } from '@/lib/whole-amount';
 
 const FIXED_ASSET_CODES = ['1500'];
 const LONG_TERM_LIABILITY_CODES = ['2300'];
@@ -49,12 +49,12 @@ function GroupBlock({ group }: { group: Group }) {
         {group.rows.map((r) => (
           <li key={r.key} className="flex justify-between gap-4 py-1.5 pl-3">
             <span>{r.name}</span>
-            <span className="tabular-nums">{moneyAmount(r.amount)}</span>
+            <span className="tabular-nums">{wholeAmount(r.amount)}</span>
           </li>
         ))}
         <li className="flex justify-between gap-4 py-1.5 pl-3 font-medium">
           <span>{group.subtotalLabel}</span>
-          <span className="tabular-nums">{moneyAmount(sum(group.rows))}</span>
+          <span className="tabular-nums">{wholeAmount(sum(group.rows))}</span>
         </li>
       </ul>
     </div>
@@ -70,7 +70,7 @@ function Side({ title, groups, totalLabel, total }: { title: string; groups: Gro
       </div>
       <div className="mt-2 flex justify-between gap-4 border-t-2 pt-2 text-base font-semibold">
         <span>{totalLabel}</span>
-        <span className="tabular-nums">{moneyAmount(total)}</span>
+        <span className="tabular-nums">{wholeAmount(total)}</span>
       </div>
     </div>
   );

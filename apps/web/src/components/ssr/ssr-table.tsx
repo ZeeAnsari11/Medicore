@@ -17,10 +17,10 @@ import {
   TableRow,
 } from '@medicore/ui';
 import type { SsrReport, SsrRow } from '@/hooks/use-ssr';
-import { moneyAmount } from '@/lib/whole-amount';
+import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
 
 const money = (n: number | null | undefined) =>
-  n === null || n === undefined ? '-' : moneyAmount(n);
+  n === null || n === undefined ? '-' : wholeAmount(n);
 const qty = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 interface Col {
@@ -34,7 +34,7 @@ interface Col {
 
 const COLS: Col[] = [
   { key: 'pack', label: 'Pack', render: (r) => r.pack || '' },
-  { key: 'rate', label: 'Rate (TP)', render: (r) => (r.rate === undefined ? '' : money(r.rate)) },
+  { key: 'rate', label: 'Rate (TP)', render: (r) => (r.rate === undefined ? '' : moneyAmount(r.rate)) },
   { key: 'opening', label: 'Opening Qty', sortKey: 'opening', render: (r) => qty(r.opening) },
   { key: 'purchased', label: 'Pur Qty', sortKey: 'purchased', render: (r) => qty(r.purchased) },
   { key: 'totalStock', label: 'Total Stock', sortKey: 'totalStock', render: (r) => qty(r.totalStock) },
