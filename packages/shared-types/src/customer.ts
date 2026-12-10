@@ -38,6 +38,9 @@ export interface Customer extends TenantOwnedEntity {
    * omitted where the caller doesn't need it.
    */
   outstandingBalance?: number;
+  /** Everything sold to this customer and what has been received against it (list view only). */
+  totalSold?: number;
+  totalReceived?: number;
   deletedAt: string | null;
 }
 

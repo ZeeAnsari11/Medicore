@@ -38,11 +38,12 @@ export class CustomersController {
   @RequirePermission('customers:read', 'sales:create')
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser, @Query('search') search?: string) {
-    const [customers, balances] = await Promise.all([
+    const [customers, balances, totals] = await Promise.all([
       this.customersService.listForTenant(user.tenantId, search),
       this.customersService.getAllBalances(user.tenantId),
+      this.customersService.saleTotals(user.tenantId),
     ]);
-    return customers.map((c) => this.customersService.toCustomerResponse(c, balances[c.id] ?? 0));
+    return customers.map((c) => this.customersService.toCustomerResponse(c, balances[c.id] ?? 0, totals[c.id] ?? { sold: 0, received: 0 }));
   }
 
   @RequirePermission('customers:create')

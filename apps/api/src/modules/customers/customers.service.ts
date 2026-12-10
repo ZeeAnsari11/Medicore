@@ -3,6 +3,7 @@ import { ConflictException, Injectable, Logger, NotFoundException, OnModuleInit 
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Customer, CustomerDocument } from './schemas/customer.schema';
+import { Sale, SaleDocument } from '../sales/schemas/sale.schema';
 import { Branch, BranchDocument } from '../branches/schemas/branch.schema';
 import { TenantScopedRepository } from '../../common/database/tenant-scoped.repository';
 import { CreateCustomerDto } from './dto/create-customer.dto';
@@ -19,6 +20,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
   constructor(
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
     @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
+    @InjectModel(Sale.name) private readonly saleModel: Model<SaleDocument>,
     private readonly partyBalanceService: PartyBalanceService,
     private readonly locations: LocationsService,
     private readonly sequence: SequenceService,
@@ -180,7 +182,11 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
     await customer.save();
   }
 
-  toCustomerResponse(customer: CustomerDocument, outstandingBalance?: number): CustomerType {
+  toCustomerResponse(
+    customer: CustomerDocument,
+    outstandingBalance?: number,
+    totals?: { sold: number; received: number },
+  ): CustomerType {
     const obj = customer.toObject() as any;
     return {
       id: obj._id.toString(),
@@ -200,10 +206,21 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
       showOutstandingOnInvoice: obj.showOutstandingOnInvoice ?? false,
       totalDue: obj.totalDue,
       outstandingBalance,
+      totalSold: totals?.sold,
+      totalReceived: totals?.received,
       deletedAt: obj.deletedAt ? obj.deletedAt.toISOString() : null,
       createdAt: obj.createdAt,
       updatedAt: obj.updatedAt,
     };
+  }
+
+  /** Sold and received per customer over the confirmed sales (list view boxes). */
+  async saleTotals(tenantId: string): Promise<Record<string, { sold: number; received: number }>> {
+    const rows = await this.saleModel.aggregate<{ _id: Types.ObjectId; sold: number; received: number }>([
+      { $match: { tenantId: new Types.ObjectId(tenantId), status: { $ne: 'PENDING' }, deletedAt: null, customerId: { $ne: null } } },
+      { $group: { _id: '$customerId', sold: { $sum: '$grandTotal' }, received: { $sum: '$amountPaid' } } },
+    ]);
+    return Object.fromEntries(rows.map((r) => [r._id.toString(), { sold: r.sold, received: r.received }]));
   }
 
   /** Ledger-derived — the only correct source for every customer's outstanding balance in bulk (list views). */
