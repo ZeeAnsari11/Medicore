@@ -3,12 +3,14 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Vendor, VendorDocument } from './schemas/vendor.schema';
 import { VendorProduct, VendorProductDocument } from './schemas/vendor-product.schema';
+import { Purchase, PurchaseDocument } from '../purchases/schemas/purchase.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { TenantScopedRepository } from '../../common/database/tenant-scoped.repository';
 import { CreateVendorDto } from './dto/create-vendor.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { CreateVendorProductDto } from './dto/create-vendor-product.dto';
 import { UpdateVendorProductDto } from './dto/update-vendor-product.dto';
+import { PurchaseStatus } from '@medicore/shared-types';
 import type {
   Vendor as VendorType,
   VendorProduct as VendorProductType,
@@ -22,8 +24,18 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
     @InjectModel(VendorProduct.name)
     private readonly vendorProductModel: Model<VendorProductDocument>,
     @InjectModel(Product.name) private readonly productModel: Model<ProductDocument>,
+    @InjectModel(Purchase.name) private readonly purchaseModel: Model<PurchaseDocument>,
   ) {
     super(vendorModel);
+  }
+
+  /** Bought and paid per vendor over the received purchases (list view boxes). */
+  async purchaseTotals(tenantId: string): Promise<Record<string, { purchased: number; paid: number }>> {
+    const rows = await this.purchaseModel.aggregate<{ _id: Types.ObjectId; purchased: number; paid: number }>([
+      { $match: { tenantId: new Types.ObjectId(tenantId), status: PurchaseStatus.RECEIVED, deletedAt: null } },
+      { $group: { _id: '$vendorId', purchased: { $sum: '$grandTotal' }, paid: { $sum: '$amountPaid' } } },
+    ]);
+    return Object.fromEntries(rows.map((r) => [r._id.toString(), { purchased: r.purchased, paid: r.paid }]));
   }
 
   async createVendor(tenantId: string, dto: CreateVendorDto) {
@@ -314,7 +326,11 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
     );
   }
 
-  toVendorResponse(vendor: VendorDocument, outstandingBalance?: number): VendorType {
+  toVendorResponse(
+    vendor: VendorDocument,
+    outstandingBalance?: number,
+    totals?: { purchased: number; paid: number },
+  ): VendorType {
     const obj = vendor.toObject() as any;
     return {
       id: obj._id.toString(),
@@ -327,6 +343,8 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
       address: obj.address,
       isActive: obj.isActive,
       outstandingBalance,
+      totalPurchased: totals?.purchased,
+      totalPaid: totals?.paid,
       createdAt: obj.createdAt,
       updatedAt: obj.updatedAt,
     };

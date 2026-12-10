@@ -10,6 +10,9 @@ export interface Vendor extends TenantOwnedEntity {
   isActive: boolean;
   /** What we still owe this vendor (list view only; ledger-derived). */
   outstandingBalance?: number;
+  /** Everything bought from this vendor and what has been paid against it (list view only). */
+  totalPurchased?: number;
+  totalPaid?: number;
 }
 
 export interface CreateVendorRequest {

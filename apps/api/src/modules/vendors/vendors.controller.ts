@@ -22,11 +22,12 @@ export class VendorsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('manufacturerId') manufacturerId?: string,
   ) {
-    const [vendors, balances] = await Promise.all([
+    const [vendors, balances, totals] = await Promise.all([
       this.vendorsService.listForTenant(user.tenantId, manufacturerId),
       this.partyBalanceService.getAllVendorBalances(user.tenantId),
+      this.vendorsService.purchaseTotals(user.tenantId),
     ]);
-    return vendors.map((v) => this.vendorsService.toVendorResponse(v, balances[v.id] ?? 0));
+    return vendors.map((v) => this.vendorsService.toVendorResponse(v, balances[v.id] ?? 0, totals[v.id] ?? { purchased: 0, paid: 0 }));
   }
 
   @RequirePermission('vendors:read', 'purchases:create')
