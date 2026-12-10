@@ -70,10 +70,10 @@ export default function AccountingPage() {
         className="mb-6"
         note={ranged ? 'Showing what moved within the dates above.' : 'Totals to date. Pick dates to see a period.'}
         items={[
-          { title: 'Accounts Receivable', value: overview?.totalReceivable ?? 0, href: '/accounting/customer-ledger?view=list&bal=1' },
-          { title: 'Accounts Payable', value: overview?.totalPayable ?? 0, href: '/accounting/vendor-ledger?view=list&bal=1' },
-          { title: 'Cash + Bank', value: overview?.cashAndBankBalance ?? 0 },
-          { title: 'Net Income', value: overview?.netIncome ?? overview?.netIncomeThisMonth ?? 0 },
+          { title: 'Accounts Receivable', value: overview?.totalReceivable ?? 0, href: '/accounting/customer-ledger?view=list&bal=1', whole: true },
+          { title: 'Accounts Payable', value: overview?.totalPayable ?? 0, href: '/accounting/vendor-ledger?view=list&bal=1', whole: true },
+          { title: 'Cash + Bank', value: overview?.cashAndBankBalance ?? 0, whole: true },
+          { title: 'Net Income', value: overview?.netIncome ?? overview?.netIncomeThisMonth ?? 0, whole: true },
         ]}
       />
       </>
