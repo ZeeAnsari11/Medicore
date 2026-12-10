@@ -407,7 +407,8 @@ export class AccountingPostingService {
     const paidPortion = roundMoney(Math.min(params.amountPaid, params.grandTotal));
     const advancePortion = params.customerId ? roundMoney(Math.min(params.advanceApplied ?? 0, paidPortion)) : 0;
     const cashPortion = roundMoney(paidPortion - advancePortion);
-    const revenue = roundMoney(params.subtotal - params.discountTotal);
+    // Revenue is what is left of the (whole) invoice total after tax, so the entry balances even when the total was rounded.
+    const revenue = roundMoney(params.grandTotal - (params.taxTotal > 0 ? params.taxTotal : 0));
 
     const lines: PostLineInput[] = [];
     if (advancePortion > 0) {

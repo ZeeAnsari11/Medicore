@@ -182,7 +182,8 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
   const vendorScopedProducts = products.filter((p) => vendorProductIds.has(p.id));
 
   // Totals come from the committed lines only, never from the entry row's preview.
-  const grandTotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
+  // The bill total is a whole amount; the lines keep their decimals.
+  const grandTotal = Math.round(lines.reduce((sum, line) => sum + lineTotal(line), 0));
 
   // An advance paid to this vendor (Accounting > Payments, no bill selected) can pay this bill; the user is always asked.
   const { advanceBalance } = useVendorAdvance(branchId, isEdit ? undefined : vendorId || undefined);
@@ -199,7 +200,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
 
   useEffect(() => {
     if (isEdit) return;
-    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', roundMoney(grandTotal));
+    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', grandTotal);
     else if (paymentStatus === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   }, [isEdit, paymentStatus, grandTotal, setValue]);
 
@@ -666,7 +667,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="amountPaid">Amount paid</Label>
-              <Input id="amountPaid" type="number" step="0.01" {...register('amountPaid')} />
+              <Input id="amountPaid" type="number" step="1" {...register('amountPaid')} />
             </div>
           </div>
           )}

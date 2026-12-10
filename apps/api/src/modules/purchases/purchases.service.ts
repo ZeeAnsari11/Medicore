@@ -119,7 +119,7 @@ import { CreatePurchaseReturnDto } from '../accounting/dto/create-purchase-retur
 import { ReturnsService } from '../accounting/returns.service';
 import { splitMovedLines } from './purchase-batch-move';
 import { spreadUnitCost } from './purchase-bonus';
-import { moneyAmount, roundMoney, roundPrice } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, roundPrice, roundWhole } from '../../common/money/whole-amount';
 
 @Injectable()
 export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
@@ -509,7 +509,8 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         const subtotal = lines.reduce((sum, l) => sum + l.lineSubtotal, 0);
         const discountTotal = lines.reduce((sum, l) => sum + l.lineDiscount, 0);
         const taxTotal = lines.reduce((sum, l) => sum + l.lineTax, 0);
-        const grandTotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
+        // The bill total is a whole amount; the lines keep their decimals.
+        const grandTotal = roundWhole(lines.reduce((sum, l) => sum + l.lineTotal, 0));
 
         const items: Array<Record<string, unknown>> = [];
 
@@ -952,7 +953,8 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         const subtotal = lines.reduce((sum, l) => sum + l.lineSubtotal, 0);
         const discountTotal = lines.reduce((sum, l) => sum + l.lineDiscount, 0);
         const taxTotal = lines.reduce((sum, l) => sum + l.lineTax, 0);
-        const grandTotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
+        // The bill total is a whole amount; the lines keep their decimals.
+        const grandTotal = roundWhole(lines.reduce((sum, l) => sum + l.lineTotal, 0));
 
         purchase.items = itemsOut as unknown as typeof purchase.items;
         purchase.vendorId = vendor._id as typeof purchase.vendorId;

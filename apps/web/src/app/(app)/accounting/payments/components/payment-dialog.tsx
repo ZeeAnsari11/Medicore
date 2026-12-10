@@ -230,7 +230,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Amount</Label>
-              <Input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input type="number" min="0" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label>Method</Label>
@@ -294,7 +294,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
                           <Input
                             type="number"
                             min="0"
-                            step="0.01"
+                            step="1"
                             className="w-28"
                             value={selectedInvoiceIds[inv.invoiceId]}
                             onChange={(e) => setInvoiceAmount(inv.invoiceId, Number(e.target.value))}

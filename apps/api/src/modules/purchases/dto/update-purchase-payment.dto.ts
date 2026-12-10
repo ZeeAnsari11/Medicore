@@ -1,7 +1,7 @@
 import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { PaymentMethod, PaymentStatus } from '@medicore/shared-types';
 import { Transform } from 'class-transformer';
-import { toMoney } from '../../../common/money/whole-amount';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class UpdatePurchasePaymentDto {
   @IsEnum(PaymentStatus)
@@ -9,7 +9,7 @@ export class UpdatePurchasePaymentDto {
 
   @IsNumber()
   @Min(0)
-  @Transform(toMoney)
+  @Transform(toWhole)
   amountPaid: number;
 
   @IsOptional()

@@ -169,7 +169,8 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const paymentStatus = watch('paymentStatus');
 
   // Totals come from the committed lines only, never from the entry row's preview.
-  const grandTotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
+  // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
+  const grandTotal = Math.round(lines.reduce((sum, line) => sum + lineTotal(line), 0));
 
   // A customer's unspent advance (e.g. from a return) can pay this invoice; the cashier has to accept it.
   const { advanceBalance, canApply: canApplyAdvance } = useCustomerAdvance(branchId, isEdit ? undefined : customerId);
@@ -243,14 +244,14 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const advanceUsed = applyAdvance && advanceOffered ? advanceOffer : 0;
 
   const syncAmountToStatus = (v: PaymentStatus) => {
-    if (v === PaymentStatus.PAID) setValue('amountPaid', roundMoney(grandTotal));
+    if (v === PaymentStatus.PAID) setValue('amountPaid', grandTotal);
     else if (v === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   };
   const selectedCustomer = customers.find((c) => c.id === customerId);
 
   useEffect(() => {
     if (isEdit) return;
-    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', roundMoney(grandTotal));
+    if (paymentStatus === PaymentStatus.PAID) setValue('amountPaid', grandTotal);
     else if (paymentStatus === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   }, [isEdit, paymentStatus, grandTotal, setValue]);
 
@@ -690,7 +691,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="amountPaid">Amount paid</Label>
-              <Input id="amountPaid" type="number" step="0.01" className="h-10 w-48" {...register('amountPaid')} />
+              <Input id="amountPaid" type="number" step="1" className="h-10 w-48" {...register('amountPaid')} />
             </div>
           </div>
           )}

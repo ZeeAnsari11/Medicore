@@ -319,7 +319,7 @@ export function PurchaseDetailDialog({
                     <Input
                       type="number"
                       min="0"
-                      step="0.01"
+                      step="1"
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     />

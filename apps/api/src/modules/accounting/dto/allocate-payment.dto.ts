@@ -1,7 +1,7 @@
 import { IsEnum, IsNumber, IsPositive, IsString } from 'class-validator';
 import { InvoiceType } from '@medicore/shared-types';
 import { Transform } from 'class-transformer';
-import { toMoney } from '../../../common/money/whole-amount';
+import { toWhole } from '../../../common/money/whole-amount';
 
 export class AllocatePaymentDto {
   @IsEnum(InvoiceType)
@@ -12,6 +12,6 @@ export class AllocatePaymentDto {
 
   @IsNumber()
   @IsPositive()
-  @Transform(toMoney)
+  @Transform(toWhole)
   amount: number;
 }

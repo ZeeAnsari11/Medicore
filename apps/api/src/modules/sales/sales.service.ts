@@ -117,7 +117,7 @@ export function plannedFromItem(item: {
 
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
-import { moneyAmount, roundMoney, roundPrice } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, roundPrice, roundWhole } from '../../common/money/whole-amount';
 
 /** A sale price is usual when it is the product's TP, or what the customer paid for it last time; anything else is unusual. */
 export const isUnusualPrice = (price: number, tp: number, lastPaid?: number) =>
@@ -716,7 +716,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         const subtotal = planned.reduce((sum, l) => sum + l.lineSubtotal, 0);
         const discountTotal = planned.reduce((sum, l) => sum + l.lineDiscount, 0);
         const taxTotal = planned.reduce((sum, l) => sum + l.lineTax, 0);
-        const grandTotal = planned.reduce((sum, l) => sum + l.lineTotal, 0);
+        // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
+        const grandTotal = roundWhole(planned.reduce((sum, l) => sum + l.lineTotal, 0));
 
         // A pending order is numbered PO-{branch code}-000001 now; its invoice number is issued on
         // confirmation, so rejected orders never use one up.
@@ -760,7 +761,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
 
         // Frozen on the invoice: what the customer owed before this invoice existed.
         const previousBalance = customer
-          ? Math.max(await this.partyBalance.getCustomerBalance(tenantId, customer.id), 0)
+          ? roundWhole(Math.max(await this.partyBalance.getCustomerBalance(tenantId, customer.id), 0))
           : undefined;
 
         const [created] = await this.saleModel.create(
@@ -955,7 +956,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         const subtotal = planned.reduce((sum, l) => sum + l.lineSubtotal, 0);
         const discountTotal = planned.reduce((sum, l) => sum + l.lineDiscount, 0);
         const taxTotal = planned.reduce((sum, l) => sum + l.lineTax, 0);
-        const grandTotal = planned.reduce((sum, l) => sum + l.lineTotal, 0);
+        // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
+        const grandTotal = roundWhole(planned.reduce((sum, l) => sum + l.lineTotal, 0));
 
         sale.items = [...keptItems, ...newLines.map((l, i) => this.storedItem(l, newFlags[i]))] as typeof sale.items;
         sale.subtotal = subtotal;
@@ -1269,7 +1271,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         sale.subtotal = subtotal;
         sale.discountTotal = discountTotal;
         sale.taxTotal = taxTotal;
-        sale.grandTotal = subtotal - discountTotal + taxTotal;
+        sale.grandTotal = roundWhole(subtotal - discountTotal + taxTotal);
         await sale.save({ session });
       });
       return this.toSaleDetailResponse(await this.findOne(tenantId, branchId, id, null, true));
@@ -1811,7 +1813,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     }
     // Both are fixed when the invoice is created: the customer's balance then, and that plus the invoice amount.
     // Later payments and returns do not move them.
-    return { previous, accumulative: previous + sale.grandTotal };
+    // Shown as whole amounts, like the invoice total.
+    return { previous: roundWhole(previous), accumulative: roundWhole(previous) + sale.grandTotal };
   }
 
   /** What is left of the customer's advance, for an invoice that was paid from it; undefined for any other invoice. */
@@ -2081,7 +2084,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       paymentStatus: obj.paymentStatus,
       amountPaid: obj.amountPaid,
       advanceApplied: obj.advanceApplied ?? 0,
-      previousBalance: obj.previousBalance,
+      previousBalance: obj.previousBalance === undefined || obj.previousBalance === null ? obj.previousBalance : roundWhole(obj.previousBalance),
       returnedTotal: obj.returnedTotal ?? 0,
       refundedTotal: obj.refundedTotal ?? 0,
       returnStatus: obj.returnStatus ?? ReturnStatus.NONE,

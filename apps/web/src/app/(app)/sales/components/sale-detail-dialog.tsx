@@ -486,7 +486,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                       className="h-8"
                       type="number"
                       min="0"
-                      step="0.01"
+                      step="1"
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     />

@@ -148,10 +148,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 function amountError(raw: string, balance: number, differenceRaw = ''): string | undefined {
   const n = Number(raw);
   if (raw.trim() === '' || Number.isNaN(n) || n <= 0) return 'Enter an amount greater than 0';
-  if (round2(n) !== n && Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return 'Max 2 decimals';
+  if (!Number.isInteger(n)) return 'Enter a whole number';
   const d = differenceRaw.trim() === '' ? 0 : Number(differenceRaw);
   if (Number.isNaN(d) || d < 0) return 'Difference must be 0 or more';
-  if (round2(d) !== d && Math.abs(d * 100 - Math.round(d * 100)) > 1e-6) return 'Max 2 decimals';
+  if (!Number.isInteger(d)) return 'Enter a whole number';
   if (n + d > balance + 0.005)
     return d > 0 ? `Amount plus difference cannot exceed the balance of ${money(balance)}` : `Cannot exceed the balance of ${money(balance)}`;
   return undefined;
@@ -999,7 +999,7 @@ export default function CashReceiptPage() {
                 type="number"
                 inputMode="decimal"
                 min={0}
-                step="0.01"
+                step="1"
                 value={amountInput}
                 disabled={!selected || !selected.payable}
                 placeholder={selected && !selected.payable ? 'Already paid' : undefined}
@@ -1029,7 +1029,7 @@ export default function CashReceiptPage() {
                 type="number"
                 inputMode="decimal"
                 min={0}
-                step="0.01"
+                step="1"
                 value={differenceInput}
                 disabled={!selected || !selected.payable}
                 aria-label="Difference"
@@ -1222,7 +1222,7 @@ export default function CashReceiptPage() {
                     }}
                     type="number"
                     min={0}
-                    step="0.01"
+                    step="1"
                     className="ml-auto h-8 w-28 text-right"
                     value={r.amount}
                     aria-invalid={!!r.error}
@@ -1243,7 +1243,7 @@ export default function CashReceiptPage() {
                     <Input
                       type="number"
                       min={0}
-                      step="0.01"
+                      step="1"
                       aria-label="Row difference"
                       className="ml-auto h-8 w-24 text-right"
                       value={r.difference}
