@@ -35,7 +35,12 @@ export class LedgerReportsService {
     if (startDate || endDate) {
       const entryDate: Record<string, Date> = {};
       if (startDate) entryDate.$gte = new Date(startDate);
-      if (endDate) entryDate.$lte = new Date(endDate);
+      if (endDate) {
+        // A bare yyyy-mm-dd means the whole day.
+        const to = new Date(endDate);
+        if (endDate.length <= 10) to.setUTCHours(23, 59, 59, 999);
+        entryDate.$lte = to;
+      }
       match.entryDate = entryDate;
     }
 
