@@ -70,7 +70,7 @@ export function PartyLedgerPage({ config }: { config: PartyLedgerConfig }) {
 }
 
 function SummaryCard({ title, value, hint }: { title: string; value: number; hint?: string }) {
-  return <StatBox item={{ title, value, hint }} />;
+  return <StatBox item={{ title, value, hint, whole: true }} />;
 }
 
 function PartyLedgerContent({ config }: { config: PartyLedgerConfig }) {
