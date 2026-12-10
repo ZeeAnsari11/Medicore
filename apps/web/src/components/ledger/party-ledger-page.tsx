@@ -234,17 +234,29 @@ function PartyLedgerContent({ config }: { config: PartyLedgerConfig }) {
           <div className={listFetching ? 'opacity-70 transition-opacity' : 'transition-opacity'}>
             {balances.summary && (
               <div className="mb-4 space-y-3">
-                <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
                   <SummaryCard title="Opening balance" value={balances.summary.openingBalance} />
                   <SummaryCard title={config.billedLabel} value={balances.summary.billed} />
                   <SummaryCard title={config.settledLabel} value={balances.summary.settled} />
                   <SummaryCard title="Total returns" value={balances.summary.returns} />
+                  {balances.totals && (
+                    <SummaryCard
+                      title="Advance"
+                      value={balances.totals.advanceTotal}
+                      hint={`${config.accountLabel} ${money(balances.totals.partiesAccountTotal)} less this advance`}
+                    />
+                  )}
                   <SummaryCard
                     title="Closing balance"
                     value={balances.summary.closingBalance}
-                    hint={balances.summary.closingBalance >= 0 ? config.positiveHint : config.negativeHint}
+                    hint={`${balances.summary.closingBalance >= 0 ? config.positiveHint : config.negativeHint} · net of advance`}
                   />
                 </div>
+                {balances.totals && Math.abs(balances.totals.unattributed) >= 0.5 && (
+                  <p className="text-sm text-muted-foreground">
+                    {money(balances.totals.unattributed)} of {config.accountLabel} is not tied to any {config.singular.toLowerCase()}, so it is not in the closing balance.
+                  </p>
+                )}
               </div>
             )}
             <div className="rounded-lg border">
