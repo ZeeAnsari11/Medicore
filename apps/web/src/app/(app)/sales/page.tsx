@@ -54,7 +54,7 @@ const paymentVariant: Record<PaymentStatus, 'default' | 'secondary' | 'warning'>
   UNPAID: 'secondary',
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => Number(n.toPrecision(15));
 const netOf = (s: Sale) => round2(s.grandTotal - (s.returnedTotal ?? 0));
 // Same formula as the sale detail dialog's outstanding amount.
 const remainingOf = (s: Sale) => Math.max(round2(netOf(s) - (s.amountPaid - (s.refundedTotal ?? 0))), 0);

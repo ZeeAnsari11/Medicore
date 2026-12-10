@@ -21,16 +21,16 @@ describe('lineUnitCost', () => {
     expect(lineUnitCost({ purchasePrice: 425, discountPercent: 8 }, 0)).toBe(391);
   });
 
-  it('keeps up to 2 decimals, never padded: 8% off 430 is 395.6, 100 less 12.5% is 87.5', () => {
+  it('is not rounded: 8% off 430 is 395.6, 7.5% off 99.99 is 92.49075', () => {
     expect(lineUnitCost({ purchasePrice: 430, discountPercent: 8 })).toBe(395.6);
-    expect(lineUnitCost({ purchasePrice: 99.99, discountPercent: 7.5 })).toBe(92.49);
+    expect(lineUnitCost({ purchasePrice: 99.99, discountPercent: 7.5 })).toBe(92.49075);
     expect(lineUnitCost({ purchasePrice: 100, discountPercent: 12.5 })).toBe(87.5);
   });
 });
 
 describe('tpFromCp', () => {
-  it('is the TP whose CP at the branch percentage is the given CP: 361 at 15% is 424.71', () => {
-    expect(tpFromCp(361, 15)).toBe(424.71);
+  it('is the TP whose CP at the branch percentage is the given CP: 361 at 15% is 424.705882352941', () => {
+    expect(tpFromCp(361, 15)).toBe(424.705882352941);
   });
 
   it('is the CP itself when there is no percentage to work from', () => {

@@ -18,7 +18,7 @@ export const splitDiscountKey = (key: string) => {
   return { saleId, productId, batchId };
 };
 
-export const round2 = (n: number) => Math.round(n * 100) / 100;
+export const round2 = (n: number) => Number(n.toPrecision(15));
 
 /**
  * Discount given less the part on units the customer returned (taken pro-rata to the units returned). Only lines that

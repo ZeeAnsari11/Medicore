@@ -5,8 +5,8 @@ describe('spreadUnitCost', () => {
     expect(spreadUnitCost(100, 10, 0)).toBe(100);
   });
 
-  it('spreads the paid cost over paid and free units (pay for 10, get 11: 1000 / 11 is 90.91)', () => {
-    expect(spreadUnitCost(100, 10, 1)).toBe(90.91);
+  it('spreads the paid cost over paid and free units (pay for 10, get 11: 1000 / 11, not rounded)', () => {
+    expect(spreadUnitCost(100, 10, 1)).toBe(90.9090909090909);
   });
 
   it('keeps the cost when nothing was paid for', () => {

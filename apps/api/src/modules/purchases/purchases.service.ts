@@ -178,7 +178,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     const billed = totals[0]?.billed ?? 0;
     const paid = totals[0]?.paid ?? 0;
     const returned = totals[0]?.returned ?? 0;
-    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const r2 = (n: number) => Number(n.toPrecision(15));
     // Over every purchase matching the filters, not just this page.
     // Outstanding is what is still owed after returns: billed minus returned minus paid.
     return { items, total, page, limit, summary: { billed: r2(billed), paid: r2(paid), outstanding: r2(billed - returned - paid), returned: r2(returned) } };

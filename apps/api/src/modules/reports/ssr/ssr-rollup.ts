@@ -1,4 +1,4 @@
-export const round2 = (v: number) => Math.round(v * 100) / 100;
+export const round2 = (v: number) => Number(v.toPrecision(15));
 
 export const UNASSIGNED_VENDOR = '__unassigned_vendor__';
 export const NO_MANUFACTURER = '__no_manufacturer__';

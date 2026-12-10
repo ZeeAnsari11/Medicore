@@ -9,7 +9,7 @@ describe('minSalePrice', () => {
     expect(minSalePrice(391, true)).toBe(391);
   });
 
-  it('keeps up to 2 decimals for either', () => {
+  it('is not rounded for either', () => {
     expect(minSalePrice(390.6, true)).toBe(390.6);
     expect(minSalePrice(361, false)).toBe(382.66);
   });

@@ -22,14 +22,14 @@ export class CashReceiptRowDto {
   @IsString()
   invoiceId: string;
 
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber()
   @IsPositive()
   @Transform(toMoney)
   amount: number;
 
   /** Written off with the customer's agreement so the invoice is settled. */
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber()
   @Min(0)
   @Transform(toMoney)
   difference?: number;

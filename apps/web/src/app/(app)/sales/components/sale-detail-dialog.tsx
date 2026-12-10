@@ -59,7 +59,7 @@ const paymentVariant: Record<PaymentStatus, 'default' | 'secondary' | 'warning'>
 };
 
 function round2(value: number) {
-  return Math.round(value * 100) / 100;
+  return Number(value.toPrecision(15));
 }
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {

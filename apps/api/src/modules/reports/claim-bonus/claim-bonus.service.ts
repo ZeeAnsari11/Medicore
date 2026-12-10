@@ -30,7 +30,7 @@ import { BonusClaim, BonusClaimDocument } from './bonus-claim.schema';
 import { ClaimBonusQueryDto } from './claim-bonus.dto';
 import { allocateCovered, bonusKey, groupByManufacturer, netBonus, splitBonusKey, type BonusFlow } from './claim-bonus-rollup';
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => Number(n.toPrecision(15));
 
 interface Scope {
   tenantOid: Types.ObjectId;

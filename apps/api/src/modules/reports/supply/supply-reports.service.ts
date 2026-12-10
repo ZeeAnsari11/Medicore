@@ -38,7 +38,7 @@ const NO_CITY = 'No city';
 /** Cities A-Z with "No city" last. */
 const byCityName = (a: string, b: string) => (a === NO_CITY ? 1 : b === NO_CITY ? -1 : a.localeCompare(b));
 
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const round2 = (n: number) => Number(n.toPrecision(15));
 
 /** Everything both sheets are built from; one invoice with its customer, lines and previous balance. */
 interface SupplyInvoice {
