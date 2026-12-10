@@ -74,8 +74,8 @@ function printReport(
   const printDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-');
   const heads = Object.keys(rows[0] ?? {});
   const numeric = (v: Cell) => typeof v === 'number' || (typeof v === 'string' && /^-?[\d,]+(\.\d+)?%?$/.test(v.trim()));
-  // Whole numbers print with commas (1,16,407); decimals (a quantity like 2.5) and text are left as they are.
-  const show = (v: Cell) => esc(typeof v === 'number' && Number.isInteger(v) ? v.toLocaleString('en-IN') : v);
+  // Whole numbers print with commas (116,407); decimals (a quantity like 2.5) and text are left as they are.
+  const show = (v: Cell) => esc(typeof v === 'number' && Number.isInteger(v) ? v.toLocaleString('en-US') : v);
   // A column is right-aligned (header and every cell) when everything filled in it is a number; blank cells don't count.
   const numericColumns = new Set(
     heads.filter((h) => {

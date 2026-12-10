@@ -5,8 +5,8 @@ describe('wholeAmount', () => {
     expect(wholeAmount(1000)).toBe('1,000');
     expect(wholeAmount(1261.25)).toBe('1,261');
     expect(wholeAmount(1261.5)).toBe('1,262');
-    expect(wholeAmount(116407)).toBe('1,16,407');
-    expect(wholeAmount(1234567.4)).toBe('12,34,567');
+    expect(wholeAmount(116407)).toBe('116,407');
+    expect(wholeAmount(1234567.4)).toBe('1,234,567');
   });
 
   it('rounds negatives away from zero at .5 and never prints -0', () => {

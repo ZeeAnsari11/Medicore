@@ -1,6 +1,6 @@
-/** A money amount as a whole number, rounded normally (.5 and up goes up, -23.75 becomes -24), with lakh-style separators: "1,16,407", "1,261", never "1261.25". */
+/** A money amount as a whole number, rounded normally (.5 and up goes up, -23.75 becomes -24), with thousands separators: "116,407", "1,261", never "1261.25". */
 export function wholeAmount(value: number): string {
-  return roundWhole(value).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  return roundWhole(value).toLocaleString('en-US', { maximumFractionDigits: 0 });
 }
 
 /** A money amount rounded to a whole number for storage and arithmetic (a number, no separators, never -0). */
@@ -21,9 +21,9 @@ export const toPrice = ({ value }: { value: unknown }) => (typeof value === 'num
 /** A money amount rounded to at most 2 decimals for storage and arithmetic: 3.5 stays 3.5, 3 stays 3 (a number, never padded to "3.00", never -0). */
 export const roundMoney = roundPrice;
 
-/** A money amount for display with lakh-style separators and up to 2 decimals, never padded: "1,16,407", "1,261.25", "3.5". */
+/** A money amount for display with thousands separators and up to 2 decimals, never padded: "116,407", "1,261.25", "3.5". */
 export function moneyAmount(value: number): string {
-  return roundMoney(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return roundMoney(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 /** For `@Transform(toMoney)` on a money field of a request body: rounded to at most 2 decimals before it is validated and saved. */
