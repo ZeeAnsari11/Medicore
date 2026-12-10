@@ -99,7 +99,12 @@ export class LedgerReportsService {
       deletedAt: null,
     };
     if (branchId) match.branchId = new Types.ObjectId(branchId);
-    if (asOfDate) match.entryDate = { $lte: new Date(asOfDate) };
+    if (asOfDate) {
+      // A bare yyyy-mm-dd means the whole day, so entries made today are included in "as of today".
+      const to = new Date(asOfDate);
+      if (asOfDate.length <= 10) to.setUTCHours(23, 59, 59, 999);
+      match.entryDate = { $lte: to };
+    }
 
     const totals = await this.journalEntryModel.aggregate<{
       _id: string;
