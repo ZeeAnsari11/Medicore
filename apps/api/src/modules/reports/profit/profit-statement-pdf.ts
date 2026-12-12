@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { ProfitStatement } from '@medicore/shared-types';
 import { drawPageFooters, headerDate } from '../../../common/pdf/report-header';
-import { moneyAmount } from '../../../common/money/whole-amount';
+import { wholeAmount } from '../../../common/money/whole-amount';
 
 const GREEN = '#2e6b2e';
 const BLUE = '#3b78c4';
@@ -14,7 +14,7 @@ const ROW = 17;
 
 /** 1,235.5; negatives in brackets like the printed statement: (1,235). */
 export const statementMoney = (n: number): string => {
-  const text = moneyAmount(Math.abs(n));
+  const text = wholeAmount(Math.abs(n));
   return n <= -0.005 ? `(${text})` : text;
 };
 
