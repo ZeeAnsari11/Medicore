@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { AlertCircle, Boxes, Plus } from 'lucide-react';
-import { DateRangeFilter, StatCards } from '@/components/layout/stat-cards';
+import { DateRangeFilter } from '@/components/layout/stat-cards';
+import { wholeAmount } from '@/lib/whole-amount';
+import { useInventoryReport } from '@/hooks/use-reports';
 import { ReportButton } from '@/components/layout/report-button';
 import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
@@ -79,6 +81,7 @@ export default function InventoryPage() {
   const dated = !!(range.from || range.to);
   const { rollup, isLoading, error } = useInventory(selectedBranchId, undefined, range.from || undefined, range.to || undefined);
   const vendorsByProduct = useVendorSummary();
+  const { report } = useInventoryReport(selectedBranchId);
   const [stockFilter, setStockFilter] = useState<StockFilter>('all');
   // Expiring in X days (Configurations): the branch being looked at, or the main branch when all branches are shown.
   const { branches } = useBranches();
@@ -230,8 +233,10 @@ export default function InventoryPage() {
       <DateRangeFilter from={range.from} to={range.to} onChange={setRange} />
 
       {!isLoading && rollup.length > 0 && (
-        <StatCards
-          items={
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+            {[
+              ...(
             range.from
               ? [
                   { title: 'Opening stock', value: overview.opening, count: true, hint: `Start of ${range.from}` },
@@ -251,9 +256,21 @@ export default function InventoryPage() {
                         { title: 'Expired units', value: overview.expiredUnits, count: true, hint: 'Still on hand' },
                       ]),
                 ]
-          }
-          note={dated ? 'Stock is rebuilt from the stock movements. Expiry details only exist for today.' : undefined}
-        />
+          ),
+              ...(report ? [
+                { title: 'Stock value (cost)', value: report.summary.totalCostValue, whole: true },
+                { title: 'Stock value (trade)', value: report.summary.totalRetailValue, whole: true },
+              ] : []),
+            ].map((item) => (
+              <div key={item.title} className="rounded-md border p-3">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{item.title}</p>
+                <p className="text-lg font-semibold">{'whole' in item ? wholeAmount(item.value) : item.value}</p>
+                {'hint' in item && item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
+              </div>
+            ))}
+          </div>
+          {dated && <p className="mb-4 text-sm text-muted-foreground">Stock is rebuilt from the stock movements. Expiry details only exist for today. Stock values are as of now.</p>}
+        </>
       )}
 
       {isLoading ? (

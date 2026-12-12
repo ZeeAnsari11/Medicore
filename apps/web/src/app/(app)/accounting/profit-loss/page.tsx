@@ -27,7 +27,7 @@ import { useBranchFilter } from '@/hooks/use-branch-filter';
 import type { ProfitBreakdownRow, ProfitGroupBy } from '@medicore/shared-types';
 import { useProfitBreakdown, useProfitLoss } from '@/hooks/use-ledger-reports';
 import { ProfitStatementView } from './profit-statement-view';
-import { roundMoney, wholeAmount } from '@/lib/whole-amount';
+import { wholeAmount } from '@/lib/whole-amount';
 import { ReportButton } from '@/components/layout/report-button';
 import { useShownRows } from '@/hooks/use-shown-rows';
 
@@ -125,9 +125,9 @@ export default function ProfitLossPage() {
                 [group.column]: r.label,
                 Invoices: r.invoices,
                 Units: r.netUnits,
-                'Net sales': roundMoney(r.netSales),
-                Cost: roundMoney(r.cogs),
-                'Gross profit': roundMoney(r.grossProfit),
+                'Net sales': Math.round(r.netSales),
+                Cost: Math.round(r.cogs),
+                'Gross profit': Math.round(r.grossProfit),
                 Profit: profitPercent(r.grossProfit, r.netSales),
               }))}
             />
