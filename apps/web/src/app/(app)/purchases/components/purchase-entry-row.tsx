@@ -158,7 +158,8 @@ export function PurchaseEntryRow({
         purchasePrice: Number(draft.purchasePrice),
         // There is no separate sale price any more: the batch's selling price is the rate (TP) entered.
         sellingPrice: Number(draft.purchasePrice),
-        discountPercent: draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
+        // A TP-rate line with no Disc % carries the branch's percentage: it comes off the total as well as making the CP.
+        discountPercent: rateBasis === 'TP' ? (cpPercent > 0 ? cpPercent : undefined) : draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
         taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
       },
       editing?.key ?? null,
@@ -183,7 +184,7 @@ export function PurchaseEntryRow({
   const preview = lineTotal({
     quantity: Number(draft.quantity) || 0,
     purchasePrice: Number(draft.purchasePrice) || 0,
-    discountPercent: Number(draft.discountPercent) || 0,
+    discountPercent: rateBasis === 'TP' ? cpPercent : Number(draft.discountPercent) || 0,
     taxPercent: Number(draft.taxPercent) || 0,
   });
   const messages = Object.values(errors);

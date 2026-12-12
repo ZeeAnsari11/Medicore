@@ -94,15 +94,19 @@ function computeLine(
   rateBasis: 'TP' | 'CP',
   cpPercent: number,
 ): LineComputation {
+  // A TP-rate line with no Disc % takes the branch's percentage off the total, the same percentage that makes its CP, so the
+  // invoice, the payable and the stock value all agree. A CP-rate line only has the Disc % it was given.
+  const discountPercent = rateBasis === 'TP' && !((item.discountPercent ?? 0) > 0) ? cpPercent : (item.discountPercent ?? 0);
   // Rounded to 2 decimals at every step, so the invoice total is exactly the sum of its printed lines.
   const lineSubtotal = roundMoney(item.quantity * item.purchasePrice);
-  const lineDiscount = roundMoney(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+  const lineDiscount = roundMoney(lineSubtotal * (discountPercent / 100));
   const taxable = lineSubtotal - lineDiscount;
   const lineTax = roundMoney(taxable * ((item.taxPercent ?? 0) / 100));
   const unitCost = rateBasis === 'CP' ? roundPrice(item.purchasePrice) : lineUnitCost(item, cpPercent);
   const bonusQuantity = item.bonusQuantity ?? 0;
   return {
     ...item,
+    discountPercent: discountPercent > 0 ? discountPercent : item.discountPercent,
     bonusQuantity,
     receivedQty: item.quantity + bonusQuantity,
     batchCost: spreadUnitCost(unitCost, item.quantity, bonusQuantity),
