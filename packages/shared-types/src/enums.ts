@@ -164,6 +164,8 @@ export enum JournalEntrySourceType {
   BONUS_CLAIM = 'BONUS_CLAIM',
   /** Discount claimed back from a manufacturer: Dr Cash, Cr Discount Claimed. */
   DISCOUNT_CLAIM = 'DISCOUNT_CLAIM',
+  /** Stock price changed on the Adjust Stock form: Dr/Cr Inventory, Cr/Dr Stock Price Adjustments. */
+  STOCK_PRICE_ADJUSTMENT = 'STOCK_PRICE_ADJUSTMENT',
   MANUAL = 'MANUAL',
   OPENING_BALANCE = 'OPENING_BALANCE',
 }

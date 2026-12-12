@@ -9,7 +9,7 @@ import { BranchScopedRepository } from '../../common/database/branch-scoped.repo
 import { CreateBatchAdjustmentDto } from './dto/create-batch-adjustment.dto';
 import { StockMovementType } from '@medicore/shared-types';
 import { karachiDayEnd, karachiDayStart } from '../reports/ssr/tz';
-
+import { AccountingPostingService } from '../accounting/accounting-posting.service';
 /** Effect of a movement on sellable stock; WRITE_OFF never touched it, SET stores a level (not a delta). */
 const STOCK_SIGN: Partial<Record<StockMovementType, 1 | -1>> = {
   [StockMovementType.PURCHASE_IN]: 1,
@@ -29,6 +29,7 @@ export class BatchesService extends BranchScopedRepository<BatchDocument> {
     private readonly stockMovementModel: Model<StockMovementDocument>,
     @InjectModel(Product.name) private readonly productModel: Model<ProductDocument>,
     @InjectConnection() private readonly connection: Connection,
+    private readonly posting: AccountingPostingService,
   ) {
     super(batchModel);
   }
@@ -241,10 +242,23 @@ export class BatchesService extends BranchScopedRepository<BatchDocument> {
         if (dto.operation === 'set') {
           movementType = StockMovementType.ADJUSTMENT_SET;
           if (existing) {
+            const oldPrice = existing.purchasePrice ?? 0;
             existing.quantity = dto.quantity;
             if (dto.purchasePrice !== undefined) existing.purchasePrice = dto.purchasePrice;
             if (dto.sellingPrice !== undefined) existing.sellingPrice = dto.sellingPrice;
             batch = await existing.save({ session });
+            // A new purchase price re-values the stock still held: the ledger's Inventory follows it, labelled as coming from here.
+            if (dto.purchasePrice !== undefined && Math.abs(dto.purchasePrice - oldPrice) > 0.0001) {
+              await this.posting.postStockPriceAdjustmentEntry({
+                tenantId,
+                branchId,
+                batchId: String(batch._id),
+                description: `Adjust Stock: ${product.name} batch ${existing.batchNumber} cost ${oldPrice} -> ${dto.purchasePrice} on ${dto.quantity} units`,
+                amount: (dto.purchasePrice - oldPrice) * dto.quantity,
+                createdBy: userId,
+                session,
+              });
+            }
           } else {
             const [created] = await this.batchModel.create(
               [

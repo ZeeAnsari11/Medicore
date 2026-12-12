@@ -12,7 +12,7 @@ import { StockTransfersController } from './stock-transfers.controller';
 import { Branch, BranchSchema } from '../branches/schemas/branch.schema';
 import { TenantsModule } from '../tenants/tenants.module';
 import { SequenceModule } from '../../common/sequence/sequence.module';
-
+import { AccountingModule } from '../accounting/accounting.module';
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -24,6 +24,7 @@ import { SequenceModule } from '../../common/sequence/sequence.module';
     ]),
     SequenceModule,
     TenantsModule,
+    AccountingModule,
   ],
   providers: [BatchesService, BatchAllocationService, StockTransfersService],
   controllers: [InventoryController, StockTransfersController],

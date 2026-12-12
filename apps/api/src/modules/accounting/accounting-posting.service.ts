@@ -33,6 +33,7 @@ export type SystemAccountKey =
   | 'TAX_PAYABLE'
   | 'OWNER_CAPITAL'
   | 'OPENING_BALANCE_EQUITY'
+  | 'STOCK_PRICE_ADJUSTMENTS'
   | 'SALES_REVENUE'
   | 'COGS'
   | 'OPERATING_EXPENSES'
@@ -93,6 +94,8 @@ const DEFAULT_ACCOUNTS: DefaultAccountSpec[] = [
     name: 'Opening Balance Equity',
     type: AccountType.EQUITY,
   },
+  // The other side of a stock price change made on the Adjust Stock form: equity, so profit is not counted twice (the P&L already values stock at batch cost).
+  { systemKey: 'STOCK_PRICE_ADJUSTMENTS', code: '3200', name: 'Stock Price Adjustments', type: AccountType.EQUITY },
   { systemKey: 'SALES_REVENUE', code: '4000', name: 'Sales Revenue', type: AccountType.REVENUE },
   // What a vendor lets the business off at a cash payment (the Difference on a bulk purchase receipt).
   {
@@ -844,6 +847,43 @@ export class AccountingPostingService {
       sourceId: params.purchaseId,
       description: params.description,
       lines,
+      createdBy: params.createdBy,
+      session: params.session,
+    });
+  }
+
+  /**
+   * A batch's price changed on the Adjust Stock form: Inventory moves by the change in value of the stock still held,
+   * against Stock Price Adjustments, so the balance sheet stays in step with the batches.
+   */
+  async postStockPriceAdjustmentEntry(params: {
+    tenantId: string;
+    branchId: string;
+    batchId: string;
+    description: string;
+    /** New value of the stock held less its old value; negative when the price went down. */
+    amount: number;
+    createdBy: string;
+    session: ClientSession;
+  }): Promise<JournalEntryDocument | null> {
+    const amount = roundMoney(params.amount);
+    if (Math.abs(amount) < 0.005) return null;
+    const accounts = await this.ensureDefaultAccounts(params.tenantId, params.session);
+    const inventory = accounts.get('INVENTORY')!.id;
+    const adjustments = accounts.get('STOCK_PRICE_ADJUSTMENTS')!.id;
+    const up = amount > 0;
+    const abs = Math.abs(amount);
+    return this.postJournalEntry({
+      tenantId: params.tenantId,
+      branchId: params.branchId,
+      entryDate: new Date(),
+      sourceType: JournalEntrySourceType.STOCK_PRICE_ADJUSTMENT,
+      sourceId: params.batchId,
+      description: params.description,
+      lines: [
+        { accountId: inventory, debit: up ? abs : 0, credit: up ? 0 : abs, description: params.description },
+        { accountId: adjustments, debit: up ? 0 : abs, credit: up ? abs : 0, description: params.description },
+      ],
       createdBy: params.createdBy,
       session: params.session,
     });
