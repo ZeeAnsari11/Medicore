@@ -37,6 +37,7 @@
     "migrate:settle-walk-in-sales": "ts-node scripts/settle-walk-in-sales.ts",
     "migrate:walk-in-customers": "ts-node scripts/walk-in-customers.ts",
     "migrate:whole-invoice-totals": "ts-node scripts/whole-invoice-totals.ts",
+    "migrate:purchase-batch-cost-totals": "ts-node scripts/purchase-batch-cost-totals.ts",
     "migrate:general-receipt-numbers": "ts-node scripts/general-receipt-numbers.ts",
     "migrate:payment-numbers": "ts-node scripts/payment-numbers.ts",
     "migrate:payment-numbers-per-party": "ts-node scripts/payment-numbers-per-party.ts",
