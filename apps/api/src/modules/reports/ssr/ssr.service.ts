@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, PipelineStage, Types } from 'mongoose';
-import { PaymentMethod, ProductStatus, StockMovementType } from '@medicore/shared-types';
+import { PaymentMethod, ProductStatus, SaleStatus, StockMovementType } from '@medicore/shared-types';
 import { Sale, SaleDocument } from '../../sales/schemas/sale.schema';
 import { SaleReturn, SaleReturnDocument } from '../../accounting/schemas/sale-return.schema';
 import { Batch, BatchDocument } from '../../inventory/schemas/batch.schema';
@@ -868,7 +868,7 @@ export class SsrService {
       const base = { tenantId: ctx.tenantOid, ...(ctx.branchOid ? { branchId: ctx.branchOid } : {}), deletedAt: null };
       const productScope = ctx.productOids ? { productId: { $in: ctx.productOids } } : {};
       const [batchRows, moveRows] = await Promise.all([
-        this.batchModel.find({ ...base, ...productScope }).select('productId quantity'),
+        this.batchModel.find({ ...base, ...productScope }).select('productId quantity purchasePrice'),
         this.movementModel.aggregate<{
           _id: { b: string; t: StockMovementType; r?: string; w: boolean };
           qty: number;
@@ -893,7 +893,26 @@ export class SsrService {
         acc.fromNet += sign * r.qty;
         moves.set(r._id.b, acc);
       }
+      // Orders still awaiting processing have taken their stock out but are not sales yet: it still counts as ours.
+      const pendingByBatch = new Map<string, { closing: number; opening: number }>();
+      const pendingOrders = await this.saleModel
+        .find({ ...base, status: SaleStatus.PENDING, createdAt: { $lte: range.to } })
+        .select('items createdAt')
+        .lean();
+      for (const order of pendingOrders) {
+        const before = (order as unknown as { createdAt: Date }).createdAt < range.from;
+        for (const item of order.items) {
+          if (ctx.productOids && !ctx.productOids.some((p) => p.equals(item.productId))) continue;
+          for (const a of [...(item.batchAllocations ?? []), ...(item.bonusAllocations ?? [])]) {
+            const held = pendingByBatch.get(String(a.batchId)) ?? { closing: 0, opening: 0 };
+            held.closing += a.quantity;
+            if (before) held.opening += a.quantity;
+            pendingByBatch.set(String(a.batchId), held);
+          }
+        }
+      }
       stock = batchRows.map((b) => {
+        const held = pendingByBatch.get(b.id as string);
         const mv = moves.get(b.id as string);
         const w = (type: StockMovementType, ref?: string) =>
           Object.entries(mv?.within ?? {})
@@ -902,8 +921,10 @@ export class SsrService {
         return {
           productId: b.productId.toString(),
           batchId: b.id as string,
-          quantity: b.quantity - (mv?.afterNet ?? 0),
-          opening: b.quantity - (mv?.fromNet ?? 0),
+          quantity: b.quantity - (mv?.afterNet ?? 0) + (held?.closing ?? 0),
+          opening: b.quantity - (mv?.fromNet ?? 0) + (held?.opening ?? 0),
+          // Stock is valued at what its own batch cost, the same as the Profit & Loss statement and the ledger.
+          cpRate: b.purchasePrice ?? 0,
           // Pur Qty is net receipts: purchases, less purchase cancellations/returns, plus manual stock adjustments.
           purchased:
             w(StockMovementType.PURCHASE_IN) -
@@ -1020,7 +1041,6 @@ export class SsrService {
 
     for (const st of stock) {
       st.rate = products.get(st.productId)?.rate ?? 0;
-      st.cpRate = products.get(st.productId)?.cp ?? 0;
     }
 
     const cells = buildCells({

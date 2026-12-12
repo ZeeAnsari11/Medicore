@@ -7,7 +7,7 @@ import { StockMovement, StockMovementDocument } from '../inventory/schemas/stock
 import { SaleReturn, SaleReturnDocument } from '../accounting/schemas/sale-return.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { BatchesService } from '../inventory/batches.service';
-import { StockMovementType } from '@medicore/shared-types';
+import { SaleStatus, StockMovementType } from '@medicore/shared-types';
 import { NOT_PENDING } from '../sales/not-pending';
 import type {
   SalesReport,
@@ -321,11 +321,36 @@ export class ReportsService {
 
     const valueSummary = valueAgg[0] ?? { totalCostValue: 0, totalRetailValue: 0 };
 
+    // Orders still awaiting processing have taken their stock out but are not sales yet: it still counts as ours,
+    // exactly as in the Profit & Loss statement and the ledger.
+    const pendingOrders = await this.saleModel
+      .find({ ...batchMatch, status: SaleStatus.PENDING })
+      .select('items')
+      .lean();
+    const heldByBatch = new Map<string, number>();
+    for (const order of pendingOrders) {
+      for (const item of order.items) {
+        for (const a of [...(item.batchAllocations ?? []), ...(item.bonusAllocations ?? [])]) {
+          heldByBatch.set(String(a.batchId), (heldByBatch.get(String(a.batchId)) ?? 0) + a.quantity);
+        }
+      }
+    }
+    let heldCost = 0;
+    let heldRetail = 0;
+    if (heldByBatch.size > 0) {
+      const heldBatches = await this.batchModel.find({ _id: { $in: [...heldByBatch.keys()] } }).select('purchasePrice sellingPrice').lean();
+      for (const b of heldBatches) {
+        const qty = heldByBatch.get(String(b._id)) ?? 0;
+        heldCost += qty * (b.purchasePrice ?? 0);
+        heldRetail += qty * (b.sellingPrice ?? 0);
+      }
+    }
+
     return {
       summary: {
         totalItems: items.length,
-        totalCostValue: valueSummary.totalCostValue,
-        totalRetailValue: valueSummary.totalRetailValue,
+        totalCostValue: valueSummary.totalCostValue + heldCost,
+        totalRetailValue: valueSummary.totalRetailValue + heldRetail,
         lowStockCount: items.filter((i) => i.isLowStock).length,
         outOfStockCount: items.filter((i) => i.totalQuantity === 0).length,
       },
