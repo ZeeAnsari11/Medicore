@@ -2,9 +2,11 @@
 
 import {
   Badge,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@medicore/ui';
@@ -17,9 +19,12 @@ import { PAYMENT_METHOD_LABEL, formatAmount } from '../expense-utils';
 export function ExpenseDetailDialog({
   expense,
   onOpenChange,
+  onEdit,
 }: {
   expense: Expense | null;
   onOpenChange: (open: boolean) => void;
+  /** Present when the user may edit expenses; not offered for a difference written off on a cash receipt (edited on that receipt). */
+  onEdit?: (expense: Expense) => void;
 }) {
   const { branches } = useBranches();
   const fields: Array<[string, React.ReactNode]> = expense
@@ -80,6 +85,13 @@ export function ExpenseDetailDialog({
               </div>
             ))}
           </dl>
+        )}
+        {expense && onEdit && expense.source !== 'CASH_RECEIPT' && (
+          <DialogFooter>
+            <Button type="button" onClick={() => onEdit(expense)}>
+              Edit
+            </Button>
+          </DialogFooter>
         )}
       </DialogContent>
     </Dialog>

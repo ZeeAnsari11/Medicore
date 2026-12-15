@@ -1,4 +1,4 @@
-import { Building2, CreditCard, LayoutDashboard, Layers, Settings } from 'lucide-react';
+import { Building2, CreditCard, KeyRound, LayoutDashboard, Layers, Settings } from 'lucide-react';
 
 export const platformNavSections = [
   {
@@ -18,6 +18,11 @@ export const platformNavSections = [
         label: 'Subscriptions',
         href: '/platform/subscriptions',
         icon: CreditCard,
+      },
+      {
+        label: 'Licenses',
+        href: '/platform/licenses',
+        icon: KeyRound,
       },
       {
         label: 'Plans',

@@ -33,6 +33,8 @@ interface ReportButtonProps {
   totalColumns?: string[];
   /** Called to get the rows when they need to be fetched at click time (e.g. a paged list). */
   getRows?: () => Promise<Array<Record<string, Cell>>>;
+  /** Printout only: column headings to group the rows by, outer first (e.g. City then Territory), with a heading and a subtotal per group (those columns are not printed). */
+  groupBy?: string[];
 }
 
 const esc = (v: Cell) =>
@@ -68,11 +70,13 @@ function printReport(
   summary: Array<[string, Cell]> | undefined,
   rows: Array<Record<string, Cell>>,
   total: Record<string, Cell> | null,
+  groupBy?: string[],
+  totalColumns?: string[],
 ) {
   const win = window.open('', '_blank');
   if (!win) return;
   const printDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-');
-  const heads = Object.keys(rows[0] ?? {});
+  const heads = Object.keys(rows[0] ?? {}).filter((h) => !groupBy?.includes(h));
   const numeric = (v: Cell) => typeof v === 'number' || (typeof v === 'string' && /^-?[\d,]+(\.\d+)?%?$/.test(v.trim()));
   // Whole numbers print with commas (116,407); decimals (a quantity like 2.5) and text are left as they are.
   const show = (v: Cell) => esc(typeof v === 'number' && Number.isInteger(v) ? v.toLocaleString('en-US') : v);
@@ -85,6 +89,30 @@ function printReport(
       return filled.length > 0 && filled.every(numeric);
     }),
   );
+  const rowHtml = (r: Record<string, Cell>) => `<tr>${heads.map((h) => `<td${numericColumns.has(h) ? ' class="n"' : ''}>${show(r[h])}</td>`).join('')}</tr>`;
+  // Grouped: a heading per group (outer first), its rows or inner groups, then a subtotal row; groups in name order, blank last.
+  const build = (part: Array<Record<string, Cell>>, levels: string[], depth: number): string => {
+    if (levels.length === 0) return part.map(rowHtml).join('');
+    const [col, ...rest] = levels;
+    const groups = new Map<string, Array<Record<string, Cell>>>();
+    for (const r of part) {
+      const k = String(r[col] ?? '').trim();
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+    const names = [...groups.keys()].sort((x, y) => (x === '' ? 1 : y === '' ? -1 : x.localeCompare(y)));
+    return names
+      .map((k) => {
+        const rowsOf = groups.get(k)!;
+        const label = k || `No ${col.toLowerCase()}`;
+        const sub = totalsRow(rowsOf, totalColumns);
+        const subHtml = sub
+          ? `<tr class="gs">${heads.map((h, i) => `<td${numericColumns.has(h) ? ' class="n"' : ''}>${i === 0 ? esc(`${label} total`) : show(sub[h])}</td>`).join('')}</tr>`
+          : '';
+        return `<tr class="gh${depth}"><td colspan="${heads.length}">${esc(label)}</td></tr>${build(rowsOf, rest, depth + 1)}${subHtml}`;
+      })
+      .join('');
+  };
+  const bodyRows = groupBy?.length ? build(rows, groupBy, 0) : rows.map(rowHtml).join('');
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     body{font:12px/1.4 system-ui,sans-serif;margin:24px;color:#111}
     .biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:4px 0 14px}
@@ -97,6 +125,7 @@ function printReport(
     .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:12px}.sum div{border:1px solid #ccc;border-radius:4px;padding:6px 10px}
     .sum b{display:block;font-size:14px}.sum span{font-size:10px;text-transform:uppercase;color:#555}
     table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}
+    .gh0 td{font-weight:700;font-size:13px;text-transform:uppercase;padding-top:12px;border-bottom:1px solid #999}.gh1 td{font-weight:700;padding-top:8px;padding-left:16px}.gs td{font-weight:700;border-top:1px solid #999}
     tfoot td{font-weight:700;border-top:2px solid #999;border-bottom:none}
     th{background:#f3f4f6;font-size:11px}td.n,th.n{text-align:right;padding-left:18px}tr{break-inside:avoid}thead{display:table-header-group}
     .foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:10mm 10mm 18mm}}
@@ -109,7 +138,7 @@ function printReport(
     </div>
     ${summary?.length ? `<div class="sum">${summary.map(([k, v]) => `<div><span>${esc(k)}</span><b>${show(v)}</b></div>`).join('')}</div>` : ''}
     <table><thead><tr>${heads.map((h) => `<th${numericColumns.has(h) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r) => `<tr>${heads.map((h) => `<td${numericColumns.has(h) ? ' class="n"' : ''}>${show(r[h])}</td>`).join('')}</tr>`).join('')}</tbody>${total ? `<tfoot><tr>${heads.map((h) => `<td${numericColumns.has(h) || numeric(total[h]) ? ' class="n"' : ''}>${show(total[h])}</td>`).join('')}</tr></tfoot>` : ''}</table>
+    <tbody>${bodyRows}</tbody>${total ? `<tfoot><tr>${heads.map((h) => `<td${numericColumns.has(h) || numeric(total[h]) ? ' class="n"' : ''}>${show(total[h])}</td>`).join('')}</tr></tfoot>` : ''}</table>
     <div class="foot">${rows.length} row${rows.length === 1 ? '' : 's'} · Generated ${new Date().toLocaleString()}</div>
     <div class="pf"><span>${header.preparedBy ? `Prepared By: ${esc(header.preparedBy)}` : ''}</span><span>Print Date: ${esc(printDate)}</span><span></span></div>
     <script>window.onload=function(){window.print()}</script>
@@ -118,7 +147,7 @@ function printReport(
 }
 
 /** "Download Report": the rows as an Excel/CSV file or a printable PDF. */
-export function ReportButton({ title, rows, subtitle, info, summary, disabled, getRows, totalColumns }: ReportButtonProps) {
+export function ReportButton({ title, rows, subtitle, info, summary, disabled, getRows, totalColumns, groupBy }: ReportButtonProps) {
   const { user } = useAuth();
   const { branches } = useBranches();
   const { branchId } = useBranchFilter();
@@ -141,7 +170,7 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
       info: info ?? [],
       preparedBy: user?.username ?? '',
     };
-    printReport(title, header, typeof summary === 'function' ? summary(data) : summary, data, totalsRow(data, totalColumns));
+    printReport(title, header, typeof summary === 'function' ? summary(data) : summary, data, totalsRow(data, totalColumns), groupBy, totalColumns);
   };
   return (
     <DropdownMenu>

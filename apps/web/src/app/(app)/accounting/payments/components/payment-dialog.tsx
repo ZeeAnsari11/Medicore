@@ -1,5 +1,6 @@
 'use client';
 
+import { karachiToday } from '@/lib/karachi-day';
 import { useMemo, useState } from 'react';
 import { DraftNotice } from '@/components/layout/draft-notice';
 import { useDialogDraft } from '@/hooks/use-dialog-draft';
@@ -26,6 +27,7 @@ import { BranchField } from '@/components/branch-field';
 import { useBranchFieldValue } from '@/hooks/use-branch-field';
 import { useCustomers } from '@/hooks/use-customers';
 import { useVendors } from '@/hooks/use-vendors';
+import { useBranches } from '@/hooks/use-branches';
 import { useSales } from '@/hooks/use-sales';
 import { usePurchases } from '@/hooks/use-purchases';
 import { useAccounts } from '@/hooks/use-accounts';
@@ -46,7 +48,7 @@ interface PaymentDialogProps {
 const NON_PAYMENT_SYSTEM_KEYS = new Set(['ACCOUNTS_RECEIVABLE', 'INVENTORY', 'VENDOR_ADVANCES']);
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return karachiToday();
 }
 
 export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogProps) {
@@ -55,6 +57,7 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
   const branchId = branch.value || null;
   const { customers } = useCustomers(undefined, branchId);
   const { vendors } = useVendors(undefined, branchId);
+  const { branches } = useBranches();
   const { accounts } = useAccounts();
   const { create, isCreating, createError } = usePayments(branchId);
 
@@ -182,8 +185,14 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
 
   const canSubmit = partyId && amountNum > 0 && accountId && remainder >= -0.01;
 
+  // Lump-sum mode (Configurations > Vendor payment mode): with no bill ticked the server applies the payment to the vendor's open bills, oldest first.
+  const lumpSum =
+    partyType === PartyType.VENDOR &&
+    branches.find((b) => b.id === branchId)?.vendorPaymentMode === 'LUMP_SUM' &&
+    allocatedTotal < 0.005 &&
+    openInvoices.length > 0;
   // Money not tied to a bill is held as an advance; the saved description says so unless the user writes their own.
-  const isAdvance = !!partyId && amountNum > 0 && remainder > 0.005;
+  const isAdvance = !!partyId && amountNum > 0 && remainder > 0.005 && !lumpSum;
   const advanceLabel =
     allocatedTotal > 0.005
       ? `Includes advance of ${wholeAmount(remainder)}`
@@ -271,12 +280,19 @@ export function PaymentDialog({ partyType, open, onOpenChange }: PaymentDialogPr
             </div>
           )}
 
+          {lumpSum && amountNum > 0 && (
+            <div className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+              Lump-sum mode: <span className="font-semibold tabular-nums">{wholeAmount(amountNum)}</span> will be applied to this vendor&apos;s open
+              bills, oldest first; anything over what is owed is held as an advance. Tick bills below to choose them yourself instead.
+            </div>
+          )}
+
           {partyId && (
             <div className="space-y-2 rounded-md border p-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-medium">Allocate to open invoices (optional)</h4>
                 <Badge variant={remainder < -0.01 ? 'destructive' : 'outline'}>
-                  {remainder >= 0 ? `Remainder → advance: ${wholeAmount(remainder)}` : `Over-allocated by ${wholeAmount(Math.abs(remainder))}`}
+                  {remainder >= 0 ? (lumpSum ? 'Applied oldest first' : `Remainder → advance: ${wholeAmount(remainder)}`) : `Over-allocated by ${wholeAmount(Math.abs(remainder))}`}
                 </Badge>
               </div>
               {openInvoices.length === 0 ? (

@@ -95,6 +95,7 @@ export default function ExpensesPage() {
   const branchId = branchFilter.branchId;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [detail, setDetail] = useState<Expense | null>(null);
+  const [editing, setEditing] = useState<Expense | null>(null);
   // Opened from a link elsewhere (?open=<id>), e.g. an invoice's difference.
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -450,9 +451,14 @@ export default function ExpensesPage() {
       <Suspense fallback={null}>
         <OpenFromUrl onOpen={setOpenId} />
       </Suspense>
-      <ExpenseDetailDialog expense={detail} onOpenChange={(open) => !open && setDetail(null)} />
+      <ExpenseDetailDialog
+        expense={detail}
+        onOpenChange={(open) => !open && setDetail(null)}
+        onEdit={has('acc_expenses:update') ? (e) => { setDetail(null); setEditing(e); } : undefined}
+      />
 
       <ExpenseDialog open={dialogOpen} branchId={branchId} onOpenChange={setDialogOpen} />
+      <ExpenseDialog open={editing !== null} expense={editing ?? undefined} branchId={branchId} onOpenChange={(open) => !open && setEditing(null)} />
     </PageAccessGuard>
   );
 }

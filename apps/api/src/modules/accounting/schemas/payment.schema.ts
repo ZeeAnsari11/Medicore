@@ -96,6 +96,8 @@ export class Payment {
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
 
 PaymentSchema.index({ tenantId: 1, branchId: 1, paymentDate: -1 });
+// "All branches" lists filter by date only.
+PaymentSchema.index({ tenantId: 1, paymentDate: -1 });
 PaymentSchema.index({ tenantId: 1, partyType: 1, partyId: 1, paymentDate: -1 });
 PaymentSchema.index({ tenantId: 1, 'allocations.invoiceId': 1 });
 PaymentSchema.index({ tenantId: 1, partyType: 1, paymentSeq: 1 }, { unique: true, partialFilterExpression: { paymentSeq: { $type: 'number' } } });

@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { BranchesService } from './branches.service';
 import { CreateBranchDto } from './dto/create-branch.dto';
@@ -15,6 +16,9 @@ import { UpdateBranchDto } from './dto/update-branch.dto';
 import { UpdateBranchStatusDto } from './dto/update-branch-status.dto';
 import { UpdateBranchCpConfigDto } from './dto/update-branch-cp-config.dto';
 import { UpdateBranchExpiryConfigDto } from './dto/update-branch-expiry-config.dto';
+import { UpdateBranchInvoiceNotesDto } from './dto/update-branch-invoice-notes.dto';
+import { UploadBranchStampDto } from './dto/upload-branch-stamp.dto';
+import { UpdateBranchPaymentModeDto } from './dto/update-branch-payment-mode.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '@medicore/shared-types';
@@ -68,6 +72,52 @@ export class BranchesController {
     @Body() dto: UpdateBranchExpiryConfigDto,
   ) {
     const branch = await this.branchesService.setExpiryConfig(user.tenantId, id, dto.enabled, dto.days);
+    return this.branchesService.toBranchResponse(branch);
+  }
+
+  @RequirePermission('configurations:update')
+  @Patch(':id/payment-mode')
+  async setPaymentMode(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateBranchPaymentModeDto,
+  ) {
+    const branch = await this.branchesService.setVendorPaymentMode(user.tenantId, id, dto.mode);
+    return this.branchesService.toBranchResponse(branch);
+  }
+
+  @RequirePermission('configurations:update')
+  @Patch(':id/invoice-notes')
+  async setInvoiceNotes(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateBranchInvoiceNotesDto,
+  ) {
+    const branch = await this.branchesService.setInvoiceNotes(user.tenantId, id, dto);
+    return this.branchesService.toBranchResponse(branch);
+  }
+
+  @RequirePermission('configurations:read')
+  @Get(':id/stamp-image')
+  async getStamp(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return { dataUrl: await this.branchesService.getStampDataUrl(user.tenantId, id) };
+  }
+
+  @RequirePermission('configurations:update')
+  @Put(':id/stamp-image')
+  async setStamp(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UploadBranchStampDto,
+  ) {
+    const branch = await this.branchesService.setStampImage(user.tenantId, id, dto.dataUrl);
+    return this.branchesService.toBranchResponse(branch);
+  }
+
+  @RequirePermission('configurations:update')
+  @Delete(':id/stamp-image')
+  async removeStamp(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const branch = await this.branchesService.setStampImage(user.tenantId, id, null);
     return this.branchesService.toBranchResponse(branch);
   }
 

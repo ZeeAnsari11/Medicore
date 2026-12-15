@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { dayEnd, dayStart } from '../../common/time/karachi-time';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Account, AccountDocument } from './schemas/account.schema';
@@ -34,11 +35,10 @@ export class LedgerReportsService {
     if (branchId) match.branchId = new Types.ObjectId(branchId);
     if (startDate || endDate) {
       const entryDate: Record<string, Date> = {};
-      if (startDate) entryDate.$gte = new Date(startDate);
+      if (startDate) entryDate.$gte = dayStart(startDate);
       if (endDate) {
         // A bare yyyy-mm-dd means the whole day.
-        const to = new Date(endDate);
-        if (endDate.length <= 10) to.setUTCHours(23, 59, 59, 999);
+        const to = dayEnd(endDate);
         entryDate.$lte = to;
       }
       match.entryDate = entryDate;
@@ -106,8 +106,7 @@ export class LedgerReportsService {
     if (branchId) match.branchId = new Types.ObjectId(branchId);
     if (asOfDate) {
       // A bare yyyy-mm-dd means the whole day, so entries made today are included in "as of today".
-      const to = new Date(asOfDate);
-      if (asOfDate.length <= 10) to.setUTCHours(23, 59, 59, 999);
+      const to = dayEnd(asOfDate);
       match.entryDate = { $lte: to };
     }
 
@@ -193,10 +192,8 @@ export class LedgerReportsService {
       systemKey: { $in: ['CASH', 'BANK'] },
     });
     const cashIds = accounts.map((a) => a.id);
-    const from = startDate ? new Date(startDate) : undefined;
-    const to = endDate ? new Date(endDate) : undefined;
-    // A bare yyyy-mm-dd means the whole day.
-    if (to && endDate!.length <= 10) to.setUTCHours(23, 59, 59, 999);
+    const from = startDate ? dayStart(startDate) : undefined;
+    const to = endDate ? dayEnd(endDate) : undefined;
 
     const match: Record<string, unknown> = {
       tenantId: new Types.ObjectId(tenantId),
@@ -239,9 +236,7 @@ export class LedgerReportsService {
     endDate?: string,
   ): Promise<AccountingOverviewResponse> {
     // No dates: running balances to date. With dates: what moved within the range.
-    const to = endDate ? new Date(endDate) : undefined;
-    // A bare yyyy-mm-dd means the whole day.
-    if (to && endDate!.length <= 10) to.setUTCHours(23, 59, 59, 999);
+    const to = endDate ? dayEnd(endDate) : undefined;
     const accounts = await this.accountModel.find({
       tenantId: new Types.ObjectId(tenantId),
       systemKey: { $in: ['ACCOUNTS_RECEIVABLE', 'ACCOUNTS_PAYABLE', 'CASH', 'BANK'] },
@@ -260,7 +255,7 @@ export class LedgerReportsService {
       };
       if (branchId) match.branchId = new Types.ObjectId(branchId);
       if (startDate || to) {
-        match.entryDate = { ...(startDate && { $gte: new Date(startDate) }), ...(to && { $lte: to }) };
+        match.entryDate = { ...(startDate && { $gte: dayStart(startDate) }), ...(to && { $lte: to }) };
       }
       const [result] = await this.journalEntryModel.aggregate<{ debit: number; credit: number }>([
         { $match: match },

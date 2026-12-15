@@ -23,6 +23,7 @@ import { BRANCHES_QUERY_KEY, useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { CUSTOMERS_QUERY_KEY } from '@/hooks/use-customers';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
+import { InvoiceRemarksCard } from './components/invoice-remarks-card';
 
 interface InvoiceBalanceConfig {
   total: number;
@@ -76,6 +77,18 @@ export default function ConfigurationsPage() {
   const cp = useMutation({
     mutationFn: (dto: { enabled: boolean; percent: number }) =>
       apiFetch(`/branches/${branchId}/cp-config`, { method: 'PATCH', body: dto }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: BRANCHES_QUERY_KEY });
+      toast.success('Saved');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
+  });
+
+  // Vendor payment mode: invoice-wise by default; lump sum pays a vendor's open bills oldest first.
+  const paymentMode = branch?.vendorPaymentMode ?? 'INVOICE_WISE';
+  const payMode = useMutation({
+    mutationFn: (mode: 'INVOICE_WISE' | 'LUMP_SUM') =>
+      apiFetch(`/branches/${branchId}/payment-mode`, { method: 'PATCH', body: { mode } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: BRANCHES_QUERY_KEY });
       toast.success('Saved');
@@ -140,6 +153,30 @@ export default function ConfigurationsPage() {
             disabled={!canEdit || isLoading || isPending || !branchId}
             onCheckedChange={(v) => mutate(v)}
           />
+        </CardContent>
+      </Card>
+
+      <InvoiceRemarksCard branchId={branchId} branch={branch} canEdit={canEdit} />
+
+      <Card className="mt-4 lg:max-w-2xl">
+        <CardContent className="flex items-center justify-between gap-6 pt-4 sm:pt-6">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Vendor payment mode</p>
+            <p className="text-sm text-muted-foreground">
+              Invoice-wise: a vendor payment is applied only to the bills you choose. Lump sum: a payment with no bills chosen is applied to
+              the vendor&apos;s open bills, oldest first (e.g. 3,000 settles bills of 500, 1,000 and 1,500); anything over stays as an advance.
+              The vendor ledger shows it as one payment naming each bill it settled. You can switch at any time; payments already made are not changed.
+            </p>
+          </div>
+          <Select value={paymentMode} onValueChange={(v) => payMode.mutate(v as 'INVOICE_WISE' | 'LUMP_SUM')} disabled={!canEdit || !branchId || payMode.isPending}>
+            <SelectTrigger className="w-44" aria-label="Vendor payment mode">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="INVOICE_WISE">Invoice-wise</SelectItem>
+              <SelectItem value="LUMP_SUM">Lump sum</SelectItem>
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 

@@ -111,11 +111,15 @@ function SsrContent() {
 
   const { report, isLoading, isFetching, error } = useSsr(params, !rangeInvalid);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
+  // Ticked rows of the current view; the export carries only these (none ticked: everything).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  useEffect(() => setSelected(new Set()), [view]);
   const [drill, setDrill] = useState<{ id: string; label: string } | null>(null);
 
   // Exports include only the columns still ticked in the Columns menu.
   const exportParams = {
     ...params,
+    rowKeys: selected.size > 0 ? [...selected].join(',') : undefined,
     columns: report ? ssrColumnKeys(report).filter((k) => !hiddenCols.has(k)).join(',') : undefined,
   };
 
@@ -229,6 +233,8 @@ function SsrContent() {
             onPage={(p) => url.set({ page: p === 1 ? null : String(p) })}
             hidden={hiddenCols}
             onHiddenChange={setHiddenCols}
+            selected={selected}
+            onSelectedChange={setSelected}
           />
 
           <p className="text-xs text-muted-foreground">

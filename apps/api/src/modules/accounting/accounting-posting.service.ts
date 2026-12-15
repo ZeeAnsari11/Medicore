@@ -1007,6 +1007,94 @@ export class AccountingPostingService {
     await entry.save({ session });
   }
 
+  /**
+   * An expense edit: its own two-line entry (Dr expense account / Cr paid-from account) is rewritten in place, same entry
+   * and number, so every ledger, sheet and report shows the new figures and no reversal pair appears. Refused when the
+   * entry was reversed, removed or has a different shape.
+   */
+  async editExpenseEntryInPlace(
+    tenantId: string,
+    journalEntryId: string,
+    change: { expenseAccountId: string; paymentAccountId: string; amount: number; description: string; entryDate: Date },
+    session: ClientSession,
+  ): Promise<void> {
+    const entry = await this.journalEntryModel
+      .findOne({
+        _id: journalEntryId,
+        tenantId: new Types.ObjectId(tenantId),
+        sourceType: JournalEntrySourceType.EXPENSE,
+        status: JournalEntryStatus.POSTED,
+        deletedAt: null,
+      })
+      .session(session);
+    if (!entry) throw new ConflictException("This expense's ledger posting was already reversed or removed");
+    const debitLine = entry.lines.find((l) => l.debit > 0);
+    const creditLine = entry.lines.find((l) => l.credit > 0);
+    if (entry.lines.length !== 2 || !debitLine || !creditLine) {
+      throw new ConflictException("This expense's ledger posting cannot be edited in place");
+    }
+    debitLine.accountId = change.expenseAccountId;
+    debitLine.debit = change.amount;
+    debitLine.description = change.description;
+    creditLine.accountId = change.paymentAccountId;
+    creditLine.credit = change.amount;
+    creditLine.description = change.description;
+    entry.totalDebit = change.amount;
+    entry.totalCredit = change.amount;
+    entry.entryDate = change.entryDate;
+    entry.description = change.description;
+    entry.markModified('lines');
+    await entry.save({ session });
+  }
+
+  /**
+   * In-place edit of a lump-sum vendor payment's entry: the same entry and number, with the payable (bills paid) and advance
+   * (any excess) lines rewritten for the new amount and the cash line set to it.
+   */
+  async editVendorLumpEntry(
+    tenantId: string,
+    paymentId: string,
+    change: { amount: number; allocated: number; entryDate?: Date },
+    session: ClientSession,
+  ): Promise<void> {
+    const entry = await this.findLiveReceiptEntry(tenantId, paymentId, session, PartyType.VENDOR);
+    const cashLine = entry.lines.find((l) => l.credit > 0 && !l.partyId);
+    const partyLine = entry.lines.find((l) => l.debit > 0 && l.partyId);
+    if (!cashLine || !partyLine || entry.lines.some((l) => l.description === DIFFERENCE_LINE_DESCRIPTION)) {
+      throw new ConflictException("This payment's ledger posting cannot be edited in place");
+    }
+    const accounts = await this.ensureDefaultAccounts(tenantId, session);
+    const remainder = roundMoney(change.amount - change.allocated);
+    const lines: PostLineInput[] = [];
+    if (change.allocated > 0) {
+      lines.push({
+        accountId: accounts.get('ACCOUNTS_PAYABLE')!.id,
+        debit: change.allocated,
+        credit: 0,
+        partyType: PartyType.VENDOR,
+        partyId: partyLine.partyId,
+        description: 'Applied to bill(s)',
+      });
+    }
+    if (remainder > 0) {
+      lines.push({
+        accountId: accounts.get('VENDOR_ADVANCES')!.id,
+        debit: remainder,
+        credit: 0,
+        partyType: PartyType.VENDOR,
+        partyId: partyLine.partyId,
+        description: 'Unapplied — vendor advance/prepayment',
+      });
+    }
+    lines.push({ accountId: cashLine.accountId, debit: 0, credit: change.amount, description: 'Payment made' });
+    entry.lines = lines as typeof entry.lines;
+    entry.totalDebit = change.amount;
+    entry.totalCredit = change.amount;
+    if (change.entryDate) entry.entryDate = change.entryDate;
+    entry.markModified('lines');
+    await entry.save({ session });
+  }
+
   /** Takes a cash-receipt payment's entry out of the ledger (soft delete); see `editReceiptPaymentEntry`. */
   async removeReceiptPaymentEntry(
     tenantId: string,

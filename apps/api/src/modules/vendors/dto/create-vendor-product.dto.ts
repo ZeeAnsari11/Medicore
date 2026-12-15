@@ -11,10 +11,12 @@ export class AddProductVendorDto {
   @IsOptional()
   vendorSku?: string;
 
+  /** Optional: left out, it is set from the CP of the first purchase from this vendor. */
+  @IsOptional()
   @IsNumber()
   @Min(0)
   @Transform(toMoney)
-  purchasePrice: number;
+  purchasePrice?: number;
 
   @IsBoolean()
   @IsOptional()

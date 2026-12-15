@@ -1,5 +1,6 @@
 'use client';
 
+import { karachiToday } from '@/lib/karachi-day';
 import { useMemo, useState } from 'react';
 import { DraftNotice } from '@/components/layout/draft-notice';
 import { useDialogDraft } from '@/hooks/use-dialog-draft';
@@ -36,7 +37,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import type { AssetSource, FixedAsset, FundsAccount } from '@medicore/shared-types';
 import { moneyAmount } from '@/lib/whole-amount';
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => karachiToday();
 const money = (n: number) => moneyAmount(n);
 const num = (v: string) => (v === '' ? 0 : Number(v));
 const sourceLabel: Record<AssetSource, string> = { CASH: 'Paid from Cash', BANK: 'Paid from Bank', EXISTING: 'Already owned' };

@@ -44,6 +44,45 @@ export class CashPaymentRowDto {
   reference?: string;
 }
 
+export class LumpEntryDto {
+  @IsMongoId()
+  vendorId: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  @Transform(toWhole)
+  amount: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  reference?: string;
+}
+
+/** Lump-sum mode: one amount per vendor, each applied to that vendor's open bills oldest first; all saved as one transaction. */
+export class CreateLumpCashPaymentDto {
+  @IsOptional()
+  @IsMongoId()
+  branchId?: string;
+
+  @IsUUID()
+  batchId: string;
+
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
+  @IsEnum(PaymentMethod)
+  method: PaymentMethod;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => LumpEntryDto)
+  entries: LumpEntryDto[];
+}
+
 export class CreateCashPaymentDto {
   @IsOptional()
   @IsMongoId()

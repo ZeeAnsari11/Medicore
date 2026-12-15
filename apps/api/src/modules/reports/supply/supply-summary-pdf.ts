@@ -86,10 +86,13 @@ export function buildSupplySummaryPdf(report: SupplySummaryReport): PDFKit.PDFDo
         cell(doc, drCr(r.total), X.total, y, W.total, 'right');
         // Received is filled in for invoices paid from advance; otherwise (and for returns) blank lines to write on.
         doc.save();
+        // Received and Return each have a write-in line on every row, side by side on the row's text baseline (7.5 pt Helvetica
+        // puts it about 5.4 pt below the row top, so the line is drawn just under it, like an underscore); a received amount (invoices paid from advance) is printed on its line.
+        const lineY = y + 6.3;
         doc.strokeColor('#000').lineWidth(0.5);
-        if (r.received) cell(doc, money(r.received), X.recv, y, W.recv, 'right');
-        else doc.moveTo(X.recv + 4, y + ROW - 2).lineTo(X.recv + W.recv - 2, y + ROW - 2).stroke();
-        doc.moveTo(X.ret + 4, y + ROW - 2).lineTo(X.ret + W.ret, y + ROW - 2).stroke();
+        if (r.received) cell(doc, money(r.received), X.recv, y, W.recv - 6, 'right');
+        doc.moveTo(X.recv + 4, lineY).lineTo(X.recv + W.recv - 2, lineY).stroke();
+        doc.moveTo(X.ret + 4, lineY).lineTo(X.ret + W.ret - 2, lineY).stroke();
         doc.restore();
         y += ROW;
       }

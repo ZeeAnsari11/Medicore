@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { dayEnd, dayStart, karachiDayOf } from '../../common/time/karachi-time';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Sale, SaleDocument } from '../sales/schemas/sale.schema';
@@ -19,9 +20,9 @@ function resolveDateRange(
   startDateStr?: string,
   endDateStr?: string,
 ): { startDate: Date; endDate: Date } {
-  const endDate = endDateStr ? new Date(endDateStr) : new Date();
+  const endDate = endDateStr ? dayEnd(endDateStr) : new Date();
   const startDate = startDateStr
-    ? new Date(startDateStr)
+    ? dayStart(startDateStr)
     : new Date(endDate.getTime() - 30 * 24 * 60 * 60 * 1000);
   return { startDate, endDate };
 }
@@ -64,7 +65,7 @@ export class ReportsService {
           { $match: match },
           {
             $group: {
-              _id: { $dateToString: { format: '%Y-%m-%d', date: '$saleDate' } },
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$saleDate', timezone: '+05:00' } },
               revenue: { $sum: '$grandTotal' },
               transactions: { $sum: 1 },
             },
@@ -167,7 +168,7 @@ export class ReportsService {
     const returnedByProduct = new Map<string, { productName: string; revenue: number; quantity: number }>();
     for (const ret of returns) {
       if (voided.has(String(ret.saleId))) continue;
-      const day = new Date(ret.returnDate).toISOString().slice(0, 10);
+      const day = karachiDayOf(new Date(ret.returnDate));
       trendByDate.set(day, (trendByDate.get(day) ?? 0) - (ret.total ?? 0));
       summary.totalRevenue -= ret.total ?? 0;
       for (const item of ret.items) {
@@ -300,7 +301,7 @@ export class ReportsService {
       {
         $group: {
           _id: {
-            date: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+            date: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: '+05:00' } },
             type: '$type',
           },
           quantity: { $sum: '$quantity' },

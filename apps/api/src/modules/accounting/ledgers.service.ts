@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { dayEnd, dayStart } from '../../common/time/karachi-time';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, PipelineStage, Types } from 'mongoose';
 import { Account, AccountDocument } from './schemas/account.schema';
@@ -32,7 +33,7 @@ import type {
 } from '@medicore/shared-types';
 import { LedgerQueryDto, PartyBalancesQueryDto } from './dto/ledger-query.dto';
 import { DIFFERENCE_LINE_DESCRIPTION } from './difference';
-import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
+import { moneyAmount, roundMoney, wholeAmount } from '../../common/money/whole-amount';
 
 /** A single export may not exceed this many rows; ask the user to narrow the period instead. */
 export const EXPORT_ROW_CAP = 20000;
@@ -68,15 +69,13 @@ const signed = (dir: Direction, debit: number, credit: number) =>
   dir === 'debit' ? debit - credit : credit - debit;
 
 function parseFrom(value?: string): Date | null {
-  return value ? new Date(value) : null;
+  return value ? dayStart(value) : null;
 }
 
 /** A bare yyyy-mm-dd covers the whole day. */
 function parseTo(value?: string): Date | null {
   if (!value) return null;
-  const to = new Date(value);
-  if (value.length <= 10) to.setUTCHours(23, 59, 59, 999);
-  return to;
+  return dayEnd(value);
 }
 
 const money2 = (n: number) => moneyAmount(n);
@@ -135,7 +134,9 @@ function documentTypeLabel(
 
 /** What a payment row says: the invoice(s) it was made against and, if typed, its reference. The PMT- number is in the document column. */
 function paymentDescription(kind: Kind, links: PaymentLinks): string {
-  const numbers = links.invoices.map((i) => i.number).join(', ');
+  // A vendor payment settling several bills (a lump sum) names the amount applied to each: "PO-1 (500), PO-2 (1,000), PO-3 (1,500)".
+  const withAmounts = kind === 'VENDOR' && links.invoices.length > 1;
+  const numbers = links.invoices.map((i) => (withAmounts ? `${i.number} (${wholeAmount(i.amount)})` : i.number)).join(', ');
   const base = numbers
     ? `Against ${kind === 'CUSTOMER' ? 'invoice' : 'purchase'} ${numbers}`
     : kind === 'CUSTOMER'
@@ -612,9 +613,8 @@ export class LedgersService {
 
   /** Query dates as Date bounds; a bare yyyy-mm-dd end covers the whole day. */
   private boundsOf(fromStr?: string, toStr?: string): { from?: Date; to?: Date } {
-    const from = fromStr ? new Date(fromStr) : undefined;
-    const to = toStr ? new Date(toStr) : undefined;
-    if (to && toStr!.length <= 10) to.setUTCHours(23, 59, 59, 999);
+    const from = fromStr ? dayStart(fromStr) : undefined;
+    const to = toStr ? dayEnd(toStr) : undefined;
     return { from, to };
   }
 

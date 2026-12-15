@@ -1,3 +1,4 @@
+import { CachedGet } from '../../common/cache/cached-get.decorator';
 import {
   BadRequestException,
   Body,
@@ -29,6 +30,7 @@ export class PurchasesController {
   constructor(private readonly purchasesService: PurchasesService) {}
 
   @RequirePermission('purchases:read')
+  @CachedGet(30)
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListPurchasesQueryDto) {
     const scope = resolveBranchScope(user, query.branchId);
@@ -43,6 +45,7 @@ export class PurchasesController {
   @RequirePermission('purchases:read', 'purchases:create')
   /** The advance paid to this vendor and not yet spent: what the purchase form offers to apply to a new bill. */
   @RequirePermission('purchases:create')
+  @CachedGet(30)
   @Get('vendor-advance/:vendorId')
   async vendorAdvance(
     @CurrentUser() user: AuthenticatedUser,
@@ -53,6 +56,7 @@ export class PurchasesController {
     return { advanceBalance: await this.purchasesService.getVendorAdvance(user.tenantId, scope, vendorId) };
   }
 
+  @CachedGet(30)
   @Get('last-price')
   async lastPrice(
     @CurrentUser() user: AuthenticatedUser,
@@ -67,6 +71,7 @@ export class PurchasesController {
   }
 
   @RequirePermission('purchases:read')
+  @CachedGet(30)
   @Get(':id')
   async findOne(
     @CurrentUser() user: AuthenticatedUser,
@@ -79,6 +84,7 @@ export class PurchasesController {
   }
 
   @RequirePermission('purchases:read')
+  @CachedGet(30)
   @Get(':id/payments')
   async listPayments(
     @CurrentUser() user: AuthenticatedUser,
@@ -128,6 +134,7 @@ export class PurchasesController {
   }
 
   @RequirePermission('purchases:read')
+  @CachedGet(30)
   @Get(':id/returns')
   async listReturns(
     @CurrentUser() user: AuthenticatedUser,

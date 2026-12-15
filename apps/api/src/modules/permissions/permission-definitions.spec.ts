@@ -133,9 +133,9 @@ describe('role editor menu layout', () => {
     expect(MODULE_DEFINITIONS.find((m) => m.key === 'skip_process_order')?.group).toBe('Operations');
   });
 
-  it('shows TP / CP / RP as its own menu on Sales, and only that action is flagged', () => {
+  it('shows TP / CP / RP and Edit / return invoices as their own menus on Sales, and only those actions are flagged', () => {
     const flagged = MODULE_DEFINITIONS.flatMap((m) => m.actions.filter((a) => a.menu).map((a) => `${m.key}:${a.key}`));
-    expect(flagged).toEqual(['sales:view_prices']);
+    expect(flagged).toEqual(['sales:edit_return', 'sales:view_prices']);
     expect(MODULE_DEFINITIONS.find((m) => m.key === 'sales')?.actions.find((a) => a.key === 'view_prices')?.menu).toBe(
       'Show TP / CP / RP on sale',
     );

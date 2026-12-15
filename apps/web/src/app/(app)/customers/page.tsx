@@ -12,7 +12,9 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   DataTable,
+  Input,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -33,7 +35,10 @@ import type { Customer } from '@medicore/shared-types';
 type DialogMode = 'create' | 'edit' | null;
 
 export default function CustomersPage() {
-  const { customers, isLoading, error, delete: deleteCustomer, isDeleting } = useCustomers();
+  // Balances as they stood at the end of this day (empty: today).
+  const [asOf, setAsOf] = useState('');
+  const [search, setSearch] = useState('');
+  const { customers, isLoading, error, delete: deleteCustomer, isDeleting } = useCustomers(undefined, undefined, asOf || undefined);
   const router = useRouter();
   const { has } = usePermissions();
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
@@ -56,14 +61,31 @@ export default function CustomersPage() {
     () => merged(locations.territories.filter((t) => t.isActive).map((t) => t.name), distinct((c) => c.territory)),
     [customers, locations.territories], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const visible = useMemo(
-    () =>
-      customers.filter(
-        (c) => (cities.length === 0 || cities.includes(c.city?.trim() ?? '')) && (territories.length === 0 || territories.includes(c.territory?.trim() ?? '')),
-      ),
-    [customers, cities, territories],
-  );
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return customers.filter(
+      (c) =>
+        (cities.length === 0 || cities.includes(c.city?.trim() ?? '')) &&
+        (territories.length === 0 || territories.includes(c.territory?.trim() ?? '')) &&
+        (!q ||
+          [c.name, c.code, c.phone, c.address, c.city, c.territory, c.customerNumber]
+            .some((v) => v !== undefined && v !== null && String(v).toLowerCase().includes(q))),
+    );
+  }, [customers, cities, territories, search]);
   const shown = useShownRows(visible);
+  // Ticked customers: the report carries only these (none ticked means every customer shown).
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const toggleTick = useCallback(
+    (id: string) =>
+      setTicked((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const reportRows = ticked.size > 0 ? shown.rows.filter((c) => ticked.has(c.id)) : shown.rows;
   const boxes = [
     ['Customers', String(shown.rows.length)],
     ['Total sold', wholeAmount(shown.rows.reduce((n, c) => n + (c.totalSold ?? 0), 0))],
@@ -97,6 +119,20 @@ export default function CustomersPage() {
 
   const columns = useMemo<ColumnDef<Customer>[]>(
     () => [
+      {
+        id: 'select',
+        header: '',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div onClick={(e) => e.stopPropagation()}>
+            <Checkbox
+              aria-label={`Include ${row.original.name} in the report`}
+              checked={ticked.has(row.original.id)}
+              onCheckedChange={() => toggleTick(row.original.id)}
+            />
+          </div>
+        ),
+      },
       { id: 'customerNumber', header: 'ID', accessorFn: (c) => c.customerNumber ?? 0, cell: ({ getValue }) => (getValue() as number) || '—' },
       { accessorKey: 'name', header: 'Name' },
       { id: 'branch', header: 'Branch', accessorFn: (c) => branches.find((b) => b.id === c.branchId)?.name ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
@@ -109,11 +145,6 @@ export default function CustomersPage() {
       { id: 'address', header: 'Address', accessorFn: (c) => c.address ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       { id: 'territory', header: 'Territory', accessorFn: (c) => c.territory ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
       { id: 'city', header: 'City', accessorFn: (c) => c.city ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
-      {
-        accessorKey: 'isDealer',
-        header: 'Type',
-        cell: ({ getValue }) => (getValue() ? <Badge variant="outline">Dealer</Badge> : 'Retail'),
-      },
       {
         accessorKey: 'outstandingBalance',
         header: 'Outstanding',
@@ -155,26 +186,27 @@ export default function CustomersPage() {
         ),
       },
     ],
-    [has, isDeleting, handleDelete, branches],
+    [has, isDeleting, handleDelete, branches, ticked, toggleTick],
   );
 
   return (
     <PageAccessGuard requires="customers:read">
       <PageHeader
         report={<ReportButton
-          title="Customers"
+          title="Customer Balances"
+          subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined}
           info={[`City: ${cities.length ? cities.join(', ') : 'All'}`, `Territory: ${territories.length ? territories.join(', ') : 'All'}`]}
-          totalColumns={['Outstanding']}
-          rows={shown.rows.map((c) => ({
-            Name: c.name,
-            ID: c.customerNumber ?? '',
-            Code: c.code ?? '',
-            Phone: c.phone ?? '',
-            Territory: c.territory ?? '',
-            City: c.city ?? '',
+          totalColumns={['Balance']}
+          groupBy={['City', 'Territory']}
+          rows={reportRows.map((c) => ({
+            'A/C Code': c.code ?? c.customerNumber ?? '',
+            Description: c.name,
             Address: c.address ?? '',
-            Type: c.isDealer ? 'Dealer' : 'Retail',
-            Outstanding: wholeAmount(c.outstandingBalance ?? 0),
+            Phone: c.phone ?? '',
+            'Last Sale': c.lastSaleNumber ?? '',
+            Balance: wholeAmount(c.outstandingBalance ?? 0),
+            City: c.city ?? '',
+            Territory: c.territory ?? '',
           }))}
         />}
         title="Customers"
@@ -202,7 +234,12 @@ export default function CustomersPage() {
         <EmptyState icon={Users} title="No customers yet" description="Add a customer to start recording sales" />
       ) : (
         <>
-            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <DataTable
+          rowsPerPageInline
+          hideClearFilters
+          search={{ value: search, onChange: setSearch }}
+          belowFilters={
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               {boxes.map(([label, value]) => (
                 <div key={label} className="rounded-md border p-3">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
@@ -210,7 +247,7 @@ export default function CustomersPage() {
                 </div>
               ))}
             </div>
-        <DataTable
+          }
           defaultHiddenColumns={['code']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
@@ -219,12 +256,30 @@ export default function CustomersPage() {
             <div className="flex flex-wrap gap-2">
               <MultiSelect label="City" allLabel="All cities" options={cityOptions} value={cities} onChange={setCities} />
               <MultiSelect label="Territory" allLabel="All territories" options={territoryOptions} value={territories} onChange={setTerritories} />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={search === '' && cities.length === 0 && territories.length === 0 && !asOf}
+                onClick={() => {
+                  setSearch('');
+                  setCities([]);
+                  setTerritories([]);
+                  setAsOf('');
+                }}
+              >
+                Clear filters
+              </Button>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Balance as of</span>
+                <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label="Balance as of date" />
+              </div>
             </div>
           }
-          filtersActive={cities.length > 0 || territories.length > 0}
+          filtersActive={cities.length > 0 || territories.length > 0 || !!asOf}
           onClearFilters={() => {
             setCities([]);
             setTerritories([]);
+            setAsOf('');
           }}
           searchPlaceholder="Search customers..."
           onRowClick={(row) => has('customers:update') && !row.isWalkIn && handleOpenEdit(row.id)}

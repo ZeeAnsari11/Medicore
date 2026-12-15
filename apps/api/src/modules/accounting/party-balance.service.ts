@@ -84,19 +84,21 @@ export class PartyBalanceService {
    * One-query balance lookup for every customer at once (keyed by customerId),
    * for list views where a per-row ledger aggregation would be N+1.
    */
-  async getAllCustomerBalances(tenantId: string): Promise<Record<string, number>> {
-    return this.getAllPartyAccountBalances(tenantId, 'ACCOUNTS_RECEIVABLE', 'debitMinusCredit');
+  async getAllCustomerBalances(tenantId: string, asOf?: Date): Promise<Record<string, number>> {
+    return this.getAllPartyAccountBalances(tenantId, 'ACCOUNTS_RECEIVABLE', 'debitMinusCredit', asOf);
   }
 
   /** Same as {@link getAllCustomerBalances}, for vendors against Accounts Payable. */
-  async getAllVendorBalances(tenantId: string): Promise<Record<string, number>> {
-    return this.getAllPartyAccountBalances(tenantId, 'ACCOUNTS_PAYABLE', 'creditMinusDebit');
+  async getAllVendorBalances(tenantId: string, asOf?: Date): Promise<Record<string, number>> {
+    return this.getAllPartyAccountBalances(tenantId, 'ACCOUNTS_PAYABLE', 'creditMinusDebit', asOf);
   }
 
   private async getAllPartyAccountBalances(
     tenantId: string,
     systemKey: string,
     direction: 'debitMinusCredit' | 'creditMinusDebit',
+    /** Only entries dated up to this moment count (the balance as of that day); omitted means everything. */
+    asOf?: Date,
   ): Promise<Record<string, number>> {
     const account = await this.accountModel.findOne({
       tenantId: new Types.ObjectId(tenantId),
@@ -114,8 +116,11 @@ export class PartyBalanceService {
           tenantId: new Types.ObjectId(tenantId),
           status: { $in: LEDGER_VISIBLE_STATUSES },
           deletedAt: null,
+          ...(asOf ? { entryDate: { $lte: asOf } } : {}),
         },
       },
+      // Same filter before the unwind, so the {tenantId, lines.accountId, entryDate} index narrows the entries first.
+      { $match: { 'lines.accountId': account.id } },
       { $unwind: '$lines' },
       { $match: { 'lines.accountId': account.id, 'lines.partyId': { $ne: null } } },
       {

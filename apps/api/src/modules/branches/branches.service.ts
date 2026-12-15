@@ -111,6 +111,46 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     return branch.save();
   }
 
+  async setVendorPaymentMode(tenantId: string, id: string, mode: 'INVOICE_WISE' | 'LUMP_SUM') {
+    const branch = await this.findById(tenantId, id);
+    if (!branch) throw new NotFoundException('Branch not found');
+    branch.vendorPaymentMode = mode;
+    return branch.save();
+  }
+
+  /** Notes and stamp wording. Only what was sent changes; an empty string clears it. */
+  async setInvoiceNotes(tenantId: string, id: string, dto: { invoiceNotes?: string; invoiceRemarks?: string; invoiceNotes2?: string; stampTitle?: string; stampName?: string }) {
+    const branch = await this.findById(tenantId, id);
+    if (!branch) throw new NotFoundException('Branch not found');
+    if (dto.invoiceNotes !== undefined) branch.invoiceNotes = dto.invoiceNotes;
+    if (dto.invoiceRemarks !== undefined) branch.invoiceRemarks = dto.invoiceRemarks;
+    if (dto.invoiceNotes2 !== undefined) branch.invoiceNotes2 = dto.invoiceNotes2;
+    if (dto.stampTitle !== undefined) branch.stampTitle = dto.stampTitle;
+    if (dto.stampName !== undefined) branch.stampName = dto.stampName;
+    return branch.save();
+  }
+
+  async setStampImage(tenantId: string, id: string, dataUrl: string | null) {
+    const branch = await this.findById(tenantId, id);
+    if (!branch) throw new NotFoundException('Branch not found');
+    if (dataUrl === null) {
+      branch.stampImage = undefined;
+      branch.stampImageType = undefined;
+    } else {
+      const [, type, base64] = /^data:(image\/(?:jpeg|png));base64,(.+)$/.exec(dataUrl)!;
+      branch.stampImage = Buffer.from(base64, 'base64');
+      branch.stampImageType = type;
+    }
+    return branch.save();
+  }
+
+  /** The scan as a data URL for the Configurations preview; null when none is uploaded. */
+  async getStampDataUrl(tenantId: string, id: string): Promise<string | null> {
+    const branch = await this.branchModel.findOne({ _id: id, tenantId: new Types.ObjectId(tenantId) }).select('+stampImage');
+    if (!branch) throw new NotFoundException('Branch not found');
+    return branch.stampImage && branch.stampImageType ? `data:${branch.stampImageType};base64,${branch.stampImage.toString('base64')}` : null;
+  }
+
   async setStatus(tenantId: string, id: string, isActive: boolean) {
     const branch = await this.findById(tenantId, id);
 
@@ -184,6 +224,14 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       isMain: obj.isMain,
       isActive: obj.isActive,
       showPreviousBalance: obj.showPreviousBalance ?? true,
+      showInvoiceRemarks: obj.showInvoiceRemarks ?? true,
+      vendorPaymentMode: obj.vendorPaymentMode ?? 'INVOICE_WISE',
+      invoiceNotes: obj.invoiceNotes,
+      invoiceRemarks: obj.invoiceRemarks,
+      invoiceNotes2: obj.invoiceNotes2,
+      stampTitle: obj.stampTitle,
+      stampName: obj.stampName,
+      hasStampImage: !!obj.stampImageType,
       cpPercentEnabled: obj.cpPercentEnabled ?? true,
       cpPercent: obj.cpPercent ?? 15,
       expiryAlertEnabled: obj.expiryAlertEnabled ?? true,

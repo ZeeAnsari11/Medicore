@@ -94,7 +94,18 @@ export interface CashPaymentTransaction {
   /** Cash paid. */
   total: number;
   differenceTotal?: number;
+  /** Saved from the lump-sum screen: edited by vendor (`UpdateLumpTransactionRequest`), not row by row. */
+  lump?: boolean;
+  /** Lump sum only: one entry per vendor payment still live, with the full amount paid. */
+  lumpEntries?: Array<{ vendorId: string; vendorName: string; amount: number; reference?: string }>;
   rows: CashPaymentTransactionRow[];
+}
+
+/** The full list of vendors and amounts a lump-sum transaction should now hold. */
+export interface UpdateLumpTransactionRequest {
+  expectedVersion: number;
+  date?: string;
+  entries: Array<{ vendorId: string; amount: number; reference?: string }>;
 }
 
 /** Rows with an `entryId` are updated, rows without are added, and stored entries missing from the list are removed. */

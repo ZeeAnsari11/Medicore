@@ -58,5 +58,7 @@ export class StockMovement {
 export const StockMovementSchema = SchemaFactory.createForClass(StockMovement);
 
 StockMovementSchema.index({ tenantId: 1, branchId: 1, productId: 1, createdAt: -1 });
+// Stock reports across branches walk the movements of a period.
+StockMovementSchema.index({ tenantId: 1, createdAt: -1 });
 StockMovementSchema.index({ tenantId: 1, batchId: 1 });
 StockMovementSchema.index({ tenantId: 1, clientOpId: 1 }, { unique: true, partialFilterExpression: { clientOpId: { $type: 'string' } } });

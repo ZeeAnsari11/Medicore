@@ -3,7 +3,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type {
   VendorProduct,
-  VendorProductSearchResult,
   ProductVendorSummary,
   CreateVendorProductRequest,
   UpdateVendorProductRequest,
@@ -20,12 +19,6 @@ async function fetchVendorProductsForProduct(productId: string): Promise<VendorP
 
 async function fetchVendorProductsForVendor(vendorId: string): Promise<VendorProduct[]> {
   return apiFetch<VendorProduct[]>(`/vendor-products?vendorId=${vendorId}`);
-}
-
-async function searchVendorsByProduct(term: string, includeInactive: boolean): Promise<VendorProductSearchResult[]> {
-  const params = new URLSearchParams({ product: term });
-  if (includeInactive) params.set('includeInactive', 'true');
-  return apiFetch<VendorProductSearchResult[]>(`/vendor-products/search?${params.toString()}`);
 }
 
 async function createVendorProduct(dto: CreateVendorProductRequest): Promise<VendorProduct> {
@@ -133,16 +126,4 @@ export function useVendorSummary() {
     staleTime: 30 * 1000,
   });
   return new Map((query.data ?? []).map((r) => [r.productId, r.vendors]));
-}
-
-/** Vendors selling a product whose name matches `term` (server-side search; idle when the term is empty). */
-export function useVendorSearchByProduct(term: string, includeInactive: boolean) {
-  const query = useTenantQuery({
-    queryKey: [...VENDOR_PRODUCTS_QUERY_KEY, 'search', term, includeInactive],
-    queryFn: () => searchVendorsByProduct(term, includeInactive),
-    enabled: term.length > 0,
-    staleTime: 30 * 1000,
-  });
-
-  return { results: query.data ?? [], isLoading: query.isLoading && term.length > 0 };
 }

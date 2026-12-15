@@ -200,5 +200,7 @@ SaleSchema.index({ tenantId: 1, branchId: 1, status: 1, saleDate: -1 });
 SaleSchema.index({ tenantId: 1, customerId: 1, saleDate: -1 });
 SaleSchema.index({ tenantId: 1, orderBookerId: 1, saleDate: -1 });
 SaleSchema.index({ tenantId: 1, branchId: 1, saleDate: -1 });
+// "All branches" views and reports filter by date only.
+SaleSchema.index({ tenantId: 1, saleDate: -1 });
 SaleSchema.index({ tenantId: 1, 'items.batchAllocations.batchId': 1 });
 SaleSchema.index({ tenantId: 1, 'items.productId': 1, saleDate: -1 });

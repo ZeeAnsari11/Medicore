@@ -1,5 +1,6 @@
 'use client';
 
+import { karachiToday } from '@/lib/karachi-day';
 import { moneyAmount } from '@/lib/whole-amount';
 import { useCallback, useMemo, useState } from 'react';
 import { DraftNotice } from '@/components/layout/draft-notice';
@@ -45,7 +46,7 @@ import { useLenders } from '@/hooks/use-lenders';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { FundsAccount, Lender } from '@medicore/shared-types';
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => karachiToday();
 const money = (n: number) => moneyAmount(n);
 const num = (v: string) => (v === '' ? 0 : Number(v));
 
@@ -289,7 +290,7 @@ function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { le
   };
   const reportRows = lender ? dateWiseRows([lender], branchName, from || undefined, to || undefined) : [];
   const period = reportRows.filter((r) => r.Type !== 'Opening balance');
-  const sum = (column: 'Borrowed' | 'Paid' | 'Interest') => period.reduce((n, r) => n + (Number(r[column]) || 0), 0);
+  const sum = (column: 'Borrowed' | 'Paid' | 'Interest') => period.reduce((n, r) => n + (Number(String(r[column] ?? '').replace(/,/g, '')) || 0), 0);
   const closing = reportRows.length ? reportRows[reportRows.length - 1].Balance : money(lender?.outstanding ?? 0);
   const ranged = !!(from || to);
   return (

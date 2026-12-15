@@ -1,5 +1,6 @@
 'use client';
 
+import { karachiToday } from '@/lib/karachi-day';
 import { useState } from 'react';
 import { DraftNotice } from '@/components/layout/draft-notice';
 import { useDialogDraft } from '@/hooks/use-dialog-draft';
@@ -35,7 +36,7 @@ interface JournalEntryDialogProps {
 type Direction = 'CREDIT' | 'DEBIT';
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return karachiToday();
 }
 
 /** Credit adds money to cash/bank and counts as income; debit takes money out and counts as an expense. */

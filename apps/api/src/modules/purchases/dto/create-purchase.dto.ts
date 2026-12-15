@@ -68,6 +68,7 @@ export class CreatePurchaseItemDto {
   sourceBatchId?: string;
 }
 
+/** The purchase form's price popup: `updatePrices: false` keeps that product's current TP and CP; a product not listed is updated as usual. */
 export class PurchasePriceUpdateDto {
   @IsMongoId()
   productId: string;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import type { Expense, CreateExpenseRequest } from '@medicore/shared-types';
+import type { Expense, CreateExpenseRequest, UpdateExpenseRequest } from '@medicore/shared-types';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
@@ -38,6 +38,10 @@ async function createExpense(dto: CreateExpenseRequest): Promise<Expense> {
   return apiFetch<Expense>('/accounting/expenses', { method: 'POST', body: dto });
 }
 
+async function updateExpense({ id, ...dto }: UpdateExpenseRequest & { id: string }): Promise<Expense> {
+  return apiFetch<Expense>(`/accounting/expenses/${id}`, { method: 'PATCH', body: dto });
+}
+
 export function useExpenses(branchId: string | null) {
   const queryClient = useTenantQueryClient();
 
@@ -57,7 +61,21 @@ export function useExpenses(branchId: string | null) {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to record expense'),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: updateExpense,
+    // The ledgers, reports and dashboards all read the same entry, so everything under accounting is refreshed.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: EXPENSES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['accounting'] });
+      toast.success('Expense updated');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update expense'),
+  });
+
   return {
+    update: updateMutation.mutateAsync,
+    isUpdating: updateMutation.isPending,
+    updateError: updateMutation.error,
     expenses: query.data ?? [],
     isLoading: query.isLoading,
     error: query.error,

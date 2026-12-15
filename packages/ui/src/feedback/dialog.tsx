@@ -37,8 +37,13 @@ const DRAG_HANDLE_SELECTOR = '[data-dialog-drag-handle]';
 const NO_DRAG_SELECTOR =
   'input, textarea, select, button, a, label, [role="combobox"], [role="option"], [contenteditable="true"]';
 
+// Enter in these never means "save": pickers and search boxes use it to choose an option.
+const NO_ENTER_SAVE_SELECTOR = '[role="combobox"], [role="listbox"], [role="option"], [cmdk-input], [data-no-enter-save], textarea, form';
+// Inputs that Enter would not sensibly submit.
+const NO_ENTER_SAVE_INPUT_TYPES = new Set(['checkbox', 'radio', 'button', 'submit', 'file', 'range']);
+
 const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  ({ className, children, expandable, style, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ...props }, ref) => {
+  ({ className, children, expandable, style, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown, ...props }, ref) => {
     // Lives with the content, so it resets to normal size and centered every time the dialog reopens.
     const [expanded, setExpanded] = React.useState(false);
     const [offset, setOffset] = React.useState({ x: 0, y: 0 });
@@ -68,6 +73,23 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
           )}
           // Offsets left/top rather than transform, which the centering and open animation already use.
           style={expanded ? style : { ...style, left: `calc(50% + ${offset.x}px)`, top: `calc(50% + ${offset.y}px)` }}
+          // Enter in a text field saves: it presses the dialog's main button (the last one in its footer), unless that
+          // button is disabled (the form is not ready) or destructive (a delete is never triggered by Enter).
+          onKeyDown={(e) => {
+            onKeyDown?.(e);
+            if (e.defaultPrevented || e.key !== 'Enter' || e.shiftKey || e.altKey || e.nativeEvent.isComposing) return;
+            // React events bubble out of portals (an open picker list), which must not save the dialog behind it.
+            if (!e.currentTarget.contains(e.target as Node)) return;
+            const target = e.target as HTMLElement;
+            if (target.tagName !== 'INPUT' || NO_ENTER_SAVE_INPUT_TYPES.has((target as HTMLInputElement).type)) return;
+            if (target.closest(NO_ENTER_SAVE_SELECTOR)) return;
+            if (target.closest('[role="dialog"]') !== e.currentTarget) return;
+            const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[data-dialog-footer] button');
+            const main = buttons[buttons.length - 1];
+            if (!main || main.disabled || /destructive/.test(main.className)) return;
+            e.preventDefault();
+            main.click();
+          }}
           onPointerDown={(e) => {
             onPointerDown?.(e);
             if (e.defaultPrevented || expanded || e.button !== 0) return;
@@ -141,6 +163,7 @@ DialogHeader.displayName = 'DialogHeader';
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
+    data-dialog-footer=""
     className={cn(
       'mt-6 flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
       // On phones the dialog scrolls, so keep the actions pinned to the bottom edge instead of after the last field.

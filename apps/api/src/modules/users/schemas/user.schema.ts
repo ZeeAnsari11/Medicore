@@ -1,3 +1,4 @@
+import { CacheService } from '../../../common/cache/cache.service';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 import { SystemRole, TenantRole, UserStatus } from '@medicore/shared-types';
@@ -72,3 +73,12 @@ export const UserSchema = SchemaFactory.createForClass(User);
 UserSchema.index({ tenantId: 1, username: 1 }, { unique: true });
 // Login looks users up by username before the tenant is known.
 UserSchema.index({ username: 1 }, { name: 'username_lookup' });
+
+// Guards cache a user's scope and permissions for a few seconds; any write to the user clears them straight away.
+UserSchema.post('save', (doc) => void CacheService.instance?.invalidateUser(String(doc._id)));
+for (const op of ['updateOne', 'updateMany', 'findOneAndUpdate', 'findOneAndDelete', 'deleteOne', 'deleteMany'] as const) {
+  UserSchema.post(op, function (this: { getFilter?: () => { _id?: unknown } }) {
+    const id = this.getFilter?.()?._id;
+    void CacheService.instance?.invalidateUser(typeof id === 'string' || (id && typeof id === 'object' && 'toString' in id) ? String(id) : undefined);
+  });
+}

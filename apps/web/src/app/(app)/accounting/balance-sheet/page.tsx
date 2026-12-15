@@ -1,5 +1,6 @@
 'use client';
 
+import { karachiToday } from '@/lib/karachi-day';
 import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -12,7 +13,7 @@ import { useBalanceSheet } from '@/hooks/use-ledger-reports';
 import { roundMoney } from '@/lib/whole-amount';
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return karachiToday();
 }
 
 export default function BalanceSheetPage() {

@@ -49,6 +49,8 @@ export interface SaleListParams {
   /** 'true': only invoices that have remarks; 'false': only those without. */
   hasRemarks?: string;
   hasAdvance?: string;
+  /** 'true': only invoices that contain delivery challan (DC) products. */
+  hasChallan?: string;
   startDate?: string;
   endDate?: string;
   search?: string;
@@ -64,6 +66,7 @@ function salesFilterParams(p: SaleListParams, params: URLSearchParams): URLSearc
   if (p.returnStatus) params.set('returnStatus', p.returnStatus);
   if (p.hasRemarks) params.set('hasRemarks', p.hasRemarks);
   if (p.hasAdvance) params.set('hasAdvance', p.hasAdvance);
+  if (p.hasChallan) params.set('hasChallan', p.hasChallan);
   if (p.startDate) params.set('startDate', p.startDate);
   if (p.endDate) params.set('endDate', p.endDate);
   if (p.search) params.set('search', p.search);

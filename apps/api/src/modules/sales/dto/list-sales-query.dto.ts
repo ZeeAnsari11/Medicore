@@ -35,6 +35,11 @@ export class ListSalesQueryDto {
   @IsIn(['true'])
   hasAdvance?: 'true';
 
+  /** `true`: only invoices that contain delivery challan (DC) products. */
+  @IsOptional()
+  @IsIn(['true'])
+  hasChallan?: 'true';
+
   /** Inclusive lower bound on saleDate (yyyy-mm-dd or ISO). */
   @IsOptional()
   @IsDateString()

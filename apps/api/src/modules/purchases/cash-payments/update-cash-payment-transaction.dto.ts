@@ -53,3 +53,35 @@ export class UpdateCashPaymentTransactionDto {
   @Type(() => UpdateCashPaymentTransactionRowDto)
   rows: UpdateCashPaymentTransactionRowDto[];
 }
+
+export class UpdateLumpEntryDto {
+  @IsString()
+  vendorId: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  @Transform(toWhole)
+  amount: number;
+
+  @IsOptional()
+  @IsString()
+  reference?: string;
+}
+
+/** Edit of a lump-sum transaction: the full list of vendors and amounts it should now hold. */
+export class UpdateLumpTransactionDto {
+  @IsInt()
+  @Min(1)
+  expectedVersion: number;
+
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => UpdateLumpEntryDto)
+  entries: UpdateLumpEntryDto[];
+}

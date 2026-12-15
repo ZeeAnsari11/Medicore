@@ -23,7 +23,8 @@ export interface CreateVendorProductRequest {
   vendorId: string;
   productId: string;
   vendorSku?: string;
-  purchasePrice: number;
+  /** Optional: left out, the first purchase from this vendor sets it to that line's CP. */
+  purchasePrice?: number;
   isPreferred?: boolean;
 }
 

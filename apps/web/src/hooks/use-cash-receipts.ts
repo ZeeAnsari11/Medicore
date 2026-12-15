@@ -160,6 +160,28 @@ export function useSaveCashReceipt(kind: ReceiptKind = 'sale') {
   });
 }
 
+/** Lump-sum mode: one amount per vendor, each applied to that vendor's open bills oldest first; saved as one transaction. */
+export function useSaveLumpPayment() {
+  const queryClient = useTenantQueryClient();
+  return useMutation({
+    mutationFn: async (dto: { branchId: string | null; batchId: string; date?: string; method: string; entries: Array<{ vendorId: string; amount: number; reference?: string }> }) =>
+      resultOf(await apiFetch<CashPaymentResult>(`${RECEIPT_KIND.purchase.root}/lump`, { method: 'POST', body: dto })),
+    onSuccess: () => invalidateAfterReceipt(queryClient),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
+  });
+}
+
+/** `PATCH /purchases/cash-payments/by-number/:number/lump`: edits a lump-sum transaction in place, by vendor. */
+export function useUpdateLumpTransaction() {
+  const queryClient = useTenantQueryClient();
+  return useMutation({
+    mutationFn: async ({ number, dto }: { number: string; dto: { expectedVersion: number; date?: string; entries: Array<{ vendorId: string; amount: number; reference?: string }> } }) =>
+      apiFetch<CashPaymentTransaction>(`${RECEIPT_KIND.purchase.root}/by-number/${encodeURIComponent(number)}/lump`, { method: 'PATCH', body: dto }),
+    onSuccess: () => invalidateAfterReceipt(queryClient),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save edits'),
+  });
+}
+
 /** Invoices, ledgers, payments, customer balances, dashboard and reports all move when a receipt is saved or edited. */
 function invalidateAfterReceipt(queryClient: ReturnType<typeof useTenantQueryClient>) {
   for (const key of ['sales', 'purchases', 'accounting', 'customers', 'vendors', 'dashboard', 'reports']) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { karachiToday } from '@/lib/karachi-day';
 import { toAfterFrom } from '@/lib/date-range';
 import { useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
@@ -49,10 +50,10 @@ function profitPercent(grossProfit: number, netSales: number) {
 const NO_ROWS: ProfitBreakdownRow[] = [];
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return karachiToday();
 }
 function daysAgoISO(days: number) {
-  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return karachiToday(-days);
 }
 
 export default function ProfitLossPage() {

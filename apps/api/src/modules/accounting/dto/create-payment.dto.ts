@@ -1,6 +1,7 @@
 import { Type, Transform } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsMongoId,
@@ -47,6 +48,11 @@ export class CreatePaymentDto {
 
   @IsString()
   accountId: string;
+
+  /** Used by the lump-sum Bulk Purchase Receipt: apply to the vendor's open bills oldest first whatever the branch mode. */
+  @IsOptional()
+  @IsBoolean()
+  lumpSum?: boolean;
 
   @IsDateString()
   @IsOptional()

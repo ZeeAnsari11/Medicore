@@ -24,6 +24,7 @@ import {
 } from '@medicore/ui';
 import { ApiError } from '@/lib/api-client';
 import { OpenFromUrl } from '@/components/open-from-url';
+import { LumpVendorPayment, lumpEditOf, type LumpEdit } from './lump-vendor-payment';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
@@ -53,7 +54,7 @@ const METHOD = PaymentMethod.CASH;
 /** Wording and permissions of the two kinds of sheet: customers' cash receipts and vendors' bulk purchase receipts. */
 const KIND_TEXT = {
   sale: {
-    title: 'Cash Receipt',
+    title: 'Cash Receipts',
     party: 'Customer',
     invoiceCol: 'S-Invoice',
     settledCol: 'S-I-Received',
@@ -61,7 +62,7 @@ const KIND_TEXT = {
     branchHint: 'Select a branch to enter receipts.',
   },
   purchase: {
-    title: 'Bulk Purchase Receipt',
+    title: 'Vendor Payments',
     party: 'Vendor',
     invoiceCol: 'P-Invoice',
     settledCol: 'P-I-Paid',
@@ -183,6 +184,10 @@ export default function CashReceiptPage() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [saved, setSaved] = useState<CashReceiptResult | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  // A saved lump-sum transaction open in the Vendor Payments screen (edited by vendor, not row by row).
+  const [lumpEdit, setLumpEdit] = useState<LumpEdit | null>(null);
+  // Configurations > Vendor payment mode: lump sum turns the purchase sheet into "pay a vendor one amount".
+  const lumpMode = kind === 'purchase' && !editing && rows.length === 0 && (!!lumpEdit || branchList.find((b) => b.id === branchId)?.vendorPaymentMode === 'LUMP_SUM');
   const [transactionInput, setTransactionInput] = useState<string>(RECEIPT_KIND.sale.prefix);
   const [txOpen, setTxOpen] = useState(false);
   const [txQuery, setTxQuery] = useState('');
@@ -446,6 +451,20 @@ export default function CashReceiptPage() {
   }, [highlightInvoiceId, rows]);
 
   const openTransaction = (tx: CashTransaction) => {
+    const lump = tx as CashTransaction & { lump?: boolean; lumpEntries?: Array<{ vendorId: string; vendorName: string; amount: number; reference?: string }> };
+    if (lump.lump) {
+      setReadOnly(false);
+      setHighlightInvoiceId(null);
+      setRows([]);
+      setEditing(null);
+      setLumpEdit(lumpEditOf(lump as never));
+      setTransactionInput(tx.transactionNumber);
+      setSaved(null);
+      if (isAdmin) setBranchId(tx.branchId);
+      resetForm();
+      return;
+    }
+    setLumpEdit(null);
     setReadOnly(false);
     setHighlightInvoiceId(null);
     setRows(rowsOfTransaction(tx));
@@ -518,6 +537,7 @@ export default function CashReceiptPage() {
   }, [pendingLink, kind, loadFromLink]);
 
   const exitEditing = () => {
+    setLumpEdit(null);
     setReadOnly(false);
     setHighlightInvoiceId(null);
     setEditing(null);
@@ -713,7 +733,7 @@ export default function CashReceiptPage() {
               size="sm"
               variant={kind === k ? 'default' : 'ghost'}
               aria-pressed={kind === k}
-              disabled={rows.length > 0 || !!editing || !has(`${RECEIPT_KIND[k].permission}:read`)}
+              disabled={rows.length > 0 || !!editing || !!lumpEdit || !has(`${RECEIPT_KIND[k].permission}:read`)}
               onClick={() => {
                 setKind(k);
                 setTransactionInput(RECEIPT_KIND[k].prefix);
@@ -821,6 +841,26 @@ export default function CashReceiptPage() {
         </Alert>
       )}
 
+      {lumpMode && (
+        <LumpVendorPayment
+          branchId={branchId}
+          canCreate={has('cash_payment:create')}
+          canUpdate={has('cash_payment:update')}
+          editing={lumpEdit}
+          onEdited={setLumpEdit}
+          onExit={exitEditing}
+          transactionInput={transactionInput}
+          onTransactionInput={setTransactionInput}
+          onLoad={() => void handleLoad()}
+          loading={loadTransaction.isPending}
+          onSaved={(result) => {
+            setSaved(result);
+            setNotice(null);
+          }}
+        />
+      )}
+      {!lumpMode && (
+      <>
       <div className={`mb-4 rounded-lg border bg-card p-4 ${readOnly ? 'hidden' : ''}`}>
         <div className="mb-3 flex flex-wrap items-end gap-3">
           <div className="relative w-64">
@@ -1293,6 +1333,8 @@ export default function CashReceiptPage() {
           {save.isPending || updateTransaction.isPending ? 'Saving...' : editing ? 'Save edits' : 'Save'}
         </Button>
       </div>
+      )}
+      </>
       )}
 
       <Suspense fallback={null}>

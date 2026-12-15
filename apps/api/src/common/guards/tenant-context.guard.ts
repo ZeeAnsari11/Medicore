@@ -6,6 +6,7 @@ import { SystemRole, TenantRole } from '@medicore/shared-types';
 import { CROSS_TENANT_KEY } from '../decorators/cross-tenant.decorator';
 import { RequestWithUser } from '../interfaces/request-with-user.interface';
 import { tenantStorage } from '../tenancy/tenant-context';
+import { CacheService } from '../cache/cache.service';
 import { Branch, BranchDocument } from '../../modules/branches/schemas/branch.schema';
 
 export const BRANCH_HEADER = 'x-branch-id';
@@ -23,6 +24,7 @@ export class TenantContextGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
+    private readonly cache: CacheService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,7 +57,10 @@ export class TenantContextGuard implements CanActivate {
 
     if (requested) {
       if (!isValidObjectId(requested)) throw new ForbiddenException('Invalid branch');
-      const exists = await this.branchModel.exists({ _id: requested }); // tenant plugin adds tenantId
+      // A branch that exists is remembered for a minute (the tenant is part of the key: the check is per tenant).
+      const exists = await this.cache.wrap(`branch:${user.tenantId}:${requested}`, 60, async () =>
+        (await this.branchModel.exists({ _id: requested })) ? true : undefined, // tenant plugin adds tenantId
+      );
       if (!exists) throw new ForbiddenException('Branch does not belong to your tenant');
     }
     // Existence only: an inactive branch stays readable. Creates re-check `isActive` (branch-scope.plugin).

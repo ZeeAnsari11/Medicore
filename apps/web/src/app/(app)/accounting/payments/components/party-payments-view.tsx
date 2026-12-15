@@ -14,11 +14,6 @@ import {
   Badge,
   Button,
   DataTable,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   type ColumnDef,
 } from '@medicore/ui';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -33,14 +28,12 @@ import { PaymentDetailDialog } from './payment-detail-dialog';
 /** Sale Receipts (money in from customers) and Payments (money out to vendors) share this view; each has its own 1, 2, 3 ... ids. */
 export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
   const isReceipts = partyType === PartyType.CUSTOMER;
-  const noun = isReceipts ? 'receipt' : 'payment';
   const router = useRouter();
   const { has } = usePermissions();
 
   const branchFilter = useBranchFilter();
   const selectedBranchId = branchFilter.branchId;
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [voidTarget, setVoidTarget] = useState<Payment | null>(null);
   const [detail, setDetail] = useState<Payment | null>(null);
   // Opened from a link elsewhere (?open=<paymentId>), e.g. a ledger row.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -57,10 +50,9 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
     }
   }, [linkedPayment, partyType, router]);
 
-  const { payments: allPayments, isLoading, error, voidPayment, isVoiding } = usePayments(selectedBranchId, partyType);
+  const { payments: allPayments, isLoading, error } = usePayments(selectedBranchId, partyType);
   const [range, setRange] = useState({ from: '', to: '' });
   const payments = useMemo(() => allPayments.filter((p) => inDateRange(p.paymentDate, range.from, range.to)), [allPayments, range]);
-  const canVoid = has('acc_payments:void');
 
   // What is on screen (the date range applied), voided entries marked.
   const shown = useShownRows(payments);
@@ -173,18 +165,8 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
         },
       },
       { id: 'status', header: 'Status', accessorFn: (p) => (p.deletedAt ? 'Voided' : 'Active') },
-      {
-        id: 'void',
-        header: '',
-        cell: ({ row }) =>
-          canVoid ? (
-            <Button variant="ghost" size="sm" onClick={() => setVoidTarget(row.original)}>
-              Void
-            </Button>
-          ) : null,
-      },
     ],
-    [canVoid, isReceipts],
+    [isReceipts],
   );
 
   return (
@@ -257,38 +239,6 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
           onRowClick={(row) => setDetail(row)}
         />
       )}
-
-      <Dialog open={voidTarget !== null} onOpenChange={(open) => !open && setVoidTarget(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Void this {noun}?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            {voidTarget ? `${wholeAmount(voidTarget.amount)} from ${voidTarget.partyName ?? 'this party'}` : ''} will be
-            reversed in the ledger and taken off the invoice(s) it paid. An invoice with no other payment becomes
-            editable again.
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setVoidTarget(null)}>
-              Keep {noun}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={isVoiding}
-              onClick={async () => {
-                if (!voidTarget) return;
-                try {
-                  await voidPayment(voidTarget.id);
-                } finally {
-                  setVoidTarget(null);
-                }
-              }}
-            >
-              {isVoiding ? 'Voiding...' : `Void ${noun}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Suspense fallback={null}>
         <OpenFromUrl onOpen={setOpenId} />

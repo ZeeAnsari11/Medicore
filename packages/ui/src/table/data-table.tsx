@@ -60,6 +60,8 @@ export interface DataTableProps<TData, TValue> {
   onClearFilters?: () => void;
   /** For pages that already render their own Clear filters button. */
   hideClearFilters?: boolean;
+  /** Rendered between the filter row and the table (e.g. summary boxes that belong under the filters). */
+  belowFilters?: React.ReactNode;
   /** Keeps "Rows per page" right after the other filters instead of pushing it to the far right. */
   rowsPerPageInline?: boolean;
   /** Replaces the search box's width classes (default max-w-sm), for filter rows that are already full. */
@@ -86,6 +88,7 @@ export function DataTable<TData, TValue>({
   pagination,
   search,
   toolbar,
+  belowFilters,
   pageSizeOptions: pageSizeChoices = DEFAULT_PAGE_SIZE_OPTIONS,
   filtersActive,
   onClearFilters,
@@ -209,6 +212,8 @@ export function DataTable<TData, TValue>({
           </DropdownMenu>
         )}
       </div>
+
+      {belowFilters}
 
       <div className="rounded-lg border">
         <Table>

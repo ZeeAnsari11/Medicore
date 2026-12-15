@@ -1,4 +1,7 @@
+import { KeyedMutex } from '../../common/concurrency/keyed-mutex';
+import { phaseTrace } from '../../common/concurrency/phase-trace';
 import { User, UserDocument } from '../users/schemas/user.schema';
+import { dayEnd, dayStart } from '../../common/time/karachi-time';
 import {
   BadRequestException,
   ConflictException,
@@ -320,6 +323,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     if (query.returnStatus) filters.push(`Returns: ${query.returnStatus}`);
     if (query.hasRemarks) filters.push(`Have remarks: ${query.hasRemarks === 'true' ? 'True' : 'False'}`);
     if (query.hasAdvance) filters.push('Advance: True');
+    if (query.hasChallan) filters.push('DC: True');
     if (query.search?.trim()) filters.push(`Invoice search: ${query.search.trim()}`);
     filters.push(
       query.startDate || query.endDate
@@ -359,13 +363,13 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     if (query.hasRemarks === 'true') f.notes = { $exists: true, $nin: [null, ''] };
     else if (query.hasRemarks === 'false') f.notes = { $in: [null, ''] };
     if (query.hasAdvance === 'true') f.advanceApplied = { $gt: 0 };
+    // Lines that came from a delivery challan carry `fromChallan` (the "DC" badge on the list).
+    if (query.hasChallan === 'true') f['items.fromChallan'] = true;
     if (query.startDate || query.endDate) {
       const range: { $gte?: Date; $lte?: Date } = {};
-      if (query.startDate) range.$gte = new Date(query.startDate);
+      if (query.startDate) range.$gte = dayStart(query.startDate);
       if (query.endDate) {
-        const to = new Date(query.endDate);
-        // A bare yyyy-mm-dd means the whole day.
-        if (query.endDate.length <= 10) to.setUTCHours(23, 59, 59, 999);
+        const to = dayEnd(query.endDate);
         range.$lte = to;
       }
       f.saleDate = range;
@@ -664,7 +668,29 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     });
   }
 
+  /** Sales of one branch are saved one at a time per API process: they all update the branch's invoice counter, batches and ledger, and overlapping transactions on those documents collide and retry. */
+  private readonly saleLock = new KeyedMutex();
+
   async createSale(
+    tenantId: string,
+    branchId: string,
+    userId: string,
+    dto: CreateSaleDto,
+    orderBooker: OrderBooker,
+    pending = false,
+    isAdmin = false,
+  ): Promise<SaleType> {
+    // A replay of an already-applied request returns the earlier sale without waiting in the queue.
+    const replay = await this.findReplay(tenantId, dto.clientOpId);
+    if (replay) return replay;
+    const t = phaseTrace('sale-queue');
+    return this.saleLock.run(`${tenantId}:${branchId}`, () => {
+      t.mark('waited');
+      return this.createSaleLocked(tenantId, branchId, userId, dto, orderBooker, pending, isAdmin).finally(() => t.done());
+    });
+  }
+
+  private async createSaleLocked(
     tenantId: string,
     branchId: string,
     userId: string,
@@ -676,6 +702,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     // A replay of an already-applied request (offline PWA) returns the sale that request created.
     const replay = await this.findReplay(tenantId, dto.clientOpId);
     if (replay) return replay;
+    const tr = phaseTrace('sale');
     const session = await this.connection.startSession();
     try {
       let result: SaleDocument | null = null;
@@ -708,9 +735,13 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           : [];
         const challanLines = challans.flatMap((c) => c.items.map((item) => ({ ...plannedFromItem(item as never), fromChallan: true })));
         if (dto.items.length + challanLines.length === 0) throw new BadRequestException('Add at least one item');
+        tr.mark('branch+customer');
         const newLines = await this.planItems(tenantId, branchId, dto.items, session, isAdmin);
+        tr.mark('plan');
         const newFlags = await this.priceFlags(tenantId, branchId, dto.customerId, newLines);
+        tr.mark('priceFlags');
         await this.applyPlan(tenantId, branchId, userId, newLines, session);
+        tr.mark('applyStock');
         const planned = [...challanLines, ...newLines];
         const priceFlags = [...challanLines.map(() => false), ...newFlags];
 
@@ -768,6 +799,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         const previousBalance = customer
           ? roundWhole(Math.max(await this.partyBalance.getCustomerBalance(tenantId, customer.id), 0))
           : undefined;
+        tr.mark('seq+balance');
 
         const [created] = await this.saleModel.create(
           [
@@ -800,6 +832,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           { session },
         );
 
+        tr.mark('saleInsert');
         if (challans.length > 0) {
           const closed = await this.challanModel.updateMany(
             { _id: { $in: challans.map((c) => c._id) }, status: 'OPEN' },
@@ -837,10 +870,14 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           });
         }
 
+        tr.mark('journal');
         result = created;
       });
+      tr.mark('commit');
 
       const populated = await this.saleModel.findById(result!._id).populate('customerId', 'name address city territory phone licenseNumber licenseExpiry');
+      tr.mark('populate');
+      tr.done();
       return this.toSaleResponse(populated!);
     } catch (err) {
       // Two concurrent copies of the same request: the one that lost the unique index returns the winner's sale.
@@ -1746,7 +1783,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   /** Code, address and city for the PDF header; null for walk-in sales. */
   private customerForPdf(tenantId: string, customerId?: string) {
     return customerId
-      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city phone ntn licenseNumber licenseExpiry showOutstandingOnInvoice')
+      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city phone ntn licenseNumber licenseExpiry showOutstandingOnInvoice showRemarksOnInvoice')
       : null;
   }
 
@@ -1835,7 +1872,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const sale = await this.findOne(tenantId, branchId, id);
     const response = this.toSaleResponse(sale);
     const [branch, tenant, payments, returns, customer] = await Promise.all([
-      this.branchModel.findById(response.branchId),
+      this.branchModel.findById(response.branchId).select('+stampImage'),
       this.tenantsService.findById(tenantId),
       this.listPayments(tenantId, branchId, id),
       this.returnsService.listSaleReturns(tenantId, sale.id),
@@ -1852,7 +1889,11 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       partyAdvanceBalance,
       detailedItems: true,
       totalsStrip: true,
-      footerNote: response.notes ? `Remarks: ${response.notes}` : undefined,
+      // Remarks, Notes and the pharmacist stamp: only when the branch and this customer both have "Show Remarks on Sales Invoice" on.
+      invoiceRemarks:
+        branch?.showInvoiceRemarks !== false && customer?.showRemarksOnInvoice !== false
+          ? { remarks: [branch?.invoiceRemarks, response.notes].filter((r) => r?.trim()).join('\n'), notes: branch?.invoiceNotes, notes2: branch?.invoiceNotes2, stampTitle: branch?.stampTitle, stampName: branch?.stampName, stampImage: branch?.stampImage }
+          : undefined,
       documentTypeLabel: 'SALE INVOICE',
       documentNumber: response.invoiceNumber,
       date: new Date(response.saleDate),

@@ -1,3 +1,4 @@
+import { CachedGet } from '../../common/cache/cached-get.decorator';
 import {
   Body,
   Controller,
@@ -26,6 +27,7 @@ export class ProductsController {
   ) {}
 
   @RequirePermission('products:read', 'purchases:create', 'sales:create', 'inventory:adjust')
+  @CachedGet(30)
   @Get()
   async list(
     @CurrentUser() user: AuthenticatedUser,

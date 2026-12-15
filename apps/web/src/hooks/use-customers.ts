@@ -8,8 +8,12 @@ import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
 
 export const CUSTOMERS_QUERY_KEY = ['customers'];
 
-async function fetchCustomers(search?: string, branchId?: string | null): Promise<Customer[]> {
-  const query = search ? `?search=${encodeURIComponent(search)}` : '';
+async function fetchCustomers(search?: string, branchId?: string | null, asOf?: string): Promise<Customer[]> {
+  const q = new URLSearchParams();
+  if (search) q.set('search', search);
+  if (asOf) q.set('asOf', asOf);
+  const qs = q.toString();
+  const query = qs ? `?${qs}` : '';
   return apiFetch<Customer[]>(`/customers${query}`, {
     headers: branchId ? { 'X-Branch-Id': branchId } : undefined,
   });
@@ -28,12 +32,12 @@ async function deleteCustomer(id: string): Promise<void> {
 }
 
 /** `branchId` lists that branch's customers (create forms with their own Branch field); default follows the top bar. */
-export function useCustomers(search?: string, branchId?: string | null) {
+export function useCustomers(search?: string, branchId?: string | null, asOf?: string) {
   const queryClient = useTenantQueryClient();
 
   const listQuery = useTenantQuery({
-    queryKey: [...CUSTOMERS_QUERY_KEY, search, branchId ?? null],
-    queryFn: () => fetchCustomers(search, branchId),
+    queryKey: [...CUSTOMERS_QUERY_KEY, search, branchId ?? null, asOf ?? null],
+    queryFn: () => fetchCustomers(search, branchId, asOf),
     staleTime: 60 * 1000,
   });
 

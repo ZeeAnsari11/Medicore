@@ -1,3 +1,4 @@
+import { CachedGet } from '../../common/cache/cached-get.decorator';
 import { Controller, ForbiddenException, Get, Query } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 import { DashboardService } from './dashboard.service';
@@ -23,6 +24,7 @@ export class ReportsController {
   }
 
   @RequirePermission('dashboard:read')
+  @CachedGet(30)
   @Get('dashboard-summary')
   async dashboardSummary(
     @CurrentUser() user: AuthenticatedUser,
@@ -36,6 +38,7 @@ export class ReportsController {
   }
 
   @RequirePermission('reports:read')
+  @CachedGet(30)
   @Get('sales')
   async salesReport(
     @CurrentUser() user: AuthenticatedUser,
@@ -49,6 +52,7 @@ export class ReportsController {
   }
 
   @RequirePermission('reports:read')
+  @CachedGet(30)
   @Get('inventory')
   async inventoryReport(
     @CurrentUser() user: AuthenticatedUser,

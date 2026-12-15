@@ -51,8 +51,8 @@ export const navSections: NavSection[] = [
       { label: 'Purchases', href: '/purchases', icon: ShoppingCart, requires: { anyOf: ['purchases:read'] } },
       { label: 'Inventory', href: '/inventory', icon: Boxes, requires: { anyOf: ['inventory:read'] } },
       { label: 'Returns', href: '/accounting/returns', icon: RotateCcw, requires: { anyOf: ['acc_returns:read'] } },
-      { label: 'Cash Receipt', href: '/sales/cash-receipt', icon: HandCoins, requires: { anyOf: ['cash_receipt:read', 'cash_payment:read'] } },
-      { label: 'Cash Receipt Transactions', href: '/sales/cash-receipt-transactions', icon: ListChecks, requires: { anyOf: ['cash_receipt:read', 'cash_payment:read'] } },
+      { label: 'Receipts & Payments', href: '/sales/cash-receipt', icon: HandCoins, requires: { anyOf: ['cash_receipt:read', 'cash_payment:read'] } },
+      { label: 'Receipts & Payments Log', href: '/sales/cash-receipt-transactions', icon: ListChecks, requires: { anyOf: ['cash_receipt:read', 'cash_payment:read'] } },
     ],
   },
   {

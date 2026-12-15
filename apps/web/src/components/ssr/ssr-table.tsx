@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, FileText } from 'lucide-react';
 import {
   Button,
+  Checkbox,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -76,13 +77,16 @@ interface SsrTableProps {
   /** Column keys unticked in the Columns menu; owned by the page so exports can follow it. */
   hidden: Set<string>;
   onHiddenChange: (hidden: Set<string>) => void;
+  /** Ticked top-level rows: exports carry only these, and none ticked means every row. */
+  selected: Set<string>;
+  onSelectedChange: (selected: Set<string>) => void;
 }
 
 /** Columns that exist for this report (cost and comparison columns are conditional). */
 export const ssrColumnKeys = (report: SsrReport) =>
   COLS.filter((c) => (!c.cost || report.canViewCost) && (!c.compare || report.totals.prevNetSales !== undefined)).map((c) => c.key);
 
-export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvoices, onPage, hidden, onHiddenChange }: SsrTableProps) {
+export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvoices, onPage, hidden, onHiddenChange, selected, onSelectedChange }: SsrTableProps) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const comparing = report.totals.prevNetSales !== undefined;
   const cols = COLS.filter((c) => (!c.cost || report.canViewCost) && (!c.compare || comparing));
@@ -119,6 +123,19 @@ export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvo
         <TableRow className={depth === 0 ? 'bg-muted/30 font-medium' : ''}>
           <TableCell style={{ paddingLeft: 12 + depth * 20 }}>
             <div className="flex items-center gap-1">
+              {depth === 0 && (
+                <Checkbox
+                  className="mr-1"
+                  aria-label={`Include ${row.label} in the export`}
+                  checked={selected.has(row.key)}
+                  onCheckedChange={() => {
+                    const next = new Set(selected);
+                    if (next.has(row.key)) next.delete(row.key);
+                    else next.add(row.key);
+                    onSelectedChange(next);
+                  }}
+                />
+              )}
               {expandable ? (
                 <button type="button" onClick={() => toggle(k)} aria-label={isOpen ? 'Collapse' : 'Expand'}>
                   {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}

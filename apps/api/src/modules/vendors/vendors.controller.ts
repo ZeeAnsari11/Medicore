@@ -1,3 +1,4 @@
+import { CachedGet } from '../../common/cache/cached-get.decorator';
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { VendorsService } from './vendors.service';
 import { PartyBalanceService } from '../accounting/party-balance.service';
@@ -7,6 +8,7 @@ import { UpdateVendorStatusDto } from './dto/update-vendor-status.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { resolveCreateBranch } from '../../common/branch/branch-scope.util';
+import { karachiDayEnd } from '../../common/time/karachi-time';
 import type { AuthenticatedUser } from '@medicore/shared-types';
 
 @Controller('vendors')
@@ -17,14 +19,18 @@ export class VendorsController {
   ) {}
 
   @RequirePermission('vendors:read', 'purchases:create')
+  @CachedGet(30)
   @Get()
   async list(
     @CurrentUser() user: AuthenticatedUser,
     @Query('manufacturerId') manufacturerId?: string,
+    /** yyyy-mm-dd: payable balances as they stood at the end of that day, Pakistan time. */
+    @Query('asOf') asOfDay?: string,
   ) {
+    const asOf = asOfDay && /^\d{4}-\d{2}-\d{2}$/.test(asOfDay) ? karachiDayEnd(asOfDay) : undefined;
     const [vendors, balances, totals] = await Promise.all([
       this.vendorsService.listForTenant(user.tenantId, manufacturerId),
-      this.partyBalanceService.getAllVendorBalances(user.tenantId),
+      this.partyBalanceService.getAllVendorBalances(user.tenantId, asOf),
       this.vendorsService.purchaseTotals(user.tenantId),
     ]);
     return vendors.map((v) => this.vendorsService.toVendorResponse(v, balances[v.id] ?? 0, totals[v.id] ?? { purchased: 0, paid: 0 }));

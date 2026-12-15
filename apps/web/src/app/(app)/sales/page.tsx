@@ -91,6 +91,7 @@ export default function SalesPage() {
   const [returnStatus, setReturnStatus] = useState(ALL);
   const [remarksFilter, setRemarksFilter] = useState(ALL);
   const [advanceFilter, setAdvanceFilter] = useState(ALL);
+  const [challanFilter, setChallanFilter] = useState(ALL);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -106,7 +107,7 @@ export default function SalesPage() {
   // Any filter change goes back to the first page.
   useEffect(() => {
     setPageIndex(0);
-  }, [selectedBranchId, customerId, orderBookerId, paymentStatus, returnStatus, remarksFilter, advanceFilter, startDate, endDate, search, pageSize]);
+  }, [selectedBranchId, customerId, orderBookerId, paymentStatus, returnStatus, remarksFilter, advanceFilter, challanFilter, startDate, endDate, search, pageSize]);
 
   const filterParams = {
     branchId: selectedBranchId,
@@ -116,6 +117,7 @@ export default function SalesPage() {
     returnStatus: returnStatus === ALL ? undefined : returnStatus,
     hasRemarks: remarksFilter === ALL ? undefined : remarksFilter,
     hasAdvance: advanceFilter === ALL ? undefined : advanceFilter,
+    hasChallan: challanFilter === ALL ? undefined : challanFilter,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
     search: search || undefined,
@@ -131,8 +133,8 @@ export default function SalesPage() {
   // Only admins see every sale (filter and column); everyone else is their own Order Booker and sees only their own.
   const canSeeAll = isAdmin;
   const { orderBookers } = useOrderBookers(selectedBranchId, canSeeAll);
-  const hasFilters = customerId !== ALL || orderBookerId !== ALL || paymentStatus !== ALL || returnStatus !== ALL || remarksFilter !== ALL || advanceFilter !== ALL || !!startDate || !!endDate || !!search;
-  const activeFilterCount = [customerId !== ALL, orderBookerId !== ALL, paymentStatus !== ALL, returnStatus !== ALL, remarksFilter !== ALL, advanceFilter !== ALL, !!startDate, !!endDate].filter(Boolean).length;
+  const hasFilters = customerId !== ALL || orderBookerId !== ALL || paymentStatus !== ALL || returnStatus !== ALL || remarksFilter !== ALL || advanceFilter !== ALL || challanFilter !== ALL || !!startDate || !!endDate || !!search;
+  const activeFilterCount = [customerId !== ALL, orderBookerId !== ALL, paymentStatus !== ALL, returnStatus !== ALL, remarksFilter !== ALL, advanceFilter !== ALL, challanFilter !== ALL, !!startDate, !!endDate].filter(Boolean).length;
   const clearFilters = () => {
     setCustomerId(ALL);
     setOrderBookerId(ALL);
@@ -140,6 +142,7 @@ export default function SalesPage() {
     setReturnStatus(ALL);
     setRemarksFilter(ALL);
     setAdvanceFilter(ALL);
+    setChallanFilter(ALL);
     setStartDate('');
     setEndDate('');
     setSearchInput('');
@@ -360,6 +363,14 @@ export default function SalesPage() {
               onCheckedChange={(on) => setAdvanceFilter(on ? 'true' : ALL)}
             />
             Advance
+          </label>
+          <label className={`flex h-10 items-center gap-2 rounded-md border px-3 text-sm ${challanFilter !== ALL ? 'border-primary' : 'border-input'}`}>
+            <Switch
+              aria-label="DC"
+              checked={challanFilter !== ALL}
+              onCheckedChange={(on) => setChallanFilter(on ? 'true' : ALL)}
+            />
+            DC
           </label>
           {/* From and To stay together: they wrap onto a new line as a pair, never one above the other. */}
           <div className="flex items-center gap-4">

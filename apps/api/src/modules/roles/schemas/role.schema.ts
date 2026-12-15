@@ -1,3 +1,4 @@
+import { CacheService } from '../../../common/cache/cache.service';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 
@@ -28,3 +29,9 @@ export class Role {
 export const RoleSchema = SchemaFactory.createForClass(Role);
 
 RoleSchema.index({ tenantId: 1, name: 1 }, { unique: true });
+
+// Resolved permissions are cached for a few seconds; any role write clears them straight away.
+RoleSchema.post('save', () => void CacheService.instance?.invalidateRoles());
+for (const op of ['updateOne', 'updateMany', 'findOneAndUpdate', 'findOneAndDelete', 'deleteOne', 'deleteMany'] as const) {
+  RoleSchema.post(op, () => void CacheService.instance?.invalidateRoles());
+}

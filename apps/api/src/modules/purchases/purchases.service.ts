@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { dayEnd, dayStart, karachiDayOf } from '../../common/time/karachi-time';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { Purchase, PurchaseDocument } from './schemas/purchase.schema';
@@ -81,9 +82,8 @@ interface LineComputation {
 export const lineUnitCost = (line: { purchasePrice: number; discountPercent?: number }, configuredPercent = 0) =>
   roundPrice(line.purchasePrice * (1 - ((line.discountPercent ?? 0) > 0 ? (line.discountPercent ?? 0) : configuredPercent) / 100));
 
-/** The TP that goes with a CP when the branch's "Calculate CP / TP on %" is p: CP = TP less p%, so TP = CP / (1 - p%), to at most 2 decimals. */
-export const tpFromCp = (cp: number, percent: number) =>
-  percent > 0 && percent < 100 ? roundPrice(cp / (1 - percent / 100)) : cp;
+/** The TP that goes with a CP when the branch's "Calculate CP / TP on %" is p: TP = CP plus p% of CP (130 at 15% is 149.5), to at most 2 decimals. */
+export const tpFromCp = (cp: number, percent: number) => (percent > 0 ? roundPrice(cp * (1 + percent / 100)) : cp);
 
 /**
  * One line with its prices settled. When the rate is the TP (default), CP comes from the line's Disc % or the branch's
@@ -200,11 +200,9 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     if (query.status) f.status = query.status;
     if (query.dateFrom || query.dateTo) {
       const range: { $gte?: Date; $lte?: Date } = {};
-      if (query.dateFrom) range.$gte = new Date(query.dateFrom);
+      if (query.dateFrom) range.$gte = dayStart(query.dateFrom);
       if (query.dateTo) {
-        const to = new Date(query.dateTo);
-        // A bare yyyy-mm-dd means the whole day.
-        if (query.dateTo.length <= 10) to.setUTCHours(23, 59, 59, 999);
+        const to = dayEnd(query.dateTo);
         range.$lte = to;
       }
       f.purchaseDate = range;
@@ -263,29 +261,25 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
   }
 
   /**
-   * Which vendor links get a new purchase price from this purchase, judged against the
-   * link's current price. Higher updates automatically; lower only if the user approved
-   * it. Only this vendor's link is ever touched.
+   * Which vendor links get a new price from this purchase: the line's CP, whether it is higher or lower than the link's
+   * current price (a link with no price yet gets its first). Only this vendor's link is ever touched.
    */
   private resolvePriceChanges(
     lines: LineComputation[],
     links: VendorProductDocument[],
     productNames: Map<string, string>,
-    dto: CreatePurchaseDto,
   ): PurchasePriceChange[] {
-    // Highest price wins when a product appears on several lines.
+    // The vendor's price follows the CP of the latest purchase, up or down; the highest CP wins when a product is on several lines.
     const newPriceByProduct = new Map<string, number>();
     for (const l of lines) {
-      newPriceByProduct.set(l.productId, Math.max(newPriceByProduct.get(l.productId) ?? 0, l.purchasePrice));
+      newPriceByProduct.set(l.productId, Math.max(newPriceByProduct.get(l.productId) ?? 0, l.unitCost));
     }
-    const approved = new Set((dto.priceUpdates ?? []).filter((u) => u.updatePrices).map((u) => u.productId));
 
     const changes: PurchasePriceChange[] = [];
     for (const link of links) {
       const productId = link.productId.toString();
       const newPrice = newPriceByProduct.get(productId);
       if (newPrice === undefined || newPrice === link.purchasePrice) continue;
-      if (newPrice < link.purchasePrice && !approved.has(productId)) continue;
       changes.push({
         productId,
         productName: productNames.get(productId) ?? productId,
@@ -322,6 +316,8 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     line: LineComputation,
     purchaseId: string | undefined,
     session: ClientSession,
+    /** False when the user chose to keep the product's current TP and CP (the purchase form's price popup). */
+    updateProductPrices = true,
   ): Promise<BatchDocument> {
     const product = await this.productModel
       .findOne({
@@ -385,7 +381,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     }
 
     // The product follows what was just received: TP is the rate, CP is the rate less the discount.
-    await this.setProductPrices(product, line, session);
+    if (updateProductPrices) await this.setProductPrices(product, line, session);
 
     await this.stockMovementModel.create(
       [
@@ -527,11 +523,12 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           lines,
           links,
           new Map(productDocs.map((p) => [p.id, p.name])),
-          dto,
         );
 
         for (const line of lines) {
-          const batch = await this.receiveBatch(tenantId, branchId, userId, line, undefined, session);
+          // `updatePrices: false` for a product (the price popup's "keep current prices") leaves its TP and CP as they are.
+          const keepPrices = (dto.priceUpdates ?? []).some((u) => u.productId === line.productId && !u.updatePrices);
+          const batch = await this.receiveBatch(tenantId, branchId, userId, line, undefined, session, !keepPrices);
 
           // Remember what this vendor was actually paid; the link's own price only moves
           // through resolvePriceChanges (applied after the loop).
@@ -544,7 +541,6 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
             { $set: { lastPurchasePrice: line.purchasePrice, lastPurchasedAt: new Date() } },
             { session },
           );
-
           items.push({
             productId: new Types.ObjectId(line.productId),
             batchNumber: line.batchNumber,
@@ -919,7 +915,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         }
 
         // 3. New batches (or a number that already exists from another purchase): received like on create.
-        const today = new Date().toISOString().slice(0, 10);
+        const today = karachiDayOf(new Date());
         const itemsOut: Array<Record<string, unknown>> = [];
         for (const line of lines) {
           const k = keyOf(line.productId, line.batchNumber);

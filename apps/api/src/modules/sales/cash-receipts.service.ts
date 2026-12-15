@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { dayEnd, dayStart } from '../../common/time/karachi-time';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -442,11 +443,9 @@ export class CashReceiptsService {
     if (createdBy) filter.createdBy = new Types.ObjectId(createdBy);
     if (query.startDate || query.endDate) {
       const range: { $gte?: Date; $lte?: Date } = {};
-      if (query.startDate) range.$gte = new Date(query.startDate);
+      if (query.startDate) range.$gte = dayStart(query.startDate);
       if (query.endDate) {
-        const to = new Date(query.endDate);
-        // A bare yyyy-mm-dd means the whole day.
-        if (query.endDate.length <= 10) to.setUTCHours(23, 59, 59, 999);
+        const to = dayEnd(query.endDate);
         range.$lte = to;
       }
       filter.date = range;

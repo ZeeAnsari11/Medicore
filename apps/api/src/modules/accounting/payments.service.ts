@@ -17,6 +17,8 @@ import { Sale, SaleDocument } from '../sales/schemas/sale.schema';
 import { Purchase, PurchaseDocument } from '../purchases/schemas/purchase.schema';
 import { Customer, CustomerDocument } from '../customers/schemas/customer.schema';
 import { Vendor, VendorDocument } from '../vendors/schemas/vendor.schema';
+import { Branch, BranchDocument } from '../branches/schemas/branch.schema';
+import { allocateOldestFirst } from './allocate-oldest-first';
 import { runWithoutBranchScope } from '../../common/tenancy/tenant-context';
 import { PartyBalanceService } from './party-balance.service';
 import { SequenceService } from '../../common/sequence/sequence.service';
@@ -29,6 +31,7 @@ import {
   JournalEntrySourceType,
   PartyType,
   PaymentStatus,
+  PurchaseStatus,
 } from '@medicore/shared-types';
 import type { Payment as PaymentType } from '@medicore/shared-types';
 import { roundMoney } from '../../common/money/whole-amount';
@@ -53,6 +56,7 @@ export class PaymentsService {
     @InjectModel(Purchase.name) private readonly purchaseModel: Model<PurchaseDocument>,
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
     @InjectModel(Vendor.name) private readonly vendorModel: Model<VendorDocument>,
+    @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
     @InjectModel(Expense.name) private readonly expenseModel: Model<ExpenseDocument>,
     @InjectConnection() private readonly connection: Connection,
     private readonly postingService: AccountingPostingService,
@@ -113,6 +117,38 @@ export class PaymentsService {
       .sort({ paymentDate: 1 });
   }
 
+  /** The oldest-first allocation for a lump-sum vendor payment; empty when the branch is invoice-wise or nothing is open. */
+  private async lumpSumAllocations(tenantId: string, branchId: string, vendorId: string, amount: number, force?: boolean, session?: ClientSession) {
+    const branch = await this.branchModel.findOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) }).select('vendorPaymentMode');
+    if (!force && branch?.vendorPaymentMode !== 'LUMP_SUM') return [];
+    const open = await this.purchaseModel
+      .find({
+        tenantId: new Types.ObjectId(tenantId),
+        branchId: new Types.ObjectId(branchId),
+        vendorId: new Types.ObjectId(vendorId),
+        status: PurchaseStatus.RECEIVED,
+        deletedAt: null,
+        $expr: {
+          $gt: [
+            {
+              $subtract: [
+                { $subtract: ['$grandTotal', { $ifNull: ['$returnedTotal', 0] }] },
+                { $subtract: [{ $ifNull: ['$amountPaid', 0] }, { $ifNull: ['$refundedTotal', 0] }] },
+              ],
+            },
+            0.01,
+          ],
+        },
+      })
+      .sort({ createdAt: 1 })
+      .session(session ?? null);
+    const bills = open.map((p) => ({
+      id: p.id as string,
+      balance: roundMoney(p.grandTotal - (p.returnedTotal ?? 0) - ((p.amountPaid ?? 0) - (p.refundedTotal ?? 0))),
+    }));
+    return allocateOldestFirst(amount, bills).map((a) => ({ invoiceType: InvoiceType.PURCHASE, invoiceId: a.id, amount: a.amount }));
+  }
+
   async createPayment(
     tenantId: string,
     branchId: string,
@@ -122,7 +158,11 @@ export class PaymentsService {
     /** A cash receipt's difference: written off against the one invoice this payment pays (see `PaymentDifference`). */
     difference?: PaymentDifference,
   ): Promise<PaymentDocument> {
-    const allocations = dto.allocations ?? [];
+    let allocations = dto.allocations ?? [];
+    // Lump-sum mode (Configurations > Vendor payment mode): a vendor payment with no bills chosen pays the vendor's open bills, oldest first.
+    if (allocations.length === 0 && !difference && dto.partyType === PartyType.VENDOR && dto.partyId) {
+      allocations = await this.lumpSumAllocations(tenantId, branchId, dto.partyId, dto.amount, dto.lumpSum, externalSession);
+    }
     if (difference) {
       const isCustomer = dto.partyType === PartyType.CUSTOMER;
       if (
@@ -581,6 +621,70 @@ export class PaymentsService {
     return new Set(rows.map((r) => String(r._id)));
   }
 
+  /** Live (not voided) payments among `paymentIds` with the cash amount of each; a lump-sum payment's amount can exceed its rows (advance). */
+  async livePaymentAmounts(tenantId: string, paymentIds: string[], session?: ClientSession): Promise<Map<string, number>> {
+    const rows = await this.paymentModel
+      .find({ _id: { $in: paymentIds }, tenantId: new Types.ObjectId(tenantId), deletedAt: null })
+      .select('_id amount')
+      .session(session ?? null)
+      .lean();
+    return new Map(rows.map((r) => [String(r._id), r.amount as number]));
+  }
+
+  /**
+   * Edits a lump-sum vendor payment in place: the same Payment (same number) and the same ledger entry. The bills it had paid
+   * are put back, then the new amount is applied to the vendor's open bills, oldest first; any excess is an advance.
+   */
+  async editLumpPayment(
+    tenantId: string,
+    branchId: string,
+    paymentId: string,
+    change: { amount: number; paymentDate?: Date; reference?: string },
+    session: ClientSession,
+  ): Promise<Array<{ invoiceId: string; amount: number }>> {
+    const payment = await this.paymentModel
+      .findOne({ _id: paymentId, tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), deletedAt: null })
+      .session(session);
+    if (!payment || payment.partyType !== PartyType.VENDOR) throw new ConflictException('This payment was voided elsewhere');
+    for (const a of payment.allocations) await this.adjustPurchasePaid(tenantId, branchId, a.invoiceId, -a.amount, session);
+    const allocations = await this.lumpSumAllocations(tenantId, branchId, payment.partyId, change.amount, true, session);
+    if (allocations.length === 0) throw new BadRequestException('This vendor has no open bills to apply the payment to');
+    for (const a of allocations) {
+      await this.applyAllocationToInvoice(tenantId, branchId, InvoiceType.PURCHASE, a.invoiceId, a.amount, session);
+    }
+    const allocated = roundMoney(allocations.reduce((s, a) => s + a.amount, 0));
+    payment.amount = change.amount;
+    payment.allocations = allocations as typeof payment.allocations;
+    payment.markModified('allocations');
+    if (change.paymentDate) payment.paymentDate = change.paymentDate;
+    payment.reference = change.reference;
+    await payment.save({ session });
+    await this.postingService.editVendorLumpEntry(
+      tenantId,
+      paymentId,
+      { amount: change.amount, allocated, entryDate: change.paymentDate },
+      session,
+    );
+    return allocations.map((a) => ({ invoiceId: a.invoiceId, amount: a.amount }));
+  }
+
+  /** Removes a lump-sum vendor payment and its ledger entry in place (soft delete). Returns what it had applied to each bill. */
+  async removeLumpPayment(
+    tenantId: string,
+    branchId: string,
+    paymentId: string,
+    session: ClientSession,
+  ): Promise<Array<{ invoiceId: string; amount: number }>> {
+    const payment = await this.paymentModel
+      .findOne({ _id: paymentId, tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), deletedAt: null })
+      .session(session);
+    if (!payment || payment.partyType !== PartyType.VENDOR) throw new ConflictException('This payment was voided elsewhere');
+    payment.deletedAt = new Date();
+    await payment.save({ session });
+    await this.postingService.removeReceiptPaymentEntry(tenantId, paymentId, session, PartyType.VENDOR);
+    return payment.allocations.map((a) => ({ invoiceId: a.invoiceId, amount: a.amount }));
+  }
+
   /**
    * In-place edit of a cash-receipt payment (a customer payment fully applied to one sale): new amount, date and/or
    * difference on the same Payment, the same ledger entry and the same Expenses record. A difference can be changed,
@@ -883,6 +987,31 @@ export class PaymentsService {
       },
       session,
       extra?.difference,
+    );
+  }
+
+  /** One payment to a vendor, applied to their open bills oldest first (the Bulk Purchase Receipt screen in lump-sum mode); any excess is an advance. */
+  async recordVendorLumpPayment(
+    tenantId: string,
+    branchId: string,
+    userId: string,
+    vendorId: string,
+    method: import('@medicore/shared-types').PaymentMethod,
+    amount: number,
+    extra: { paymentDate?: string; reference?: string; notes?: string },
+    session: ClientSession,
+  ): Promise<PaymentDocument> {
+    const account = await this.accountModel.findOne({
+      tenantId: new Types.ObjectId(tenantId),
+      systemKey: method === 'CASH' ? 'CASH' : 'BANK',
+    });
+    if (!account) throw new NotFoundException('Default payment account not found');
+    return this.createPayment(
+      tenantId,
+      branchId,
+      userId,
+      { partyType: PartyType.VENDOR, partyId: vendorId, amount, method, accountId: account.id, lumpSum: true, ...extra },
+      session,
     );
   }
 

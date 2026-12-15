@@ -1,7 +1,8 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ExpensesService } from './expenses.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
+import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { ExpenseLedgerQueryDto } from './dto/expense-ledger-query.dto';
 import { buildExpenseLedgerPdf } from './expense-ledger-pdf';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -45,6 +46,14 @@ export class ExpensesController {
       user.userId,
       dto,
     );
+    return (await this.expensesService.toResponses([expense]))[0];
+  }
+
+  /** Edits an expense in place: the record and its ledger entry take the new figures. */
+  @RequirePermission('acc_expenses:update')
+  @Patch(':id')
+  async update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateExpenseDto) {
+    const expense = await this.expensesService.updateExpense(user.tenantId, resolveBranchScope(user), id, dto);
     return (await this.expensesService.toResponses([expense]))[0];
   }
 }

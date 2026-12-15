@@ -160,7 +160,7 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
         vendorId: new Types.ObjectId(dto.vendorId),
         productId: new Types.ObjectId(dto.productId),
         vendorSku: dto.vendorSku,
-        purchasePrice: dto.purchasePrice,
+        purchasePrice: dto.purchasePrice ?? 0,
         isPreferred: dto.isPreferred ?? false,
         isActive: true,
       });

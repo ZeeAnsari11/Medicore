@@ -8,7 +8,7 @@ export type { BaseEntity, TenantOwnedEntity, BranchOwnedEntity } from './base';
 export type { Tenant } from './tenant';
 export type {
   Branch,
-  CreateBranchRequest,
+  UpdateBranchInvoiceNotesRequest, UpdateBranchPaymentModeRequest, UploadBranchStampRequest, CreateBranchRequest,
   UpdateBranchRequest,
   UpdateBranchStatusRequest,
   UpdateBranchCpConfigRequest,
@@ -83,6 +83,7 @@ export type { CreatePlatformTenantRequest, CreatePlatformTenantResponse, UpdateT
 export type { Plan, CreatePlanRequest, UpdatePlanRequest, UpdatePlanStatusRequest } from './plan';
 export type { Subscription, SubscriptionWithDetails, AssignSubscriptionPlanRequest, UpdateSubscriptionStatusRequest } from './subscription';
 export type { PlatformSettings, UpdatePlatformSettingsRequest } from './platform-settings';
+export type { LicenseState, BranchLicense, BranchLicensePayment, BranchLicenseWithDetails, UpdateBranchLicenseRequest, RenewBranchLicenseRequest, LicenseStatus } from './license';
 export type {
   SalesReport,
   SalesReportPoint,
@@ -111,6 +112,7 @@ export type {
   AllocatePaymentRequest,
   Expense,
   CreateExpenseRequest,
+  UpdateExpenseRequest,
   ExpenseCategory,
   CreateExpenseCategoryRequest,
   UpdateExpenseCategoryRequest,
@@ -175,6 +177,7 @@ export type {
   CashPaymentTransactionRow,
   CashPaymentTransaction,
   UpdateCashPaymentTransactionRequest,
+  UpdateLumpTransactionRequest,
   CashPaymentHistoryEntry,
   CashPaymentTransactionSummary,
   PaginatedCashPaymentTransactions,

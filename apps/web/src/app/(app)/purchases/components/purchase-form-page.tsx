@@ -35,11 +35,11 @@ import { useBranchField } from '@/hooks/use-branch-field';
 import { useBranches } from '@/hooks/use-branches';
 import { ApiError } from '@/lib/api-client';
 import { PaymentStatus, type Purchase, type PurchasePriceUpdateRequest, type PurchaseRateBasis } from '@medicore/shared-types';
-import { PriceChangeDialog, type PriceChangeRow } from './price-change-dialog';
 import { PurchaseEntryRow, type PurchaseEditTarget } from './purchase-entry-row';
 import { PurchaseLinesList } from './purchase-lines-list';
+import { PriceChangeDialog, type PriceChangeRow } from './price-change-dialog';
 import { isBatchMove, lineTotal, mergeIdenticalLines, type PurchaseLine } from './purchase-line-utils';
-import { moneyAmount, roundMoney, wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, roundMoney, roundPrice, wholeAmount } from '@/lib/whole-amount';
 
 interface PurchaseFormValues {
   vendorId: string;
@@ -104,7 +104,6 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [pendingVendorId, setPendingVendorId] = useState<string | null>(null);
-  const [pendingPrices, setPendingPrices] = useState<{ values: PurchaseFormValues; rows: PriceChangeRow[] } | null>(null);
   const [lines, setLines] = useState<PurchaseLine[]>(() => (editPurchase ? linesFromPurchase(editPurchase) : []));
   const [editing, setEditing] = useState<PurchaseEditTarget | null>(null);
   const [pendingMove, setPendingMove] = useState<PurchaseFormValues | null>(null);
@@ -188,6 +187,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
   // An advance paid to this vendor (Accounting > Payments, no bill selected) can pay this bill; the user is always asked.
   const { advanceBalance } = useVendorAdvance(branchId, isEdit ? undefined : vendorId || undefined);
   const [applyAdvance, setApplyAdvance] = useState(false);
+  const [pendingPrices, setPendingPrices] = useState<{ values: PurchaseFormValues; rows: PriceChangeRow[] } | null>(null);
   const [advancePrompt, setAdvancePrompt] = useState<{ values: PurchaseFormValues; priceUpdates?: PurchasePriceUpdateRequest[] } | null>(null);
   const [advanceDeclined, setAdvanceDeclined] = useState(false);
   useEffect(() => {
@@ -273,18 +273,27 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     if (editing?.key === key) setEditing(null);
   };
 
-  /** Decreases vs the vendor's linked price; the server applies increases on its own. */
+  /** Products whose TP or CP this purchase would change: the last line of a product sets them (CP-rate: TP is CP plus the branch %; TP-rate: CP is the rate less the Disc % or the branch %). */
   const buildPriceRows = (): PriceChangeRow[] => {
-    const highest = new Map<string, number>();
-    for (const l of lines) {
-      highest.set(l.productId, Math.max(highest.get(l.productId) ?? 0, Number(l.purchasePrice)));
-    }
+    const branchPct = (() => {
+      const b = branches.find((x) => x.id === branchId);
+      return (b?.cpPercentEnabled ?? true) ? (b?.cpPercent ?? 15) : 0;
+    })();
+    const last = new Map<string, PurchaseLine>();
+    for (const l of lines) last.set(l.productId, l);
     const rows: PriceChangeRow[] = [];
-    for (const [productId, newPrice] of highest) {
-      const link = activeVendorProducts.find((vp) => vp.productId === productId);
+    for (const [productId, l] of last) {
       const product = products.find((p) => p.id === productId);
-      if (!link || !product || newPrice >= link.purchasePrice) continue;
-      rows.push({ productId, name: product.name, oldPrice: link.purchasePrice, newPrice });
+      if (!product) continue;
+      const rate = Number(l.purchasePrice);
+      const pct = (l.discountPercent ?? 0) > 0 ? (l.discountPercent ?? 0) : branchPct;
+      const newCp = rateBasis === 'CP' ? roundPrice(rate) : roundPrice(rate * (1 - pct / 100));
+      const newTp = rateBasis === 'TP' ? roundPrice(rate) : roundPrice(newCp * (1 + branchPct / 100));
+      const oldCp = product.cp ?? 0;
+      const oldTp = product.tp ?? 0;
+      if (Math.abs(newCp - oldCp) > 0.005 || Math.abs(newTp - oldTp) > 0.005) {
+        rows.push({ productId, name: product.name, oldCp, newCp, oldTp, newTp });
+      }
     }
     return rows;
   };

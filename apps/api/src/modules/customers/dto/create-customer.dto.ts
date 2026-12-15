@@ -66,6 +66,10 @@ export class CreateCustomerDto {
   @IsOptional()
   showOutstandingOnInvoice?: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  showRemarksOnInvoice?: boolean;
+
   /** Lets an offline client replay this request safely: the same value returns the customer already created. */
   @IsUUID()
   @IsOptional()

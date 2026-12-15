@@ -30,6 +30,38 @@ export class Branch {
   @Prop({ default: true })
   showPreviousBalance?: boolean;
 
+  /** Configurations > "Vendor payment mode" (see the shared Branch type). Absent = INVOICE_WISE. */
+  @Prop({ enum: ['INVOICE_WISE', 'LUMP_SUM'], default: 'INVOICE_WISE' })
+  vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM';
+
+  /** Configurations > "Show Remarks on Sales Invoice": on by default (an absent value means on); see the shared Branch type. */
+  @Prop({ default: true })
+  showInvoiceRemarks?: boolean;
+
+  /** Standing notes printed on every sale invoice, one paragraph per line (Urdu allowed). */
+  @Prop({ trim: true, maxlength: 2000 })
+  invoiceNotes?: string;
+
+  /** Standing Remarks (printed after "Remarks:", before the sale's own remarks) and the second note. */
+  @Prop({ trim: true, maxlength: 2000 })
+  invoiceRemarks?: string;
+
+  @Prop({ trim: true, maxlength: 2000 })
+  invoiceNotes2?: string;
+
+  @Prop({ trim: true, maxlength: 60 })
+  stampTitle?: string;
+
+  @Prop({ trim: true, maxlength: 80 })
+  stampName?: string;
+
+  /** The scanned signature (small JPEG/PNG). Left out of normal reads; the invoice PDF and the stamp endpoint ask for it. */
+  @Prop({ type: Buffer, select: false })
+  stampImage?: Buffer;
+
+  @Prop({ trim: true })
+  stampImageType?: string;
+
   /** Configurations > "Calculate CP / TP on %": on by default, 15%. */
   @Prop({ required: true, default: true })
   cpPercentEnabled: boolean;

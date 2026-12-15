@@ -23,6 +23,8 @@ export interface Customer extends TenantOwnedEntity {
   isDealer: boolean;
   /** Print the customer's total outstanding balance on their sale invoices. Off unless switched on per customer. */
   showOutstandingOnInvoice: boolean;
+  /** Print the sale's Remarks, the branch's Notes and the pharmacist stamp on this customer's sale invoices. On unless switched off. */
+  showRemarksOnInvoice?: boolean;
   /**
    * @deprecated Not the source of truth for anything financial. Left in
    * place only because removing a populated field is a needless migration
@@ -43,6 +45,8 @@ export interface Customer extends TenantOwnedEntity {
   /** Everything sold to this customer and what has been received against it (list view only). */
   totalSold?: number;
   totalReceived?: number;
+  /** Invoice number of the customer's most recent sale (list view only). */
+  lastSaleNumber?: string;
   deletedAt: string | null;
 }
 
@@ -62,6 +66,7 @@ export interface CreateCustomerRequest {
   city: string;
   isDealer?: boolean;
   showOutstandingOnInvoice?: boolean;
+  showRemarksOnInvoice?: boolean;
 }
 
 export interface UpdateCustomerRequest {
@@ -78,4 +83,5 @@ export interface UpdateCustomerRequest {
   city?: string;
   isDealer?: boolean;
   showOutstandingOnInvoice?: boolean;
+  showRemarksOnInvoice?: boolean;
 }

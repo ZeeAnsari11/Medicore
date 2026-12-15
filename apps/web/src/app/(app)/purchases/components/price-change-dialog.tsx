@@ -4,12 +4,14 @@ import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle 
 import { formatRs } from '@/components/last-price-hint';
 import type { PurchasePriceUpdateRequest } from '@medicore/shared-types';
 
+/** A product whose TP or CP this purchase would change. */
 export interface PriceChangeRow {
   productId: string;
   name: string;
-  /** The vendor's current linked price. */
-  oldPrice: number;
-  newPrice: number;
+  oldCp: number;
+  newCp: number;
+  oldTp: number;
+  newTp: number;
 }
 
 interface PriceChangeDialogProps {
@@ -22,21 +24,29 @@ interface PriceChangeDialogProps {
 export function PriceChangeDialog({ rows, isSaving, onConfirm, onCancel }: PriceChangeDialogProps) {
   const submit = (updatePrices: boolean) =>
     onConfirm(rows.map((r) => ({ productId: r.productId, updatePrices })));
+  const changed = (a: number, b: number) => Math.abs(a - b) > 0.005;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Purchase price decreased</DialogTitle>
+          <DialogTitle>Product prices will change</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           {rows.map((r) => (
             <div key={r.productId} className="space-y-1 rounded border p-3 text-sm">
               <p className="font-medium">{r.name}</p>
-              <p className="text-muted-foreground">
-                Vendor price: {formatRs(r.oldPrice)} → {formatRs(r.newPrice)}
-              </p>
+              {changed(r.oldCp, r.newCp) && (
+                <p className="text-muted-foreground">
+                  CP: {formatRs(r.oldCp)} → {formatRs(r.newCp)}
+                </p>
+              )}
+              {changed(r.oldTp, r.newTp) && (
+                <p className="text-muted-foreground">
+                  TP: {formatRs(r.oldTp)} → {formatRs(r.newTp)}
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -46,10 +56,10 @@ export function PriceChangeDialog({ rows, isSaving, onConfirm, onCancel }: Price
             Cancel
           </Button>
           <Button type="button" variant="outline" onClick={() => submit(false)} disabled={isSaving}>
-            Save without updating prices
+            Keep current prices
           </Button>
           <Button type="button" onClick={() => submit(true)} disabled={isSaving}>
-            Approve &amp; save
+            Update prices &amp; save
           </Button>
         </DialogFooter>
       </DialogContent>

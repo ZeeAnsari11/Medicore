@@ -26,7 +26,8 @@ export class VendorProduct {
   @Prop({ trim: true })
   vendorSku?: string;
 
-  @Prop({ required: true, min: 0 })
+  /** The vendor's price (their CP); 0 until set, and a purchase from the vendor fills it with the line's CP. */
+  @Prop({ min: 0, default: 0 })
   purchasePrice: number;
 
   /** What this vendor was last actually paid per unit, set on every purchase. */

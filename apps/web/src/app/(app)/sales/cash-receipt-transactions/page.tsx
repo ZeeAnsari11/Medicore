@@ -8,7 +8,7 @@ import { ReportButton } from '@/components/layout/report-button';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import { Alert, Badge, Button, DataTable, FilterPanel, Input, type ColumnDef } from '@medicore/ui';
+import { Alert, Badge, Button, DataTable, FilterPanel, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, type ColumnDef } from '@medicore/ui';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { RECEIPT_KIND, useCashTransactionsPage, type CashTransactionSummary, type ReceiptKind } from '@/hooks/use-cash-receipts';
@@ -100,7 +100,7 @@ export default function CashReceiptTransactionsPage() {
     <PageAccessGuard requires={['cash_receipt:read', 'cash_payment:read']}>
       <PageHeader
         report={<ReportButton
-          title={purchase ? 'Bulk Purchase Receipt Transactions' : 'Cash Receipt Transactions'}
+          title={purchase ? 'Vendor Payments Logs' : 'Cash Receipts Logs'}
           subtitle={`Page ${pageIndex + 1}${hasFilters ? ' · filtered' : ''}`}
           rows={transactions.map((t) => ({
             [purchase ? 'CP Transaction #' : 'CR Transaction #']: t.transactionNumber,
@@ -110,8 +110,8 @@ export default function CashReceiptTransactionsPage() {
             Total: roundMoney(t.total),
           }))}
         />}
-        back={{ href: '/sales/cash-receipt', label: 'Back to Cash Receipt' }}
-        title={purchase ? 'Bulk Purchase Receipt Transactions' : 'Cash Receipt Transactions'}
+        back={{ href: '/sales/cash-receipt', label: 'Back to Receipts & Payments' }}
+        title={purchase ? 'Vendor Payments Logs' : 'Cash Receipts Logs'}
         description={purchase ? 'Saved vendor payments. Open one to view or edit it' : 'Saved cash receipts. Open one to view or edit it'}
       />
       <div className="mb-4 inline-flex rounded-md border p-0.5" role="group" aria-label="Transaction type">
@@ -162,6 +162,24 @@ export default function CashReceiptTransactionsPage() {
           <Button disabled={!hasFilters} variant="outline" size="sm" onClick={clearFilters}>
             Clear filters
           </Button>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Rows per page</span>
+            <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+              <SelectTrigger className="h-9 w-20" aria-label="Rows per page">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAGE_SIZE_OPTIONS.map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span>
+              {total} record{total === 1 ? '' : 's'}
+            </span>
+          </div>
         </FilterPanel>
         <Button className="ml-auto" size="sm" onClick={() => router.push('/sales/cash-receipt')}>
           {purchase ? 'New Purchase Receipt' : 'New Cash Receipt'}
@@ -188,7 +206,6 @@ export default function CashReceiptTransactionsPage() {
             total,
             onPageChange: setPageIndex,
             onPageSizeChange: setPageSize,
-            pageSizeOptions: PAGE_SIZE_OPTIONS,
           }}
           onRowClick={(row) => router.push(`/sales/cash-receipt?transaction=${encodeURIComponent(row.transactionNumber)}`)}
         />

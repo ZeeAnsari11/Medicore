@@ -29,8 +29,9 @@ describe('lineUnitCost', () => {
 });
 
 describe('tpFromCp', () => {
-  it('is the TP whose CP at the branch percentage is the given CP: 361 at 15% is 424.71', () => {
-    expect(tpFromCp(361, 15)).toBe(424.71);
+  it('is the CP plus the branch percentage of it: 361 at 15% is 415.15, 130 at 15% is 149.5', () => {
+    expect(tpFromCp(361, 15)).toBe(415.15);
+    expect(tpFromCp(130, 15)).toBe(149.5);
   });
 
   it('is the CP itself when there is no percentage to work from', () => {

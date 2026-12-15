@@ -62,7 +62,7 @@ export function TopbarContent({ children }: { children: React.ReactNode }) {
 /** The top bar's page-actions area, left of the dark-mode toggle. */
 export function TopbarActionsTarget({ className }: { className?: string }) {
   const ctx = useContext(TopbarSlotContext);
-  return <div ref={ctx?.setActionsEl} className={className} />;
+  return <div ref={ctx?.setActionsEl} data-page-actions="" className={className} />;
 }
 
 /** Renders its children in the top bar's actions area instead of in the page body. */

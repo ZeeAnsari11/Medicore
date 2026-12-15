@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Tenant, TenantDocument } from './schemas/tenant.schema';
 import { TenantStatus } from '@medicore/shared-types';
+import { CacheService } from '../../common/cache/cache.service';
 import type { Tenant as TenantType } from '@medicore/shared-types';
 
 @Injectable()
@@ -10,6 +11,7 @@ export class TenantsService {
   constructor(
     @InjectModel(Tenant.name)
     private readonly tenantModel: Model<TenantDocument>,
+    private readonly cache: CacheService,
   ) {}
 
   async create(name: string): Promise<TenantDocument> {
@@ -52,7 +54,9 @@ export class TenantsService {
       tenant.statusBeforeSuspension = undefined;
     }
     tenant.status = status;
-    return tenant.save();
+    const saved = await tenant.save();
+    await this.cache.del(`tenant:${id}:status`);
+    return saved;
   }
 
   /** Lifts a suspension, restoring the status the tenant had before it (ACTIVE if unknown). */
@@ -65,7 +69,9 @@ export class TenantsService {
       tenant.status = tenant.statusBeforeSuspension ?? TenantStatus.ACTIVE;
       tenant.statusBeforeSuspension = undefined;
     }
-    return tenant.save();
+    const saved = await tenant.save();
+    await this.cache.del(`tenant:${id}:status`);
+    return saved;
   }
 
   async update(id: string, name: string) {

@@ -204,7 +204,7 @@ export default function PurchasesPage() {
           title="Purchases"
           // Worked out from the printed rows, so the boxes always agree with the table (Outstanding = Total - Returns - Paid).
           summary={(printed) => {
-            const sum = (column: string) => printed.reduce((n, r) => n + (Number(r[column]) || 0), 0);
+            const sum = (column: string) => printed.reduce((n, r) => n + (Number(String(r[column] ?? '').replace(/,/g, '')) || 0), 0);
             const billed = sum('Total');
             const returned = sum('Purchase Return');
             const paid = sum('Paid');

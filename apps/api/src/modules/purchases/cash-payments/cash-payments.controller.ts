@@ -2,13 +2,14 @@ import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, 
 import type { Response } from 'express';
 import { Types } from 'mongoose';
 import { CashPaymentsService } from './cash-payments.service';
-import { CreateCashPaymentDto } from './create-cash-payment.dto';
-import { UpdateCashPaymentTransactionDto } from './update-cash-payment-transaction.dto';
+import { CreateCashPaymentDto, CreateLumpCashPaymentDto } from './create-cash-payment.dto';
+import { UpdateCashPaymentTransactionDto, UpdateLumpTransactionDto } from './update-cash-payment-transaction.dto';
 import { ListCashPaymentTransactionsQueryDto } from './list-cash-payment-transactions-query.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import {
   resolveBranchFromDocument,
+  resolveCreateBranch,
   resolveBranchScope,
 } from '../../../common/branch/branch-scope.util';
 import type { AuthenticatedUser } from '@medicore/shared-types';
@@ -52,6 +53,13 @@ export class CashPaymentsController {
     );
     const scope = resolveBranchFromDocument(user, original, 'Invoice not found', dto.branchId);
     return this.cashPaymentsService.create(user.tenantId, scope, user.userId, dto);
+  }
+
+  @RequirePermission('cash_payment:create')
+  @Post('cash-payments/lump')
+  async createLump(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLumpCashPaymentDto) {
+    const scope = resolveCreateBranch(user, dto.branchId);
+    return this.cashPaymentsService.createLump(user.tenantId, scope, user.userId, dto);
   }
 
   /** The caller's own most recently created or edited transaction (or null), to prefill the Transaction # box. */
@@ -103,6 +111,17 @@ export class CashPaymentsController {
   ) {
     const scope = await this.transactionBranch(user, number);
     return this.cashPaymentsService.update(user.tenantId, scope, user.userId, number, dto);
+  }
+
+  @RequirePermission('cash_payment:update')
+  @Patch('cash-payments/by-number/:number/lump')
+  async updateLump(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('number') number: string,
+    @Body() dto: UpdateLumpTransactionDto,
+  ) {
+    const scope = await this.transactionBranch(user, number);
+    return this.cashPaymentsService.updateLump(user.tenantId, scope, user.userId, number, dto);
   }
 
   @RequirePermission('cash_payment:read')

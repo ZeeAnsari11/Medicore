@@ -1,9 +1,9 @@
 'use client';
 
 import { wholeAmount } from '@/lib/whole-amount';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, AlertCircle, Truck, MoreHorizontal, Tags } from 'lucide-react';
+import { Plus, AlertCircle, Truck, MoreHorizontal } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
 import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
@@ -14,6 +14,8 @@ import {
   Alert,
   Badge,
   Switch,
+  Checkbox,
+  Input,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -31,8 +33,31 @@ type DialogMode = 'create' | 'edit' | null;
 
 export default function VendorsPage() {
   const router = useRouter();
-  const { vendors, isLoading, error, setStatus } = useVendors();
-  const shown = useShownRows(vendors);
+  // Payable balances as they stood at the end of this day (empty: today).
+  const [asOf, setAsOf] = useState('');
+  const [search, setSearch] = useState('');
+  const { vendors, isLoading, error, setStatus } = useVendors(undefined, undefined, asOf || undefined);
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return vendors;
+    return vendors.filter((v) =>
+      [v.company, v.distributorType, v.contactName, v.contactPhone, v.address].some((x) => x && String(x).toLowerCase().includes(q)),
+    );
+  }, [vendors, search]);
+  const shown = useShownRows(visible);
+  // Ticked vendors: the report carries only these (none ticked means every vendor shown).
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const toggleTick = useCallback(
+    (id: string) =>
+      setTicked((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const reportRows = ticked.size > 0 ? shown.rows.filter((v) => ticked.has(v.id)) : shown.rows;
   const boxes = [
     ['Vendors', String(shown.rows.length)],
     ['Total purchased', wholeAmount(shown.rows.reduce((n, v) => n + (v.totalPurchased ?? 0), 0))],
@@ -63,6 +88,20 @@ export default function VendorsPage() {
 
   const columns = useMemo<ColumnDef<Vendor>[]>(
     () => [
+      {
+        id: 'select',
+        header: '',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div onClick={(e) => e.stopPropagation()}>
+            <Checkbox
+              aria-label={`Include ${row.original.company} in the report`}
+              checked={ticked.has(row.original.id)}
+              onCheckedChange={() => toggleTick(row.original.id)}
+            />
+          </div>
+        ),
+      },
       { accessorKey: 'company', header: 'Company' },
       {
         id: 'branch',
@@ -120,9 +159,6 @@ export default function VendorsPage() {
               <DropdownMenuItem onClick={() => handleOpenEdit(row.original.id)} disabled={!has('vendors:update')}>
                 Edit
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push(`/vendors/products?vendorId=${row.original.id}`)}>
-                Manage pricing
-              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => router.push(`/accounting/vendor-ledger?view=ledger&party=${row.original.id}`)}
                 disabled={!has('acc_vendor_ledger:read')}
@@ -134,36 +170,33 @@ export default function VendorsPage() {
         ),
       },
     ],
-    [has, setStatus, router, branches],
+    [has, setStatus, router, branches, ticked, toggleTick],
   );
 
   return (
     <PageAccessGuard requires="vendors:read">
       <PageHeader
         report={<ReportButton
-          title="Vendors"
-          rows={shown.rows.map((v) => ({
+          title="Vendor Balances"
+          subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined}
+          totalColumns={['Payable']}
+          rows={reportRows.map((v) => ({
             Company: v.company,
             Branch: branches.find((b) => b.id === v.branchId)?.name ?? '',
             Type: v.distributorType ?? '',
             Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '),
             Address: v.address ?? '',
+            Payable: wholeAmount(v.outstandingBalance ?? 0),
             Status: v.isActive ? 'Active' : 'Inactive',
           }))}
         />}
         title="Vendors"
         description="Distributors and suppliers you buy products from"
         actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => router.push('/vendors/products')}>
-              <Tags className="mr-2 h-4 w-4" />
-              Manage Pricing
-            </Button>
-            <Button onClick={handleOpenCreate} disabled={!has('vendors:create')}>
-              <Plus className="mr-2 h-4 w-4" />
-              New Vendor
-            </Button>
-          </div>
+          <Button onClick={handleOpenCreate} disabled={!has('vendors:create')}>
+            <Plus className="mr-2 h-4 w-4" />
+            New Vendor
+          </Button>
         }
       />
 
@@ -182,7 +215,11 @@ export default function VendorsPage() {
         <EmptyState icon={Truck} title="No vendors yet" description="Add a vendor to start recording purchases" />
       ) : (
         <>
-            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <DataTable
+          rowsPerPageInline
+          hideClearFilters
+          belowFilters={
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               {boxes.map(([label, value]) => (
                 <div key={label} className="rounded-md border p-3">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
@@ -190,11 +227,31 @@ export default function VendorsPage() {
                 </div>
               ))}
             </div>
-        <DataTable
+          }
+          toolbar={
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={search === '' && !asOf}
+                onClick={() => {
+                  setSearch('');
+                  setAsOf('');
+                }}
+              >
+                Clear filters
+              </Button>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Payable as of</span>
+                <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label="Payable as of date" />
+              </div>
+            </div>
+          }
+          search={{ value: search, onChange: setSearch }}
           defaultHiddenColumns={['address']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
-          data={vendors}
+          data={visible}
           searchPlaceholder="Search vendors..."
           onRowClick={(row) => has('vendors:update') && handleOpenEdit(row.id)}
         />

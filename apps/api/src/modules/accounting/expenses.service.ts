@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { Expense, ExpenseDocument } from './schemas/expense.schema';
@@ -14,6 +14,7 @@ import { AccountingPostingService, type PostLineInput } from './accounting-posti
 import { SequenceService } from '../../common/sequence/sequence.service';
 import { runWithoutBranchScope } from '../../common/tenancy/tenant-context';
 import { CreateExpenseDto } from './dto/create-expense.dto';
+import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { AccountType, JournalEntrySourceType } from '@medicore/shared-types';
 import type { Expense as ExpenseType } from '@medicore/shared-types';
 
@@ -173,6 +174,75 @@ export class ExpensesService {
         if (winner) return winner;
       }
       throw err;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * In-place edit of an expense: the same record and the same ledger entry take the new category, amount, date, method,
+   * paid-from account, description and reference, so the Expenses list, the ledgers and the reports all show the new
+   * figures. Only the fields sent change. A difference written off on a cash receipt is edited on that receipt instead.
+   */
+  async updateExpense(tenantId: string, branchId: string | null, id: string, dto: UpdateExpenseDto): Promise<ExpenseDocument> {
+    const tenantOid = new Types.ObjectId(tenantId);
+    const expense = await this.expenseModel.findOne({
+      _id: id,
+      tenantId: tenantOid,
+      deletedAt: null,
+      ...(branchId ? { branchId: new Types.ObjectId(branchId) } : {}),
+    });
+    if (!expense) throw new NotFoundException('Expense not found');
+    if (expense.sourceType === 'CASH_RECEIPT') {
+      throw new ConflictException('This is a difference written off on a cash receipt: edit that receipt instead');
+    }
+    if (dto.categoryId && !dto.subCategoryId) throw new BadRequestException('Choose an Exp Sub Category');
+    if (dto.subCategoryId && !dto.categoryId) throw new BadRequestException('Choose the category of that sub-category');
+
+    let expenseAccountId = expense.expenseAccountId;
+    if (dto.categoryId) {
+      expenseAccountId = (await this.categoriesService.resolveForExpense(tenantId, dto.categoryId, dto.subCategoryId, String(expense.branchId))).accountId;
+    }
+    const paymentAccountId = dto.paymentAccountId ?? expense.paymentAccountId;
+    if (!paymentAccountId) throw new BadRequestException('Choose the account it was paid from');
+
+    const [expenseAccount, paymentAccount] = await Promise.all([
+      this.accountModel.findOne({ _id: expenseAccountId, tenantId: tenantOid }),
+      this.accountModel.findOne({ _id: paymentAccountId, tenantId: tenantOid }),
+    ]);
+    if (!expenseAccount) throw new NotFoundException('Expense account not found');
+    if (expenseAccount.type !== AccountType.EXPENSE || (!expenseAccount.isActive && expenseAccountId !== expense.expenseAccountId)) {
+      throw new BadRequestException(`"${expenseAccount.name}" is not an active expense category`);
+    }
+    if (!paymentAccount) throw new NotFoundException('Payment account not found');
+
+    const amount = dto.amount ?? expense.amount;
+    const expenseDate = dto.expenseDate ? new Date(dto.expenseDate) : expense.expenseDate;
+    const description = dto.description ?? expense.description;
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.postingService.editExpenseEntryInPlace(
+          tenantId,
+          expense.journalEntryId,
+          { expenseAccountId, paymentAccountId, amount, description, entryDate: expenseDate },
+          session,
+        );
+        expense.expenseAccountId = expenseAccountId;
+        if (dto.categoryId) {
+          expense.categoryId = dto.categoryId;
+          expense.subCategoryId = dto.subCategoryId;
+        }
+        expense.amount = amount;
+        expense.expenseDate = expenseDate;
+        expense.description = description;
+        expense.paymentAccountId = paymentAccountId;
+        if (dto.paymentMethod) expense.paymentMethod = dto.paymentMethod;
+        if (dto.reference !== undefined) expense.reference = dto.reference || undefined;
+        await expense.save({ session });
+      });
+      return expense;
     } finally {
       await session.endSession();
     }

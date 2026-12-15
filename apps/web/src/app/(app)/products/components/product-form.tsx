@@ -268,7 +268,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="packing">Packing</Label>
-            <Input id="packing" placeholder="e.g., 10x10" {...register('packing')} />
+            <Input id="packing" placeholder="12's" {...register('packing')} />
           </div>
         </div>
 

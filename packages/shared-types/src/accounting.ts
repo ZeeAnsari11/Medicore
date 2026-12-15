@@ -215,6 +215,18 @@ export interface CreateExpenseRequest {
   reference?: string;
 }
 
+/** Only the fields sent change; send `categoryId` and `subCategoryId` together. */
+export interface UpdateExpenseRequest {
+  categoryId?: string;
+  subCategoryId?: string;
+  amount?: number;
+  expenseDate?: string;
+  paymentMethod?: PaymentMethod;
+  paymentAccountId?: string;
+  description?: string;
+  reference?: string;
+}
+
 /** A main expense category (with its sub-categories) or, nested under `subCategories`, a sub-category. */
 export interface ExpenseCategory {
   id: string;

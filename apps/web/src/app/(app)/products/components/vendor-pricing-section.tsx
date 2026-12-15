@@ -30,9 +30,10 @@ export function VendorPricingSection({ productId, cp }: VendorPricingSectionProp
   const availableVendors = vendors.filter((v) => !linkedVendorIds.has(v.id));
 
   const handleAdd = async () => {
-    const price = Number(newPrice);
-    if (!newVendorId || !newPrice || Number.isNaN(price) || price < 0) {
-      toast.error('Pick a vendor and enter a valid price');
+    // The price is optional: left empty, the first purchase from this vendor sets it to that line's CP.
+    const price = newPrice.trim() === '' ? undefined : Number(newPrice);
+    if (!newVendorId || (price !== undefined && (Number.isNaN(price) || price < 0))) {
+      toast.error(newVendorId ? 'Enter a valid price, or leave it empty' : 'Pick a vendor');
       return;
     }
     await create({ vendorId: newVendorId, productId, purchasePrice: price });
@@ -113,11 +114,11 @@ export function VendorPricingSection({ productId, cp }: VendorPricingSectionProp
               ) : (
                 <button
                   type="button"
-                  title={`Edit the vendor's price (now ${moneyAmount(vp.purchasePrice)})`}
-                  onClick={() => startEditPrice(vp.id, vp.purchasePrice)}
+                  title={vp.purchasePrice > 0 ? `Edit the vendor's price (now ${moneyAmount(vp.purchasePrice)})` : "No price yet: set on this vendor's first purchase, or enter one"}
+                  onClick={() => startEditPrice(vp.id, vp.purchasePrice > 0 ? vp.purchasePrice : 0)}
                   className="flex shrink-0 items-center gap-1 tabular-nums hover:text-foreground"
                 >
-                  {moneyAmount(cp ?? vp.purchasePrice)}
+                  {cp !== undefined || vp.purchasePrice > 0 ? moneyAmount(cp ?? vp.purchasePrice) : 'Not set'}
                   <Pencil className="h-3 w-3 text-muted-foreground" />
                 </button>
               )}
@@ -162,7 +163,7 @@ export function VendorPricingSection({ productId, cp }: VendorPricingSectionProp
         </div>
         <div className="w-28 space-y-1">
           <Label className="text-xs">Price</Label>
-          <Input type="number" step="0.01" min={0} value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
+          <Input type="number" step="0.01" min={0} placeholder="Optional" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
         </div>
         <Button type="button" variant="outline" size="sm" onClick={handleAdd} disabled={isCreating}>
           <Plus className="mr-1.5 h-3.5 w-3.5" />

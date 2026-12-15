@@ -10,6 +10,26 @@ export interface Branch extends TenantOwnedEntity {
   /** Configurations > "Show previous balance on customer invoice": on by default; a new customer of the branch starts with it. */
   showPreviousBalance?: boolean;
   /**
+   * Configurations > "Vendor payment mode": INVOICE_WISE (default) applies a vendor payment only to the bills chosen; LUMP_SUM applies a
+   * payment with no bills chosen to the vendor's open bills, oldest first (anything left over stays an advance). Switchable at any time.
+   */
+  vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM';
+  /**
+   * Configurations > "Show Remarks on Sales Invoice": on by default; a new customer of the branch starts with it, and switching it sets
+   * every customer. When on (and the customer has it on) the sale invoice prints the sale's Remarks, the Notes below and the pharmacist stamp.
+   */
+  showInvoiceRemarks?: boolean;
+  /** Note 1 printed on every sale invoice (e.g. the expiry notice). Urdu is fine. One paragraph per line. */
+  invoiceNotes?: string;
+  /** The standing Remarks printed after "Remarks:" on every sale invoice, before the sale's own remarks. */
+  invoiceRemarks?: string;
+  /** Note 2 printed on every sale invoice (e.g. the terms). */
+  invoiceNotes2?: string;
+  /** The stamp block: a title ("PHARMACIST"), the scanned signature image, then the name. */
+  stampTitle?: string;
+  stampName?: string;
+  hasStampImage?: boolean;
+  /**
    * Configurations > "Calculate CP / TP on %": when on, a purchase line with no Disc % gets cost price = rate (TP) less `cpPercent`.
    * On with 15 by default (absent from older servers).
    */
@@ -30,6 +50,23 @@ export interface UpdateBranchExpiryConfigRequest {
   enabled: boolean;
   /** Whole days, 1-365. */
   days: number;
+}
+
+export interface UpdateBranchPaymentModeRequest {
+  mode: 'INVOICE_WISE' | 'LUMP_SUM';
+}
+
+export interface UpdateBranchInvoiceNotesRequest {
+  invoiceNotes?: string;
+  invoiceRemarks?: string;
+  invoiceNotes2?: string;
+  stampTitle?: string;
+  stampName?: string;
+}
+
+export interface UploadBranchStampRequest {
+  /** `data:image/jpeg;base64,...` or png; small (the form shrinks the scan first). */
+  dataUrl: string;
 }
 
 export interface CreateBranchRequest {

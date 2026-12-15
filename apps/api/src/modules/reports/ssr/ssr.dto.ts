@@ -41,6 +41,9 @@ export class SsrQueryDto {
   /** Count returns in the period of the original sale instead of the return date. */
   @IsOptional() @Transform(bool) @IsBoolean() attributeToSale?: boolean;
 
+  /** Ticked rows of the current view (manufacturer, vendor or product ids, by view); omitted means every row. */
+  @IsOptional() @Transform(csv) @IsString({ each: true }) rowKeys?: string[];
+
   @IsOptional() @IsString() @MaxLength(100) search?: string;
   /** field:asc|desc, e.g. netSales:desc */
   @IsOptional() @IsString() @MaxLength(40) sort?: string;

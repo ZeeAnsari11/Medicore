@@ -62,6 +62,8 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
         branchId: new Types.ObjectId(dto.branchId),
         // A new customer follows the branch's "Show previous balance on customer invoice" switch (on by default).
         showOutstandingOnInvoice: dto.showOutstandingOnInvoice ?? (await this.branchShowsPreviousBalance(tenantId, dto.branchId as string)),
+        // ...and the branch's "Show Remarks on Sales Invoice" switch (on by default).
+        showRemarksOnInvoice: dto.showRemarksOnInvoice ?? (await this.branchShowsRemarks(tenantId, dto.branchId as string)),
         totalDue: 0,
       });
       // Checked first (branch, fields) so a refused customer leaves nothing behind in the lists.
@@ -117,6 +119,31 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
   private async branchShowsPreviousBalance(tenantId: string, branchId: string): Promise<boolean> {
     const branch = await this.branchModel.findOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) }).select('showPreviousBalance');
     return branch ? branch.showPreviousBalance !== false : false;
+  }
+
+  /** Configurations page: is "Show Remarks on Sales Invoice" on for every customer of the branch? (A customer with no value counts as on.) */
+  async invoiceRemarksConfig(tenantId: string, branchId: string) {
+    const filter = { tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), deletedAt: null };
+    const [total, enabled] = await Promise.all([
+      this.customerModel.countDocuments(filter),
+      this.customerModel.countDocuments({ ...filter, showRemarksOnInvoice: { $ne: false } }),
+    ]);
+    return { total, enabled, allEnabled: total > 0 && enabled === total, branchEnabled: await this.branchShowsRemarks(tenantId, branchId) };
+  }
+
+  private async branchShowsRemarks(tenantId: string, branchId: string): Promise<boolean> {
+    const branch = await this.branchModel.findOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) }).select('showInvoiceRemarks');
+    return branch ? branch.showInvoiceRemarks !== false : true;
+  }
+
+  /** Switches "Show Remarks on Sales Invoice" on or off for the branch and every customer of it. */
+  async setInvoiceRemarksForBranch(tenantId: string, branchId: string, enabled: boolean) {
+    await this.branchModel.updateOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) }, { $set: { showInvoiceRemarks: enabled } });
+    await this.customerModel.updateMany(
+      { tenantId: new Types.ObjectId(tenantId), branchId: new Types.ObjectId(branchId), deletedAt: null },
+      { $set: { showRemarksOnInvoice: enabled } },
+    );
+    return this.invoiceRemarksConfig(tenantId, branchId);
   }
 
   /** Switches "show outstanding balance on invoice" on or off for every customer of the branch. */
@@ -188,7 +215,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
   toCustomerResponse(
     customer: CustomerDocument,
     outstandingBalance?: number,
-    totals?: { sold: number; received: number },
+    totals?: { sold: number; received: number; lastSale?: string },
   ): CustomerType {
     const obj = customer.toObject() as any;
     return {
@@ -207,11 +234,13 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
       city: obj.city,
       isDealer: obj.isDealer,
       showOutstandingOnInvoice: obj.showOutstandingOnInvoice ?? false,
+      showRemarksOnInvoice: obj.showRemarksOnInvoice ?? true,
       totalDue: obj.totalDue,
       isWalkIn: obj.isWalkIn || undefined,
       outstandingBalance,
       totalSold: totals?.sold,
       totalReceived: totals?.received,
+      lastSaleNumber: totals?.lastSale,
       deletedAt: obj.deletedAt ? obj.deletedAt.toISOString() : null,
       createdAt: obj.createdAt,
       updatedAt: obj.updatedAt,
@@ -219,16 +248,17 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
   }
 
   /** Sold and received per customer over the confirmed sales (list view boxes). */
-  async saleTotals(tenantId: string): Promise<Record<string, { sold: number; received: number }>> {
-    const rows = await this.saleModel.aggregate<{ _id: Types.ObjectId; sold: number; received: number }>([
-      { $match: { tenantId: new Types.ObjectId(tenantId), status: { $ne: 'PENDING' }, deletedAt: null, customerId: { $ne: null } } },
-      { $group: { _id: '$customerId', sold: { $sum: '$grandTotal' }, received: { $sum: '$amountPaid' } } },
+  async saleTotals(tenantId: string, asOf?: Date): Promise<Record<string, { sold: number; received: number; lastSale?: string }>> {
+    const rows = await this.saleModel.aggregate<{ _id: Types.ObjectId; sold: number; received: number; lastSale?: string }>([
+      { $match: { tenantId: new Types.ObjectId(tenantId), status: { $ne: 'PENDING' }, deletedAt: null, customerId: { $ne: null }, ...(asOf ? { saleDate: { $lte: asOf } } : {}) } },
+      { $sort: { saleDate: 1, createdAt: 1 } },
+      { $group: { _id: '$customerId', sold: { $sum: '$grandTotal' }, received: { $sum: '$amountPaid' }, lastSale: { $last: '$invoiceNumber' } } },
     ]);
-    return Object.fromEntries(rows.map((r) => [r._id.toString(), { sold: r.sold, received: r.received }]));
+    return Object.fromEntries(rows.map((r) => [r._id.toString(), { sold: r.sold, received: r.received, lastSale: r.lastSale || undefined }]));
   }
 
   /** Ledger-derived — the only correct source for every customer's outstanding balance in bulk (list views). */
-  async getAllBalances(tenantId: string): Promise<Record<string, number>> {
-    return this.partyBalanceService.getAllCustomerBalances(tenantId);
+  async getAllBalances(tenantId: string, asOf?: Date): Promise<Record<string, number>> {
+    return this.partyBalanceService.getAllCustomerBalances(tenantId, asOf);
   }
 }

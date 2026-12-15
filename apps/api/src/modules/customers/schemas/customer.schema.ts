@@ -62,6 +62,10 @@ export class Customer {
   @Prop({ required: true, default: false })
   showOutstandingOnInvoice: boolean;
 
+  /** Print the sale's Remarks, the branch's Notes and the pharmacist stamp on this customer's invoices. On unless switched off (absent = on). */
+  @Prop({ default: true })
+  showRemarksOnInvoice?: boolean;
+
   /** The branch's own walk-in customer: made with the branch, never edited or deleted, and always paid in full. */
   @Prop({ required: true, default: false })
   isWalkIn: boolean;

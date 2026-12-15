@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { karachiDayOf, karachiToday } from '@/lib/karachi-day';
+import { useEffect, useMemo, useState } from 'react';
 import { DraftNotice } from '@/components/layout/draft-notice';
 import { useDialogDraft } from '@/hooks/use-dialog-draft';
 import { AlertCircle } from 'lucide-react';
@@ -30,20 +31,23 @@ import { useExpenseCategories } from '@/hooks/use-expense-categories';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ApiError } from '@/lib/api-client';
 import { PaymentMethod, AccountType } from '@medicore/shared-types';
+import type { Expense } from '@medicore/shared-types';
 import { PAYMENT_METHOD_LABEL } from '../expense-utils';
 import { CategoryNameDialog } from './category-name-dialog';
 
 interface ExpenseDialogProps {
   open: boolean;
   branchId: string | null;
+  /** When given, the dialog edits this expense in place instead of recording a new one. */
+  expense?: Expense;
   onOpenChange: (open: boolean) => void;
 }
 
-const NON_PAYMENT_SYSTEM_KEYS = new Set(['ACCOUNTS_RECEIVABLE', 'INVENTORY', 'VENDOR_ADVANCES']);
-const METHODS = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER];
+// Expenses are always paid in cash, from the Cash account.
+const METHODS = [PaymentMethod.CASH];
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return karachiToday();
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -54,21 +58,22 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Records one expense: where and when, what it was for (category, then optional sub-category), and how it was paid. */
-export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogProps) {
+/** Records one expense (or edits one in place): where and when, what it was for (category, sub-category), and how it was paid. */
+export function ExpenseDialog({ open, branchId, expense, onOpenChange }: ExpenseDialogProps) {
   const { accounts } = useAccounts();
-  const { create, isCreating, createError } = useExpenses(branchId);
+  const { create, isCreating, createError, update, isUpdating, updateError } = useExpenses(branchId);
   const { categories, create: createCategory } = useExpenseCategories();
   const { has } = usePermissions();
   // The expense lands in the branch being viewed (else the main branch); the admin can still change it.
   const branch = useBranchFieldValue(open, { preselect: true });
+  // An expense stays in its own branch when edited.
+  const branchValue = expense ? expense.branchId : branch.value;
 
   const [categoryId, setCategoryId] = useState('');
   const [subCategoryId, setSubCategoryId] = useState('');
   const [amount, setAmount] = useState('');
   const [expenseDate, setExpenseDate] = useState(todayISO());
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PaymentMethod.CASH);
-  const [paidFromPicked, setPaidFromPicked] = useState<string | null>(null);
+  const paymentMethod = PaymentMethod.CASH;
   const [description, setDescription] = useState('');
   const [reference, setReference] = useState('');
   const [quickCreate, setQuickCreate] = useState<{ kind: 'main' | 'sub'; name: string } | null>(
@@ -78,28 +83,35 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
   // What was typed is kept if the dialog is closed without saving, and comes back when it is opened again.
   const draft = useDialogDraft(
     'expense',
-    open,
-    { categoryId, subCategoryId, amount, expenseDate, paymentMethod, paidFromPicked, description, reference },
+    open && !expense,
+    { categoryId, subCategoryId, amount, expenseDate, description, reference },
     (saved) => {
       setCategoryId(saved.categoryId);
       setSubCategoryId(saved.subCategoryId);
       setAmount(saved.amount);
       setExpenseDate(saved.expenseDate);
-      setPaymentMethod(saved.paymentMethod);
-      setPaidFromPicked(saved.paidFromPicked);
       setDescription(saved.description);
       setReference(saved.reference);
     },
     (v) => !v.categoryId && !v.amount && !v.description.trim() && !v.reference,
   );
 
+  // Editing: start from the expense's own figures.
+  useEffect(() => {
+    if (!open || !expense) return;
+    setCategoryId(expense.categoryId ?? '');
+    setSubCategoryId(expense.subCategoryId ?? '');
+    setAmount(String(expense.amount));
+    setExpenseDate(karachiDayOf(expense.expenseDate));
+    setDescription(expense.description);
+    setReference(expense.reference ?? '');
+  }, [open, expense]);
+
   const resetForm = () => {
     setCategoryId('');
     setSubCategoryId('');
     setAmount('');
     setExpenseDate(todayISO());
-    setPaymentMethod(PaymentMethod.CASH);
-    setPaidFromPicked(null);
     setDescription('');
     setReference('');
   };
@@ -111,8 +123,8 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
 
   // Categories belong to a branch: the form offers only those of the branch the expense is recorded in.
   const mains = useMemo(
-    () => categories.filter((c) => c.isActive && c.branchId === branch.value),
-    [categories, branch.value],
+    () => categories.filter((c) => c.isActive && c.branchId === branchValue),
+    [categories, branchValue],
   );
   const mainOptions = useMemo(() => mains.map((c) => ({ value: c.id, label: c.name })), [mains]);
   const main = mains.find((c) => c.id === categoryId);
@@ -126,25 +138,32 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
 
   const paymentAccounts = useMemo(
     () =>
-      accounts.filter(
-        (a) =>
-          a.type === AccountType.ASSET &&
-          a.isActive &&
-          !NON_PAYMENT_SYSTEM_KEYS.has(a.systemKey ?? ''),
-      ),
+      accounts.filter((a) => a.type === AccountType.ASSET && a.isActive && a.systemKey === 'CASH'),
     [accounts],
   );
-  // Cash pays from the Cash account, Card / Bank transfer from the Bank account, until the user picks another.
-  const defaultPaidFrom =
-    paymentAccounts.find(
-      (a) => a.systemKey === (paymentMethod === PaymentMethod.CASH ? 'CASH' : 'BANK'),
-    )?.id ?? '';
-  const paymentAccountId = paidFromPicked ?? defaultPaidFrom;
+  const paymentAccountId = paymentAccounts[0]?.id ?? '';
 
   const amountNum = Number(amount) || 0;
-  const canSubmit = !!categoryId && !!subCategoryId && amountNum > 0 && !!paymentAccountId && !!description.trim();
+  // A legacy expense with no sub-category can be edited without picking one while its category is unchanged.
+  const keepsLegacyCategory = !!expense && !expense.subCategoryId && categoryId === expense.categoryId;
+  const canSubmit = !!categoryId && (!!subCategoryId || keepsLegacyCategory) && amountNum > 0 && !!paymentAccountId && !!description.trim();
 
   const handleSubmit = async () => {
+    if (expense) {
+      const categoryChanged = categoryId !== (expense.categoryId ?? '') || subCategoryId !== (expense.subCategoryId ?? '');
+      await update({
+        id: expense.id,
+        ...(categoryChanged && subCategoryId ? { categoryId, subCategoryId } : {}),
+        amount: amountNum,
+        expenseDate,
+        paymentMethod,
+        paymentAccountId,
+        description: description.trim(),
+        reference: reference.trim(),
+      });
+      onOpenChange(false);
+      return;
+    }
     if (!branch.require()) return;
     await create({
       branchId: branch.value,
@@ -169,28 +188,30 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Record an Expense</DialogTitle>
+            <DialogTitle>{expense ? `Edit Expense ${expense.expenseNumber ?? ''}` : 'Record an Expense'}</DialogTitle>
             <DialogDescription>
-              What was it for, how much, and where the money came from.
+              {expense
+                ? 'Changes apply everywhere this expense appears: the list, the ledgers and the reports.'
+                : 'What was it for, how much, and where the money came from.'}
             </DialogDescription>
           </DialogHeader>
 
-          {createError && (
+          {(expense ? updateError : createError) && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
               <span>
-                {createError instanceof ApiError ? createError.message : 'An error occurred'}
+                {(() => { const err = expense ? updateError : createError; return err instanceof ApiError ? err.message : 'An error occurred'; })()}
               </span>
             </Alert>
           )}
 
-          {draft.resumed && <DraftNotice what="expense" onDiscard={() => { draft.clear(); resetForm(); }} />}
+          {!expense && draft.resumed && <DraftNotice what="expense" onDiscard={() => { draft.clear(); resetForm(); }} />}
 
           <div className="space-y-6 pt-2">
             <section className="space-y-3">
               <SectionTitle>Where &amp; when</SectionTitle>
               <div className="grid gap-4 sm:grid-cols-2">
-                <BranchField
+                {!expense && <BranchField
                   field={branch.field}
                   value={branch.value}
                   onChange={(id) => {
@@ -200,7 +221,7 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
                     setSubCategoryId('');
                   }}
                   error={branch.error}
-                />
+                />}
                 <div className="space-y-1.5">
                   <Label htmlFor="expense-date">Date</Label>
                   <Input
@@ -227,12 +248,12 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
                       setCategoryId(id);
                       setSubCategoryId('');
                     }}
-                    placeholder={branch.value ? 'Select category' : 'Choose a branch first'}
+                    placeholder={branchValue ? 'Select category' : 'Choose a branch first'}
                     searchPlaceholder="Search categories..."
                     emptyMessage="No categories in this branch yet."
-                    disabled={!branch.value}
+                    disabled={!branchValue}
                     onCreateNew={
-                      canCreateCategory && branch.value
+                      canCreateCategory && branchValue
                         ? (term) => setQuickCreate({ kind: 'main', name: term })
                         : undefined
                     }
@@ -308,10 +329,6 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
                       type="button"
                       variant={paymentMethod === m ? 'default' : 'outline'}
                       aria-pressed={paymentMethod === m}
-                      onClick={() => {
-                        setPaymentMethod(m);
-                        setPaidFromPicked(null);
-                      }}
                     >
                       {PAYMENT_METHOD_LABEL[m]}
                     </Button>
@@ -323,7 +340,7 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
                   <Label>
                     Paid from <span className="text-destructive">*</span>
                   </Label>
-                  <Select value={paymentAccountId} onValueChange={setPaidFromPicked}>
+                  <Select value={paymentAccountId}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select account" />
                     </SelectTrigger>
@@ -350,11 +367,11 @@ export function ExpenseDialog({ open, branchId, onOpenChange }: ExpenseDialogPro
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => { draft.clear(); handleOpenChange(false); }}>
+            <Button type="button" variant="outline" onClick={() => { if (!expense) draft.clear(); handleOpenChange(false); }}>
               Cancel
             </Button>
-            <Button type="button" disabled={!canSubmit || isCreating} onClick={handleSubmit}>
-              {isCreating ? 'Saving...' : 'Record Expense'}
+            <Button type="button" disabled={!canSubmit || isCreating || isUpdating} onClick={handleSubmit}>
+              {isCreating || isUpdating ? 'Saving...' : expense ? 'Save changes' : 'Record Expense'}
             </Button>
           </DialogFooter>
         </DialogContent>

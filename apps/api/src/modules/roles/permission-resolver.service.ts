@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AuthenticatedUser, SystemRole, TenantRole, UserStatus } from '@medicore/shared-types';
+import { CacheService } from '../../common/cache/cache.service';
 import { UsersService } from '../users/users.service';
 import { RolesService } from './roles.service';
 import {
@@ -12,6 +13,7 @@ export class PermissionResolverService {
   constructor(
     private readonly usersService: UsersService,
     private readonly rolesService: RolesService,
+    private readonly cache: CacheService,
   ) {}
 
   async resolve(
@@ -21,7 +23,13 @@ export class PermissionResolverService {
     if (authUser.systemRole === SystemRole.SUPER_ADMIN) {
       return { isAdmin: true, isActive: true, permissions: [] };
     }
+    // Resolved once every 15 seconds per user (a change to the user or their role clears it at once).
+    return this.cache.wrap(`perm:${authUser.userId}`, 15, () => this.resolveFresh(authUser));
+  }
 
+  private async resolveFresh(
+    authUser: AuthenticatedUser,
+  ): Promise<{ isAdmin: boolean; isActive: boolean; permissions: string[] }> {
     // Fetch fresh user state from DB (not trusting JWT)
     const dbUser = await this.usersService.findById(authUser.userId);
 

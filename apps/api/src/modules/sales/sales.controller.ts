@@ -1,3 +1,4 @@
+import { CachedGet } from '../../common/cache/cached-get.decorator';
 import {
   BadRequestException,
   Body,
@@ -67,6 +68,7 @@ export class SalesController {
   }
 
   @RequirePermission('sales:read')
+  @CachedGet(30)
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListSalesQueryDto) {
     const scope = resolveBranchScope(user, query.branchId);
@@ -99,6 +101,7 @@ export class SalesController {
   }
 
   @RequirePermission('sales:read', 'sales:create')
+  @CachedGet(30)
   @Get('order-bookers')
   async listOrderBookers(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string) {
     const scope = resolveBranchScope(user, branchId);
@@ -120,6 +123,7 @@ export class SalesController {
 
   /** Customers who still owe money on at least one invoice: the Cash Receipt "by customer" picker. */
   @RequirePermission('cash_receipt:read')
+  @CachedGet(30)
   @Get('invoices/outstanding-parties')
   async outstandingCustomers(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string) {
     const scope = resolveBranchScope(user, branchId);
@@ -148,6 +152,7 @@ export class SalesController {
   }
 
   @RequirePermission('cash_receipt:read')
+  @CachedGet(30)
   @Get('cash-receipts')
   async listCashTransactions(@CurrentUser() user: AuthenticatedUser, @Query() query: ListCashTransactionsQueryDto) {
     const scope = resolveBranchScope(user, query.branchId);
@@ -232,6 +237,7 @@ export class SalesController {
 
   /** Advance the customer can spend on a new invoice; `canApply` is false when the caller's sales stay pending orders. */
   @RequirePermission('sales:create')
+  @CachedGet(30)
   @Get('customer-advance/:customerId')
   async customerAdvance(
     @CurrentUser() user: AuthenticatedUser,
@@ -246,6 +252,7 @@ export class SalesController {
   }
 
   @RequirePermission('sales:read', 'sales:create')
+  @CachedGet(30)
   @Get('last-price')
   async lastPrice(
     @CurrentUser() user: AuthenticatedUser,
@@ -260,12 +267,14 @@ export class SalesController {
   }
 
   @RequirePermission('process_orders:read')
+  @CachedGet(30)
   @Get('orders/count')
   async pendingOrderCount(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string) {
     return this.salesService.pendingOrderCount(user.tenantId, resolveBranchScope(user, branchId));
   }
 
   @RequirePermission('process_orders:read')
+  @CachedGet(30)
   @Get('orders/summary')
   async pendingOrderSummary(@CurrentUser() user: AuthenticatedUser, @Query() query: PendingOrdersSummaryQueryDto) {
     const scope = resolveBranchScope(user, query.branchId);
@@ -323,6 +332,7 @@ export class SalesController {
   }
 
   @RequirePermission('sales:read')
+  @CachedGet(30)
   @Get(':id')
   async findOne(
     @CurrentUser() user: AuthenticatedUser,
@@ -412,6 +422,7 @@ export class SalesController {
   }
 
   @RequirePermission('sales:read')
+  @CachedGet(30)
   @Get(':id/payments')
   async listPayments(
     @CurrentUser() user: AuthenticatedUser,
@@ -424,6 +435,7 @@ export class SalesController {
   }
 
   @RequirePermission('sales:read')
+  @CachedGet(30)
   @Get(':id/returns')
   async listReturns(
     @CurrentUser() user: AuthenticatedUser,

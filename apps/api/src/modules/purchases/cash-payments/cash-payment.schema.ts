@@ -87,6 +87,10 @@ export class CashPayment {
   @Prop({ required: true, enum: PaymentMethod })
   method: PaymentMethod;
 
+  /** Saved by the lump-sum screen: every row shares one payment, so the sheet cannot be edited row by row. */
+  @Prop({ type: Boolean })
+  lump?: boolean;
+
   @Prop({ type: [CashPaymentRowSchema], required: true })
   rows: CashPaymentRow[];
 

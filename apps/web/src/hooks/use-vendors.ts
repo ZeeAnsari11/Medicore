@@ -13,8 +13,12 @@ import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
 
 export const VENDORS_QUERY_KEY = ['vendors'];
 
-async function fetchVendors(manufacturerId?: string, branchId?: string | null): Promise<Vendor[]> {
-  const query = manufacturerId ? `?manufacturerId=${manufacturerId}` : '';
+async function fetchVendors(manufacturerId?: string, branchId?: string | null, asOf?: string): Promise<Vendor[]> {
+  const q = new URLSearchParams();
+  if (manufacturerId) q.set('manufacturerId', manufacturerId);
+  if (asOf) q.set('asOf', asOf);
+  const qs = q.toString();
+  const query = qs ? `?${qs}` : '';
   return apiFetch<Vendor[]>(`/vendors${query}`, {
     headers: branchId ? { 'X-Branch-Id': branchId } : undefined,
   });
@@ -33,12 +37,12 @@ async function setVendorStatus(id: string, dto: UpdateVendorStatusRequest): Prom
 }
 
 /** `branchId` lists that branch's vendors (create forms with their own Branch field); default follows the top bar. */
-export function useVendors(manufacturerId?: string, branchId?: string | null) {
+export function useVendors(manufacturerId?: string, branchId?: string | null, asOf?: string) {
   const queryClient = useTenantQueryClient();
 
   const vendorsQuery = useTenantQuery({
-    queryKey: [...VENDORS_QUERY_KEY, manufacturerId ?? null, branchId ?? null],
-    queryFn: () => fetchVendors(manufacturerId, branchId),
+    queryKey: [...VENDORS_QUERY_KEY, manufacturerId ?? null, branchId ?? null, asOf ?? null],
+    queryFn: () => fetchVendors(manufacturerId, branchId, asOf),
     staleTime: 5 * 60 * 1000,
   });
 

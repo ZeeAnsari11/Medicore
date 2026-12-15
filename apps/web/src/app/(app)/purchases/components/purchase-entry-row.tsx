@@ -316,7 +316,7 @@ export function PurchaseEntryRow({
           {Number(draft.purchasePrice) > 0 && cpPercent > 0 && (
             <p className="text-xs text-muted-foreground">
               {rateBasis === 'CP'
-                ? `TP ${priceAmount(roundPrice(Number(draft.purchasePrice) / (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.purchasePrice))))}`
+                ? `TP ${priceAmount(roundPrice(Number(draft.purchasePrice) * (1 + cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.purchasePrice))))}`
                 : `CP ${priceAmount(roundPrice(Number(draft.purchasePrice) * (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.purchasePrice) * (1 - cpPercent / 100))))}`}
             </p>
           )}

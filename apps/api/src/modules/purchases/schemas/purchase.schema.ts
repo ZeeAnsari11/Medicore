@@ -150,4 +150,6 @@ PurchaseSchema.index({ tenantId: 1, branchId: 1, purchaseNumber: 1 }, { unique: 
 PurchaseSchema.index({ tenantId: 1, clientOpId: 1 }, { unique: true, partialFilterExpression: { clientOpId: { $type: 'string' } } });
 PurchaseSchema.index({ tenantId: 1, vendorId: 1, purchaseDate: -1 });
 PurchaseSchema.index({ tenantId: 1, branchId: 1, purchaseDate: -1 });
+// "All branches" views and reports filter by date only.
+PurchaseSchema.index({ tenantId: 1, purchaseDate: -1 });
 PurchaseSchema.index({ tenantId: 1, 'items.batchId': 1 });

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import { join } from 'path';
 import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
 import { moneyAmount, wholeAmount } from '../money/whole-amount';
 
@@ -85,12 +86,31 @@ export interface PdfDocumentSpec {
   /** What is left of the party's advance, printed for an invoice that was paid from it. */
   partyAdvanceBalance?: number;
   footerNote?: string;
+  /**
+   * Sale invoices: the Remarks / Notes / pharmacist-stamp block at the bottom of the last page. Left out when the branch's or the
+   * customer's "Show Remarks on Sales Invoice" is off.
+   */
+  invoiceRemarks?: {
+    /** The branch's standing Remarks, then the sale's own remarks (one paragraph per line). */
+    remarks?: string;
+    /** The branch's Note 1 (above Remarks) and Note 2 (below it), one paragraph per line. */
+    notes?: string;
+    notes2?: string;
+    stampTitle?: string;
+    stampName?: string;
+    /** The scanned signature (JPEG or PNG bytes). */
+    stampImage?: Buffer;
+  };
   /** Username of whoever printed the document, shown as "Prepared By" in the footer. */
   preparedBy?: string;
 }
 
 /** Whole rupees with thousands separators, rounded normally (.5 and up goes up, -23.75 becomes -24). */
 const WHOLE = moneyAmount;
+
+/** Noto Naskh Arabic (SIL OFL) prints Urdu. Lives in src/assets (copied to dist/assets by the build). */
+const URDU_FONT_PATH = join(__dirname, '..', '..', 'assets', 'fonts', 'NotoNaskhArabic-Regular.ttf');
+const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
 // A4 is 841.89 pt high. The footer sits at the very bottom, ~20 pt from the edge (inside what printers can reach); the
 // body and the footer note stop above it.
@@ -104,6 +124,7 @@ const titleCase = (text?: string) => text?.replace(/(^|[\s,./()-])(\p{L})/gu, (_
 export class DocumentPdfService {
   build(spec: PdfDocumentSpec): PDFKit.PDFDocument {
     const doc = new PDFDocument({ size: 'A4', margin: 50, bufferPages: true });
+    doc.registerFont('Urdu', URDU_FONT_PATH);
 
     /**
      * Compact two-sided header: who it is for on the left, the business and the document details on the
@@ -154,12 +175,12 @@ export class DocumentPdfService {
       doc.font('Helvetica-Bold').text(`${titleCase(spec.documentTypeLabel.toLowerCase())} #: ${spec.documentNumber}`, rightX, ry, { width: half, align: 'right', lineBreak: false });
       ry += 11;
       doc.font('Helvetica');
+      doc.text(`Date: ${headerDate(spec.date.toISOString())}   Day: ${day}`, rightX, ry, { width: half, align: 'right', lineBreak: false });
+      ry += 11;
       if (spec.orderBooker) {
         doc.text(`Order Booker: ${titleCase(spec.orderBooker)}`, rightX, ry, { width: half, align: 'right', lineBreak: false, ellipsis: true });
         ry += 11;
       }
-      doc.text(`Date: ${headerDate(spec.date.toISOString())}   Day: ${day}`, rightX, ry, { width: half, align: 'right', lineBreak: false });
-      ry += 11;
 
       // The title closes the header, then the rule separates it from the table.
       const titleY = Math.max(ly, ry) + 2;
@@ -203,7 +224,7 @@ export class DocumentPdfService {
         // After the rate: Gross Amount, Disc %, Tax % (when any line has tax), Net Amount.
         { key: 'gross', title: 'Gross', title2: 'Amount', width: 50, align: 'right' },
         ...(any((i) => i.discountPercent) ? [{ key: 'disc', title: 'Disc', title2: '%', width: 30, align: 'right' as const }] : []),
-        ...(any((i) => i.taxPercent) ? [{ key: 'tax', title: 'Tax', title2: '%', width: 30, align: 'right' as const }] : []),
+        ...(any((i) => i.taxPercent) ? [{ key: 'tax', title: 'WHT', title2: '%', width: 30, align: 'right' as const }] : []),
         { key: 'net', title: 'Net', title2: 'Amount', width: 48, align: 'right' },
       ];
     } else {
@@ -220,7 +241,7 @@ export class DocumentPdfService {
         { key: 'qty', title: 'Qty', width: 40, align: 'right' },
         ...(hasBonus ? [{ key: 'bonus', title: 'Bonus', width: 45, align: 'right' as const }] : []),
         ...(hasReturned ? [{ key: 'returned', title: 'Returned', width: 55, align: 'right' as const }] : []),
-        ...(hasPct ? [{ key: 'pct', title: 'Disc/Tax %', width: 60, align: 'right' as const }] : []),
+        ...(hasPct ? [{ key: 'pct', title: 'Disc/WHT %', width: 60, align: 'right' as const }] : []),
         { key: 'price', title: 'Price', width: 65, align: 'right' },
         { key: 'total', title: 'Total', width: 80, align: 'right' },
       ];
@@ -338,7 +359,7 @@ export class DocumentPdfService {
       const cells: Array<[string, string]> = [
         ['Subtotal', money(spec.subtotal)],
         ['Discount', signed('-', spec.discountTotal)],
-        ['Tax', signed('+', spec.taxTotal)],
+        ['WHT', signed('+', spec.taxTotal)],
         ['Grand Total', wholeAmount(spec.grandTotal)],
         ...(returned > 0
           ? ([['Returned', signed('-', returned)], ['Net Total', wholeAmount(spec.grandTotal - returned)]] as Array<[string, string]>)
@@ -394,7 +415,7 @@ export class DocumentPdfService {
       };
       totalRow('Subtotal', money(spec.subtotal));
       totalRow('Discount', signed('-', spec.discountTotal));
-      totalRow('Tax', signed('+', spec.taxTotal));
+      totalRow('WHT', signed('+', spec.taxTotal));
       totalRow('Grand total', wholeAmount(spec.grandTotal), true, true);
       if (returned > 0) {
         totalRow('Returned', signed('-', returned));
@@ -477,6 +498,63 @@ export class DocumentPdfService {
           y += rowHeight;
         });
       }
+    }
+
+    if (spec.invoiceRemarks) {
+      const ir = spec.invoiceRemarks;
+      const textW = 330;
+      const stampX = 405;
+      const stampW = 140;
+      // Paragraphs (Note 1, "Remarks:" and its lines, Note 2). A paragraph with Urdu letters is set right-to-left in the Urdu font.
+      const paragraphs: Array<{ text: string; urdu: boolean; bold?: boolean; size: number }> = [];
+      const push = (text: string, size: number, bold = false) => {
+        for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) paragraphs.push({ text: line, urdu: ARABIC_SCRIPT.test(line), size, bold });
+      };
+      // Same order as the paper invoice: Note 1, Remarks, Note 2.
+      if (ir.notes?.trim()) push(ir.notes, 7.5);
+      const remarkLines = (ir.remarks ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      paragraphs.push({ text: 'Remarks:', urdu: false, size: 8.5, bold: true });
+      for (const line of remarkLines) push(line, 8);
+      if (ir.notes2?.trim()) push(ir.notes2, 7.5);
+      const setFont = (p: { urdu: boolean; bold?: boolean; size: number }) => doc.font(p.urdu ? 'Urdu' : p.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(p.urdu ? p.size + 2 : p.size);
+      const heightOf = (p: (typeof paragraphs)[number]) => {
+        setFont(p);
+        return Math.ceil(doc.heightOfString(p.text, { width: textW, align: p.urdu ? 'right' : 'left' })) + 2;
+      };
+      const textHeight = paragraphs.reduce((h, p) => h + heightOf(p), 0);
+      const stampHeight = ir.stampTitle || ir.stampName || ir.stampImage ? 18 + (ir.stampImage ? 52 : 0) + 14 : 0;
+      const blockHeight = Math.max(textHeight, stampHeight) + 6;
+      // Pinned to the bottom of the last page, just above the page footer; a body that runs into it moves the block to a new page.
+      const blockTop = FOOTER_RULE_Y - 8 - blockHeight;
+      if (y + 6 > blockTop) {
+        doc.addPage();
+        pageHeader();
+      }
+      doc.moveTo(50, blockTop - 3).lineTo(545, blockTop - 3).strokeColor('#999999').lineWidth(0.5).stroke();
+      let ty = blockTop;
+      doc.fillColor('#000000');
+      for (const p of paragraphs) {
+        setFont(p);
+        doc.text(p.text, 50, ty, { width: textW, align: p.urdu ? 'right' : 'left' });
+        ty += heightOf(p);
+      }
+      let sy = blockTop;
+      if (ir.stampTitle) {
+        doc.font('Helvetica-Bold').fontSize(10).text(ir.stampTitle.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
+        sy += 14;
+      }
+      if (ir.stampImage) {
+        try {
+          doc.image(ir.stampImage, stampX + 10, sy, { fit: [stampW - 20, 48], align: 'center', valign: 'center' });
+        } catch {
+          // an unreadable scan is skipped rather than failing the whole invoice
+        }
+        sy += 52;
+      }
+      if (ir.stampName) {
+        doc.font('Helvetica-Bold').fontSize(10).text(ir.stampName.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
+      }
+      doc.strokeColor('#000000').lineWidth(1).fillColor('#000000');
     }
 
     if (spec.footerNote) {

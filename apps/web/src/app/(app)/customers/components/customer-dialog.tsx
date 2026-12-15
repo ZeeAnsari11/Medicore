@@ -49,6 +49,7 @@ interface CustomerFormValues {
   city: string;
   isDealer: boolean;
   showOutstandingOnInvoice: boolean;
+  showRemarksOnInvoice: boolean;
 }
 
 export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }: CustomerDialogProps) {
@@ -56,6 +57,8 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
   const branchField = useBranchField();
   // A new customer starts with the branch's "Show previous balance on customer invoice" switch (on unless it was turned off).
   const branchShows = (id?: string) => branchField.branches.find((b) => b.id === id)?.showPreviousBalance ?? true;
+  // ...and the branch's "Show Remarks on Sales Invoice" switch.
+  const branchShowsRemarks = (id?: string) => branchField.branches.find((b) => b.id === id)?.showInvoiceRemarks ?? true;
   const { has } = usePermissions();
   const [cityDialogOpen, setCityDialogOpen] = React.useState(false);
   const [territoryDialogOpen, setTerritoryDialogOpen] = React.useState(false);
@@ -83,6 +86,7 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
       city: customer?.city ?? '',
       isDealer: customer?.isDealer ?? false,
       showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? branchShows(customer?.branchId ?? branchField.defaultBranchId),
+      showRemarksOnInvoice: customer?.showRemarksOnInvoice ?? branchShowsRemarks(customer?.branchId ?? branchField.defaultBranchId),
     },
   });
 
@@ -104,15 +108,20 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
         city: customer?.city ?? '',
         isDealer: customer?.isDealer ?? false,
         showOutstandingOnInvoice: customer?.showOutstandingOnInvoice ?? branchShows(customer?.branchId ?? branchField.defaultBranchId),
+        showRemarksOnInvoice: customer?.showRemarksOnInvoice ?? branchShowsRemarks(customer?.branchId ?? branchField.defaultBranchId),
       });
     }
   }, [open, customer, reset, branchField.defaultBranchId]);
 
   // Picking another branch for a new customer re-sets the box to that branch's switch.
   const defaultShow = branchShows(formBranchId);
+  const defaultShowRemarks = branchShowsRemarks(formBranchId);
   React.useEffect(() => {
-    if (open && !customer) setValue('showOutstandingOnInvoice', defaultShow);
-  }, [open, customer, formBranchId, defaultShow, setValue]);
+    if (open && !customer) {
+      setValue('showOutstandingOnInvoice', defaultShow);
+      setValue('showRemarksOnInvoice', defaultShowRemarks);
+    }
+  }, [open, customer, formBranchId, defaultShow, defaultShowRemarks, setValue]);
 
   const cityValue = watch('city');
   const sameName = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -290,22 +299,6 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
             </div>
           </div>
 
-          {/* Not asked for when a customer is created (a new customer is retail); an existing customer can still be marked a dealer. */}
-          {mode !== 'create' && (
-            <Controller
-              control={control}
-              name="isDealer"
-              render={({ field: { value, onChange } }) => (
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="isDealer" checked={value} onCheckedChange={onChange} />
-                  <label htmlFor="isDealer" className="text-sm cursor-pointer">
-                    Dealer (gets wholesale pricing)
-                  </label>
-                </div>
-              )}
-            />
-          )}
-
           <Controller
             control={control}
             name="showOutstandingOnInvoice"
@@ -314,6 +307,19 @@ export function CustomerDialog({ open, mode, customer, onOpenChange, onCreated }
                 <Checkbox id="showOutstandingOnInvoice" checked={value} onCheckedChange={onChange} />
                 <label htmlFor="showOutstandingOnInvoice" className="text-sm cursor-pointer">
                   Show outstanding balance on invoice
+                </label>
+              </div>
+            )}
+          />
+
+          <Controller
+            control={control}
+            name="showRemarksOnInvoice"
+            render={({ field: { value, onChange } }) => (
+              <div className="flex items-center space-x-2">
+                <Checkbox id="showRemarksOnInvoice" checked={value} onCheckedChange={onChange} />
+                <label htmlFor="showRemarksOnInvoice" className="text-sm cursor-pointer">
+                  Show remarks, notes and stamp on invoice
                 </label>
               </div>
             )}

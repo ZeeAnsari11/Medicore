@@ -4,8 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { dayEnd, dayStart } from '../../../common/time/karachi-time';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 import type {
   CashPaymentHistoryEntry,
@@ -24,7 +25,8 @@ import {
   CashPaymentHistory,
   CashPaymentHistoryDocument,
 } from './cash-payment-history.schema';
-import { CreateCashPaymentDto } from './create-cash-payment.dto';
+import { CreateCashPaymentDto, CreateLumpCashPaymentDto } from './create-cash-payment.dto';
+import { UpdateLumpTransactionDto } from './update-cash-payment-transaction.dto';
 import { UpdateCashPaymentTransactionDto } from './update-cash-payment-transaction.dto';
 import { ListCashPaymentTransactionsQueryDto } from './list-cash-payment-transactions-query.dto';
 import { InvoiceAuditService } from '../../../common/invoices/invoice-audit.service';
@@ -391,6 +393,285 @@ export class CashPaymentsService {
     }
   }
 
+  /**
+   * Lump-sum mode: one payment per vendor, each applied to that vendor's open bills oldest first (anything over stays an advance).
+   * All vendors save as one transaction; the sheet gets a row per bill settled, rows of a vendor sharing that vendor's payment,
+   * so each vendor ledger shows a single row naming each bill.
+   */
+  async createLump(tenantId: string, branchId: string, userId: string, dto: CreateLumpCashPaymentDto) {
+    const tenantObjectId = new Types.ObjectId(tenantId);
+    const branchObjectId = new Types.ObjectId(branchId);
+    const existing = await this.sheetModel.findOne({ tenantId: tenantObjectId, branchId: branchObjectId, batchId: dto.batchId });
+    if (existing) return this.toResponse(existing);
+
+    const seen = new Set<string>();
+    const dup = dto.entries.find((e) => seen.size === seen.add(e.vendorId).size);
+    if (dup) throw new BadRequestException('A vendor appears more than once in the list');
+
+    const date = dto.date ? new Date(dto.date) : new Date();
+    const session = await this.connection.startSession();
+    try {
+      let created: CashPaymentDocument | null = null;
+      await session.withTransaction(async () => {
+        const rows: CashPayment['rows'] = [];
+        const errors: Array<{ invoiceId: string; reason: string }> = [];
+        for (const entry of dto.entries) {
+          const made = await this.payVendorEntry(tenantId, branchId, userId, entry, dto.method, date, session);
+          if ('error' in made) errors.push(made.error);
+          else rows.push(...made.rows);
+        }
+        if (errors.length) throw new BadRequestException({ message: 'Some vendors could not be paid', errors });
+
+        const seq = await this.sequenceService.next(tenantId, branchId, 'cash_payment', session);
+        const transactionSeq = await this.sequenceService.next(tenantId, null, 'cash_payment_transaction', session);
+        const [doc] = await this.sheetModel.create(
+          [
+            {
+              tenantId: tenantObjectId,
+              branchId: branchObjectId,
+              batchId: dto.batchId,
+              voucherNumber: `CP-${String(seq).padStart(6, '0')}`,
+              transactionNumber: paymentTransactionNumberOf(transactionSeq),
+              version: 1,
+              date,
+              method: dto.method,
+              lump: true,
+              rows,
+              total: roundMoney(dto.entries.reduce((s, e) => s + e.amount, 0)),
+              createdBy: new Types.ObjectId(userId),
+            },
+          ],
+          { session },
+        );
+        created = doc;
+      });
+      return this.toResponse(created!);
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        const winner = await this.sheetModel.findOne({ tenantId: tenantObjectId, branchId: branchObjectId, batchId: dto.batchId });
+        if (winner) return this.toResponse(winner);
+      }
+      throw err;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /** One vendor's lump-sum payment (oldest bills first) and the sheet rows it produces, or why it cannot be made. */
+  private async payVendorEntry(
+    tenantId: string,
+    branchId: string,
+    userId: string,
+    entry: { vendorId: string; amount: number; reference?: string },
+    method: CashPayment['method'],
+    date: Date,
+    session: ClientSession,
+  ): Promise<{ rows: CashPayment['rows'] } | { error: { invoiceId: string; reason: string } }> {
+    const tenantObjectId = new Types.ObjectId(tenantId);
+    const vendor = await this.vendorModel.findOne({ _id: entry.vendorId, tenantId: tenantObjectId }).session(session);
+    if (!vendor) return { error: { invoiceId: entry.vendorId, reason: 'Vendor not found' } };
+    const payment = await this.paymentsService.recordVendorLumpPayment(
+      tenantId,
+      branchId,
+      userId,
+      entry.vendorId,
+      method,
+      entry.amount,
+      { paymentDate: date.toISOString(), reference: entry.reference, notes: 'Bulk purchase receipt (lump sum)' },
+      session,
+    );
+    if (!payment.allocations?.length) {
+      return { error: { invoiceId: entry.vendorId, reason: `${vendor.company} has no open bills. Record an advance from Payments instead.` } };
+    }
+    const purchases = await this.purchaseModel
+      .find({ _id: { $in: payment.allocations.map((a) => a.invoiceId) }, tenantId: tenantObjectId })
+      .session(session);
+    const numberById = new Map(purchases.map((p) => [p.id as string, p.purchaseNumber]));
+    return {
+      rows: payment.allocations.map((a) => ({
+        entryId: uuidv7(),
+        journalEntryId: payment.journalEntryId,
+        date,
+        invoiceId: a.invoiceId,
+        invoiceNumber: numberById.get(a.invoiceId) ?? '',
+        vendorId: entry.vendorId,
+        vendorName: vendor.company,
+        paymentId: payment.id,
+        amount: a.amount,
+        method,
+        reference: entry.reference,
+      })),
+    };
+  }
+
+  /**
+   * Edits a lump-sum transaction in place, all or nothing, by the vendor: a vendor left out has its payment removed (its bills
+   * become unpaid again); a vendor whose amount, reference or date changed has its payment removed and re-applied oldest first;
+   * a new vendor is paid under the same transaction; the rest are untouched. `expectedVersion` rejects a stale edit.
+   */
+  async updateLump(
+    tenantId: string,
+    branchId: string,
+    userId: string,
+    number: string,
+    dto: UpdateLumpTransactionDto,
+  ): Promise<CashPaymentTransaction> {
+    return runWithoutBranchScope(async () => {
+      const tenantObjectId = new Types.ObjectId(tenantId);
+      const branchObjectId = new Types.ObjectId(branchId);
+      const current = await this.findByNumber(tenantId, branchId, number);
+      if (!current.lump) throw new BadRequestException('This transaction is edited row by row, not as a lump sum');
+      const seen = new Set<string>();
+      if (dto.entries.some((e) => seen.size === seen.add(e.vendorId).size)) {
+        throw new BadRequestException('A vendor appears more than once in the list');
+      }
+
+      const session = await this.connection.startSession();
+      try {
+        await session.withTransaction(async () => {
+          const locked = await this.sheetModel.findOneAndUpdate(
+            { _id: current.id, tenantId: tenantObjectId, branchId: branchObjectId, version: dto.expectedVersion },
+            { $inc: { version: 1 }, $set: { updatedBy: new Types.ObjectId(userId) } },
+            { new: true, session },
+          );
+          if (!locked) {
+            const latest = await this.sheetModel.findById(current.id).select('version').lean();
+            throw new ConflictException({
+              message: 'This transaction was changed by someone else. Reload it and try again.',
+              currentVersion: latest?.version,
+            });
+          }
+          const date = dto.date ? new Date(dto.date) : locked.date;
+          const dateChanged = !!dto.date && !sameDay(date, locked.date);
+          const liveAmounts = await this.paymentsService.livePaymentAmounts(
+            tenantId,
+            locked.rows.map((r) => r.paymentId),
+            session,
+          );
+
+          const groups = new Map<string, CashPayment['rows']>();
+          for (const r of locked.rows) groups.set(r.paymentId, [...(groups.get(r.paymentId) ?? []), r]);
+
+          const changes: CashPaymentHistory['changes'] = [];
+          const keptRows: CashPayment['rows'] = [];
+          const keptVendors = new Set<string>();
+          // 1. Remove every payment that is no longer wanted as it is, so its bills are open again for step 2.
+          for (const [paymentId, rows] of groups) {
+            const entry = dto.entries.find((e) => e.vendorId === rows[0].vendorId);
+            const live = liveAmounts.get(paymentId);
+            const unchanged =
+              live !== undefined &&
+              !!entry &&
+              Math.abs(live - entry.amount) < 0.01 &&
+              (entry.reference ?? '') === (rows[0].reference ?? '') &&
+              !dateChanged;
+            if (unchanged) {
+              keptRows.push(...rows);
+              keptVendors.add(rows[0].vendorId);
+              continue;
+            }
+            const asChanges = (rowsOf: CashPayment['rows'], op: 'REMOVED' | 'ADDED') =>
+              rowsOf.map((r) => ({
+                entryId: r.entryId ?? r.invoiceId,
+                op,
+                invoiceId: r.invoiceId,
+                invoiceNumber: r.invoiceNumber,
+                before: op === 'REMOVED' ? { amount: r.amount, date: r.date ?? locked.date } : null,
+                after: op === 'ADDED' ? { amount: r.amount, date } : null,
+              }));
+            if (live !== undefined && entry) {
+              // Same payment (same number) and same ledger entry, re-applied to the vendor's bills oldest first.
+              const applied = await this.paymentsService.editLumpPayment(
+                tenantId,
+                branchId,
+                paymentId,
+                { amount: entry.amount, paymentDate: dateChanged ? date : undefined, reference: entry.reference },
+                session,
+              );
+              const purchases = await this.purchaseModel
+                .find({ _id: { $in: applied.map((a) => a.invoiceId) }, tenantId: tenantObjectId })
+                .session(session);
+              const numberById = new Map(purchases.map((p) => [p.id as string, p.purchaseNumber]));
+              const newRows: CashPayment['rows'] = applied.map((a) => ({
+                entryId: uuidv7(),
+                journalEntryId: rows[0].journalEntryId,
+                date,
+                invoiceId: a.invoiceId,
+                invoiceNumber: numberById.get(a.invoiceId) ?? '',
+                vendorId: rows[0].vendorId,
+                vendorName: rows[0].vendorName,
+                paymentId,
+                amount: a.amount,
+                method: locked.method,
+                reference: entry.reference,
+              }));
+              keptRows.push(...newRows);
+              keptVendors.add(rows[0].vendorId);
+              changes.push(...asChanges(rows, 'REMOVED'), ...asChanges(newRows, 'ADDED'));
+              continue;
+            }
+            if (live !== undefined) {
+              // The vendor was taken out: the payment goes and its bills are unpaid again.
+              const applied = await this.paymentsService.removeLumpPayment(tenantId, branchId, paymentId, session);
+              for (const a of applied) await this.paymentsService.adjustPurchasePaid(tenantId, branchId, a.invoiceId, -a.amount, session);
+            }
+            changes.push(...asChanges(rows, 'REMOVED'));
+          }
+
+          // 2. Pay the vendors that are new or changed.
+          const errors: Array<{ invoiceId: string; reason: string }> = [];
+          const addedRows: CashPayment['rows'] = [];
+          for (const entry of dto.entries) {
+            if (keptVendors.has(entry.vendorId)) continue;
+            const made = await this.payVendorEntry(tenantId, branchId, userId, entry, locked.method, date, session);
+            if ('error' in made) {
+              errors.push(made.error);
+              continue;
+            }
+            for (const r of made.rows) {
+              addedRows.push(r);
+              changes.push({
+                entryId: r.entryId!,
+                op: 'ADDED',
+                invoiceId: r.invoiceId,
+                invoiceNumber: r.invoiceNumber,
+                before: null,
+                after: { amount: r.amount, date },
+              });
+            }
+          }
+          if (errors.length) throw new BadRequestException({ message: 'Some vendors could not be paid', errors });
+          if (changes.length === 0) throw new NothingChanged();
+
+          locked.rows = [...keptRows, ...addedRows];
+          locked.total = roundMoney(dto.entries.reduce((sum, e) => sum + e.amount, 0));
+          if (dateChanged) locked.date = date;
+          await locked.save({ session });
+          await this.historyModel.create(
+            [
+              {
+                tenantId: tenantObjectId,
+                branchId: branchObjectId,
+                paymentSheetId: locked.id,
+                transactionNumber: number,
+                version: locked.version,
+                actorId: new Types.ObjectId(userId),
+                changes,
+              },
+            ],
+            { session },
+          );
+        });
+      } catch (err) {
+        if (err instanceof NothingChanged) return this.toTransaction(await this.findByNumber(tenantId, branchId, number));
+        throw err;
+      } finally {
+        await session.endSession();
+      }
+      return this.toTransaction(await this.findByNumber(tenantId, branchId, number));
+    });
+  }
+
   /** Saved transactions, newest first, for the list page and the Transaction # typeahead. */
   async listTransactions(
     tenantId: string,
@@ -406,11 +687,9 @@ export class CashPaymentsService {
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
     if (query.startDate || query.endDate) {
       const range: { $gte?: Date; $lte?: Date } = {};
-      if (query.startDate) range.$gte = new Date(query.startDate);
+      if (query.startDate) range.$gte = dayStart(query.startDate);
       if (query.endDate) {
-        const to = new Date(query.endDate);
-        // A bare yyyy-mm-dd means the whole day.
-        if (query.endDate.length <= 10) to.setUTCHours(23, 59, 59, 999);
+        const to = dayEnd(query.endDate);
         range.$lte = to;
       }
       filter.date = range;
@@ -533,6 +812,11 @@ export class CashPaymentsService {
       const tenantObjectId = new Types.ObjectId(tenantId);
       const branchObjectId = new Types.ObjectId(branchId);
       const current = await this.findByNumber(tenantId, branchId, number);
+      if (current.lump) {
+        throw new BadRequestException(
+          'This transaction is a lump-sum payment; edit it from the Vendor Payments screen.',
+        );
+      }
 
       const seen = new Set<string>();
       const duplicates = dto.rows.filter((r) => seen.size === seen.add(r.invoiceId).size);
@@ -885,8 +1169,8 @@ export class CashPaymentsService {
 
   private async toTransaction(sheet: CashPaymentDocument): Promise<CashPaymentTransaction> {
     const tenantId = String(sheet.tenantId);
-    const [live, purchases] = await Promise.all([
-      this.paymentsService.livePaymentIds(
+    const [liveAmounts, purchases] = await Promise.all([
+      this.paymentsService.livePaymentAmounts(
         tenantId,
         sheet.rows.map((r) => r.paymentId),
       ),
@@ -896,14 +1180,26 @@ export class CashPaymentsService {
         branchId: sheet.branchId,
       }),
     ]);
+    const live = new Set(liveAmounts.keys());
     const purchaseById = new Map(purchases.map((p) => [p.id as string, p]));
+
+    // Lump sum: one entry per vendor payment (its full amount, which can exceed its rows when part is held as an advance).
+    const lumpEntries = sheet.lump
+      ? [...new Set(sheet.rows.map((r) => r.paymentId))]
+          .filter((id) => liveAmounts.has(id))
+          .map((id) => {
+            const first = sheet.rows.find((r) => r.paymentId === id)!;
+            return { vendorId: first.vendorId, vendorName: first.vendorName, amount: liveAmounts.get(id)!, reference: first.reference };
+          })
+      : undefined;
 
     // Balance before this transaction: what is owed now plus what its live entries took off.
     const takenOff = new Map<string, number>();
     for (const r of sheet.rows) {
-      if (live.has(r.paymentId))
+      if (live.has(r.paymentId) && !sheet.lump)
         takenOff.set(r.vendorId, roundMoney((takenOff.get(r.vendorId) ?? 0) + r.amount + (r.difference ?? 0)));
     }
+    for (const e of lumpEntries ?? []) takenOff.set(e.vendorId, roundMoney(e.amount));
     const vendorBalance = new Map<string, number>();
     await Promise.all(
       [...new Set(sheet.rows.map((r) => r.vendorId))].map(async (id) =>
@@ -951,6 +1247,7 @@ export class CashPaymentsService {
       method: sheet.method,
       total: sheet.total,
       differenceTotal: sheet.differenceTotal ?? 0,
+      ...(sheet.lump ? { lump: true, lumpEntries } : {}),
       rows,
     };
   }

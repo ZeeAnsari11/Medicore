@@ -1,7 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import configuration from './config/configuration';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { TenantStatusGuard } from './common/guards/tenant-status.guard';
@@ -24,6 +24,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { PlatformModule } from './modules/platform/platform.module';
+import { LicensesModule } from './modules/licenses/licenses.module';
+import { LicenseGuard } from './modules/licenses/license.guard';
 import { PlansModule } from './modules/plans/plans.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
@@ -40,10 +42,15 @@ import { SalesModule } from './modules/sales/sales.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { AccountingModule } from './modules/accounting/accounting.module';
+import { CacheModule } from './common/cache/cache.module';
+import { ResponseCacheInterceptor } from './common/cache/response-cache.interceptor';
+import { SlowRequestInterceptor } from './common/interceptors/slow-request.interceptor';
+import { RateLimitGuard } from './common/guards/rate-limit.guard';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+    CacheModule,
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -51,7 +58,15 @@ import { AccountingModule } from './modules/accounting/accounting.module';
         uri: config.get<string>('mongoUri'),
         // One small pool per function instance keeps many warm instances under Atlas M0's connection cap; indexes
         // already exist in the database, so cold starts skip the per-collection index check.
-        ...(process.env.VERCEL ? { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000, autoIndex: false } : {}),
+        ...(process.env.VERCEL
+          ? { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000, autoIndex: false }
+          : {
+              // A long-running server shares one larger pool across all its requests (override with MONGO_MAX_POOL_SIZE).
+              maxPoolSize: parseInt(process.env.MONGO_MAX_POOL_SIZE ?? '50', 10),
+              minPoolSize: 5,
+              serverSelectionTimeoutMS: 10_000,
+              socketTimeoutMS: 60_000,
+            }),
         connectionFactory: (connection: any) => {
           connection.plugin(tenantScopePlugin);
           connection.plugin(branchScopePlugin); // after the tenant plugin: its $match goes second
@@ -73,6 +88,7 @@ import { AccountingModule } from './modules/accounting/accounting.module';
     SubscriptionsModule,
     PlatformSettingsModule,
     PlatformModule,
+    LicensesModule,
     BranchesModule,
     ManufacturersModule,
     CategoriesModule,
@@ -89,11 +105,15 @@ import { AccountingModule } from './modules/accounting/accounting.module';
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: TenantContextGuard },
     { provide: APP_GUARD, useClass: ImpersonationGuard },
     { provide: APP_GUARD, useClass: TenantStatusGuard },
+    { provide: APP_GUARD, useClass: LicenseGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_INTERCEPTOR, useClass: SlowRequestInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: ResponseCacheInterceptor },
   ],
 })
 export class AppModule implements NestModule {

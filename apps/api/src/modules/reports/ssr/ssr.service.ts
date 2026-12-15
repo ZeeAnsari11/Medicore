@@ -328,8 +328,11 @@ export class SsrService {
         c.manufacturerId === NO_MANUFACTURER ? 'no manufacturer' : names.manufacturer.get(c.manufacturerId),
         c.vendorId === UNASSIGNED_VENDOR ? 'unassigned vendor' : names.vendor.get(c.vendorId),
       ].some((n) => n?.toLowerCase().includes(q));
-    const cells = [...current.cells.values()].filter(matches);
-    const prevNet = previous ? this.prevLookup(new Map([...previous.cells].filter(([, c]) => matches(c)))) : null;
+    // Ticked rows narrow the report to them (totals included); none ticked means everything.
+    const picked = dto.rowKeys?.length ? new Set(dto.rowKeys) : null;
+    const pickedKey = (c: Cell) => (view === 'vendor' ? c.vendorId : view === 'product' ? c.productId : c.manufacturerId);
+    const cells = [...current.cells.values()].filter((c) => matches(c) && (!picked || picked.has(pickedKey(c))));
+    const prevNet = previous ? this.prevLookup(new Map([...previous.cells].filter(([, c]) => matches(c) && (!picked || picked.has(pickedKey(c)))))) : null;
     const mkRow = (
       kind: SsrRow['kind'],
       key: string,

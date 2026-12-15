@@ -98,6 +98,8 @@ export const JournalEntrySchema = SchemaFactory.createForClass(JournalEntry);
 // Entries are numbered 1, 2, 3, ... per business, so the number is unique within a tenant.
 JournalEntrySchema.index({ tenantId: 1, branchId: 1, entryNumber: 1 }, { unique: true });
 JournalEntrySchema.index({ tenantId: 1, branchId: 1, entryDate: -1 });
+// "All branches" ledgers and reports filter by date only.
+JournalEntrySchema.index({ tenantId: 1, entryDate: -1 });
 JournalEntrySchema.index({ tenantId: 1, sourceType: 1, sourceId: 1 });
 JournalEntrySchema.index({ tenantId: 1, 'lines.partyId': 1, entryDate: 1 });
 JournalEntrySchema.index({ tenantId: 1, 'lines.accountId': 1, entryDate: 1 });
