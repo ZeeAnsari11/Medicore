@@ -1059,6 +1059,138 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     }
   }
 
+  /**
+   * Edits an order that is still waiting in Process Orders, so its Order Booker can add items or change lines. Like
+   * updateSale the old stock goes back and the new lines are planned and taken, but a pending order has no invoice
+   * number, journal entry or lock to touch. Process Orders reads the order live, so it shows the new lines at once;
+   * an order that was confirmed or rejected meanwhile is a 409.
+   */
+  async updatePendingOrder(
+    tenantId: string,
+    branchId: string | null,
+    userId: string,
+    id: string,
+    dto: UpdateSaleDto,
+    isAdmin = false,
+  ): Promise<SaleType> {
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const sale = await this.saleModel
+          .findOne(this.withTenantAndBranch(tenantId, branchId, { _id: id, deletedAt: null }))
+          .session(session);
+        if (!sale) throw new NotFoundException('Order not found');
+        if (sale.status !== SaleStatus.PENDING) {
+          throw new ConflictException('This order was already processed and can no longer be edited');
+        }
+        const saleBranchId = sale.branchId.toString();
+
+        // Writing the order first makes a Process Orders confirmation at the same moment write-conflict with this
+        // transaction; the retry then finds the order no longer pending (409 above).
+        await this.saleModel.updateOne({ _id: sale._id }, { $inc: { editVersion: 1 } }, { session });
+
+        const customerId = dto.customerId ?? sale.customerId?.toString();
+        const customer = await this.customerModel
+          .findOne({
+            _id: customerId,
+            tenantId: new Types.ObjectId(tenantId),
+            branchId: sale.branchId,
+            deletedAt: null,
+          })
+          .session(session);
+        if (!customer) throw new NotFoundException('Customer not found');
+
+        const keptLines = sale.items.filter((item) => item.fromChallan).map((item) => ({ ...plannedFromItem(item as never), fromChallan: true }));
+        const keptItems = sale.items.filter((item) => item.fromChallan);
+        if (dto.items.length + keptLines.length === 0) throw new BadRequestException('Add at least one item');
+
+        for (const item of sale.items.filter((i) => !i.fromChallan)) {
+          for (const allocation of allocationsOf(item)) {
+            await this.batchModel.updateOne(
+              { _id: allocation.batchId },
+              { $inc: { quantity: allocation.quantity } },
+              { session },
+            );
+            await this.stockMovementModel.create(
+              [
+                {
+                  tenantId: sale.tenantId,
+                  branchId: sale.branchId,
+                  productId: item.productId,
+                  batchId: allocation.batchId,
+                  type: StockMovementType.ADJUSTMENT_ADD,
+                  quantity: allocation.quantity,
+                  reason: `Order ${sale.orderNumber} edited`,
+                  referenceType: 'SALE',
+                  referenceId: sale._id,
+                  performedBy: new Types.ObjectId(userId),
+                },
+              ],
+              { session },
+            );
+          }
+        }
+
+        const newLines = await this.planItems(tenantId, saleBranchId, dto.items, session, isAdmin);
+        const newFlags = await this.priceFlags(tenantId, saleBranchId, customerId, newLines, sale.id);
+        await this.applyPlan(tenantId, saleBranchId, userId, newLines, session, sale.id);
+        const planned = [...keptLines, ...newLines];
+
+        const subtotal = planned.reduce((sum, l) => sum + l.lineSubtotal, 0);
+        const discountTotal = planned.reduce((sum, l) => sum + l.lineDiscount, 0);
+        const taxTotal = planned.reduce((sum, l) => sum + l.lineTax, 0);
+        const grandTotal = roundWhole(planned.reduce((sum, l) => sum + l.lineTotal, 0));
+
+        // Whatever an admin collected at booking stays, but never more than the new total; a walk-in order is always
+        // paid in full, so its payment follows the total.
+        const amountPaid = customer.isWalkIn ? grandTotal : Math.min(sale.amountPaid ?? 0, grandTotal);
+        const payment = resolvePayment(grandTotal, undefined, amountPaid, grandTotal);
+
+        sale.items = [...keptItems, ...newLines.map((l, i) => this.storedItem(l, newFlags[i]))] as typeof sale.items;
+        sale.subtotal = subtotal;
+        sale.discountTotal = discountTotal;
+        sale.taxTotal = taxTotal;
+        sale.grandTotal = grandTotal;
+        sale.amountPaid = payment.amountPaid;
+        sale.paymentStatus = payment.paymentStatus;
+        if (dto.customerId !== undefined) sale.customerId = dto.customerId as any;
+        if (dto.saleDate) sale.saleDate = new Date(dto.saleDate);
+        if (dto.notes !== undefined) sale.notes = dto.notes;
+        if (dto.paymentTerms !== undefined) sale.paymentTerms = dto.paymentTerms;
+        await sale.save({ session });
+      });
+      return this.toSaleDetailResponse(await this.findOne(tenantId, branchId, id, null, true));
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /** Orders still waiting to be processed (any day), newest first: one Order Booker's, or every booker's when `orderBookerId` is null. */
+  async myPendingOrders(tenantId: string, branchId: string | null, orderBookerId: string | null): Promise<PendingOrderRow[]> {
+    const orders = await this.saleModel
+      .find(
+        this.withTenantAndBranch(tenantId, branchId, {
+          deletedAt: null,
+          status: SaleStatus.PENDING,
+          ...(orderBookerId ? { orderBookerId: new Types.ObjectId(orderBookerId) } : {}),
+        }),
+      )
+      .populate('customerId', 'name')
+      .sort({ createdAt: -1 });
+    return orders.map((o) => {
+      const obj = o.toObject() as any;
+      return {
+        id: obj._id.toString(),
+        orderNumber: obj.orderNumber ?? '',
+        placedAt: new Date(obj.createdAt).toISOString(),
+        customerName: typeof obj.customerId === 'object' ? obj.customerId?.name : undefined,
+        orderBookerName: obj.orderBookerName,
+        itemCount: obj.items.length,
+        grandTotal: obj.grandTotal,
+      };
+    });
+  }
+
   private auditSnapshot(sale: SaleDocument): Record<string, unknown> {
     return JSON.parse(
       JSON.stringify({

@@ -46,6 +46,7 @@ export const navSections: NavSection[] = [
     title: 'Operations',
     items: [
       { label: 'Sales', href: '/sales', icon: Receipt, requires: { anyOf: ['sales:read'] } },
+      { label: 'Pending Orders', href: '/sales/pending-orders', icon: ClipboardList, requires: { anyOf: ['pending_orders:read'] } },
       { label: 'Process Orders', href: '/sales/process-orders', icon: ClipboardCheck, requires: { anyOf: ['process_orders:read'] } },
       { label: 'Delivery Challan', href: '/delivery-challans', icon: PackageCheck, requires: { anyOf: ['delivery_challan:read'] } },
       { label: 'Purchases', href: '/purchases', icon: ShoppingCart, requires: { anyOf: ['purchases:read'] } },

@@ -331,6 +331,36 @@ export class SalesController {
     return this.salesService.updatePendingOrderPrices(user.tenantId, scope, id, dto.lines, isAdminUser(user));
   }
 
+  /** Orders still waiting in Process Orders: an Order Booker's own, or every booker's for an admin. */
+  @RequirePermission('pending_orders:read')
+  @Get('orders/mine')
+  async myPendingOrders(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string) {
+    return this.salesService.myPendingOrders(user.tenantId, resolveBranchScope(user, branchId), await this.ownScope(user));
+  }
+
+  /** Edit a pending order (add or change lines): its Order Booker, or an admin. Process Orders shows the result. */
+  @RequirePermission('pending_orders:read')
+  @Patch('orders/:id')
+  async updatePendingOrder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateSaleDto,
+    @Query('branchId') branchId?: string,
+  ) {
+    if (
+      dto.items.some((i) => (i.discountPercent ?? 0) > 0) &&
+      !(await this.permissionResolver.has(user, 'sales:discount'))
+    ) {
+      throw new ForbiddenException('You do not have permission to give discounts');
+    }
+    const scope = resolveBranchScope(user, branchId);
+    const current = await this.salesService.findOne(user.tenantId, scope, id, null, true);
+    if (!canEditSaleOf(user, current.orderBookerId?.toString())) {
+      throw new ForbiddenException('Only the Order Booker or an admin can edit this order');
+    }
+    return this.salesService.updatePendingOrder(user.tenantId, scope, user.userId, id, dto, isAdminUser(user));
+  }
+
   @RequirePermission('sales:read')
   @CachedGet(30)
   @Get(':id')

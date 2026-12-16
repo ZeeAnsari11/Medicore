@@ -227,6 +227,8 @@ export interface PendingOrderRow {
   /** When the booker placed the order. */
   placedAt: string;
   customerName?: string;
+  /** The Order Booker who placed it (Pending Orders list). */
+  orderBookerName?: string;
   itemCount: number;
   grandTotal: number;
   /** What confirming would pay from the customer's advance (absent when none); the invoice is created already paid. */

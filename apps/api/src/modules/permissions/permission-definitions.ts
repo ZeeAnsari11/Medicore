@@ -59,6 +59,8 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
       { key: 'book_for_others', label: 'Create sales for other Order Bookers' },
     ],
   },
+  // Its own menu: a booker's orders still waiting in Process Orders, which they can open to add items or change lines.
+  { key: 'pending_orders', label: 'Pending Orders', group: OPERATIONS, actions: [VIEW] },
   // Its own menu: ticking Sales must not hand out the right to confirm or reject pending orders.
   { key: 'process_orders', label: 'Process Orders', group: OPERATIONS, actions: [VIEW] },
   // Goods handed over before a sale is placed: the stock leaves at once, with no amount or ledger entry.
@@ -188,6 +190,7 @@ export const ROLE_TEMPLATES: Array<{ key: string; label: string; permissions: st
       'sales:read',
       'sales:create',
       'sales:record_payment',
+      'pending_orders:read',
       'delivery_challan:read',
       'delivery_challan:create',
       'cash_receipt:read',

@@ -21,7 +21,7 @@ import {
 } from '@medicore/ui';
 import { TopbarContent, useTopbarRoom } from '@/components/layout/topbar-slot';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import { useCustomerAdvance, useOrderBookers, useSales } from '@/hooks/use-sales';
+import { useCustomerAdvance, useOrderBookers, useSales, useUpdatePendingOrder } from '@/hooks/use-sales';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useCustomers } from '@/hooks/use-customers';
@@ -32,7 +32,7 @@ import { useProducts } from '@/hooks/use-products';
 import { useBranchField } from '@/hooks/use-branch-field';
 import { useBranches } from '@/hooks/use-branches';
 import { ApiError } from '@/lib/api-client';
-import { PaymentMethod, PaymentStatus } from '@medicore/shared-types';
+import { PaymentMethod, PaymentStatus, SaleStatus } from '@medicore/shared-types';
 import { CustomerDialog } from '../../customers/components/customer-dialog';
 import { SaleEntryRow, type EditTarget } from './sale-entry-row';
 import { SaleLinesList } from './sale-lines-list';
@@ -128,9 +128,12 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const { customers } = useCustomers(undefined, branchId);
   const { products } = useProducts({ branchId });
   const { create, isCreating, createError, update, isUpdating, updateError } = useSales(branchId);
+  const { updateOrder, isUpdatingOrder, updateOrderError } = useUpdatePendingOrder(branchId);
   const isEdit = !!editSale;
-  const isSaving = isCreating || isUpdating;
-  const saveError = isEdit ? updateError : createError;
+  // An order still waiting in Process Orders: its Order Booker edits it here, and it is saved as an order, not an invoice.
+  const isPendingOrder = editSale?.status === SaleStatus.PENDING;
+  const isSaving = isCreating || isUpdating || isUpdatingOrder;
+  const saveError = isPendingOrder ? updateOrderError : isEdit ? updateError : createError;
   // The original sale's stock counts as available again while it is being edited.
   const restoreByBatch = useMemo(() => usedByBatch(editSale ? linesFromSale(editSale) : []), [editSale]);
 
@@ -267,7 +270,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     if (branchInvalid) router.replace('/sales');
   }, [branchInvalid, router]);
 
-  const goToSales = () => router.push('/sales');
+  const goToSales = () => router.push(isPendingOrder ? '/sales/pending-orders' : '/sales');
 
   const handleCustomerCreated = (customer: Customer) => {
     setValue('customerId', customer.id);
@@ -338,6 +341,11 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     }));
     if (editSale) {
       try {
+        if (isPendingOrder) {
+          await updateOrder({ id: editSale.id, dto: { customerId: values.customerId || undefined, notes: values.notes?.trim() ?? '', items } });
+          goToSales();
+          return;
+        }
         await update(editSale.id, { customerId: values.customerId || undefined, notes: values.notes?.trim() ?? '', items });
         goToSales();
       } catch (err) {
@@ -538,23 +546,23 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   };
 
   return (
-    <PageAccessGuard requires={isEdit ? 'sales:edit_return' : 'sales:create'}>
+    <PageAccessGuard requires={isPendingOrder ? 'pending_orders:read' : isEdit ? 'sales:edit_return' : 'sales:create'}>
       <TopbarContent>
         <button
           type="button"
           onClick={goToSales}
-          title="Back to Sales"
-          aria-label="Back to Sales"
+          title={isPendingOrder ? 'Back to Pending Orders' : 'Back to Sales'}
+          aria-label={isPendingOrder ? 'Back to Pending Orders' : 'Back to Sales'}
           className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="min-w-[8rem] max-w-[24rem] shrink">
           <h1 className="truncate text-lg font-bold leading-tight tracking-tight">
-            {isEdit ? `Edit Invoice ${editSale.invoiceNumber}` : 'New Sale'}
+            {isPendingOrder ? `Edit Order ${editSale.orderNumber}` : isEdit ? `Edit Invoice ${editSale.invoiceNumber}` : 'New Sale'}
           </h1>
           <p className="truncate text-xs leading-tight text-muted-foreground">
-            {isEdit ? 'Payments and returns are blocked once money is recorded' : branchName ? `Selling from ${branchName}` : 'Selling'}
+            {isPendingOrder ? 'Waiting in Process Orders; saving updates it there' : isEdit ? 'Payments and returns are blocked once money is recorded' : branchName ? `Selling from ${branchName}` : 'Selling'}
           </p>
         </div>
         {headerFits && <div className="ml-4 flex min-w-0 flex-1 items-end gap-3">{renderCustomerAndMethod(true)}</div>}
@@ -563,7 +571,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
       {saveError && (
         <Alert variant="destructive" className="mb-6">
           <AlertCircle className="h-4 w-4" />
-          <span>{saveError instanceof ApiError ? saveError.message : isEdit ? 'Failed to update sale' : 'Failed to create sale'}</span>
+          <span>{saveError instanceof ApiError ? saveError.message : isPendingOrder ? 'Failed to update order' : isEdit ? 'Failed to update sale' : 'Failed to create sale'}</span>
         </Alert>
       )}
 
@@ -675,7 +683,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           <div className="flex min-w-0 flex-1 flex-wrap items-start gap-4">
           {/* Payment status and Amount paid are for admins; everyone else books the order unpaid. */}
           {!isAdmin ? null : isEdit ? (
-            <p className="text-sm text-muted-foreground">Unpaid invoice: payment is recorded separately after saving.</p>
+            <p className="text-sm text-muted-foreground">{isPendingOrder ? 'Payment is recorded once the order is processed.' : 'Unpaid invoice: payment is recorded separately after saving.'}</p>
           ) : (
           <div className="flex items-start gap-4">
             <div className="space-y-1.5">

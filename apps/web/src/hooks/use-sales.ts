@@ -167,7 +167,7 @@ export function useSales(branchId: string | null, customerId?: string, startDate
       toast.success(
         data.invoiceNumber
           ? `Invoice ${data.invoiceNumber} created`
-          : `Order ${data.orderNumber} placed. It is waiting in Process Orders.`,
+          : `Order ${data.orderNumber} placed. It is waiting in Process Orders; open it from Pending Orders to change it.`,
       );
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to create sale'),
@@ -329,6 +329,32 @@ export function usePendingOrdersPreview(
     enabled: enabled && !!orderBookerId,
   });
   return { sales: query.data ?? [], isLoading: query.isLoading, error: query.error };
+}
+
+/** The caller's own orders still waiting in Process Orders (any day): the Order Booker's Pending Orders menu. */
+export function useMyPendingOrders(branchId: string | null) {
+  const query = useTenantQuery({
+    queryKey: [...PENDING_ORDERS_KEY, 'mine', branchId],
+    queryFn: () => apiFetch<PendingOrderRow[]>(`/sales/orders/mine${branchId ? `?branchId=${branchId}` : ''}`),
+    refetchInterval: 30_000,
+  });
+  return { orders: query.data ?? [], isLoading: query.isLoading, error: query.error };
+}
+
+/** Save the lines of a pending order; Process Orders then shows the order as edited. */
+export function useUpdatePendingOrder(branchId: string | null) {
+  const queryClient = useTenantQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: UpdateSaleRequest }) =>
+      apiFetch<Sale>(`/sales/orders/${id}${branchId ? `?branchId=${branchId}` : ''}`, { method: 'PATCH', body: dto }),
+    onSuccess: (data) => toast.success(`Order ${data.orderNumber} updated`),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update order'),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: SALES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+  return { updateOrder: mutation.mutateAsync, isUpdatingOrder: mutation.isPending, updateOrderError: mutation.error };
 }
 
 /** Confirm or reject a selection of pending orders in one request. */
