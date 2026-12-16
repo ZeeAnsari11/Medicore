@@ -40,10 +40,11 @@ Both set "Include source files outside of the Root Directory" and run `pnpm turb
 - `uuid` is pinned to 11.x because 12+ is ESM-only and cannot be `require()`d by the CommonJS build on Vercel.
 
 ## Deploy flow
+A push to `production` does not deploy by itself; production deploys are made with the Vercel CLI.
 1. Work on a local branch and push it to GitHub.
-2. Merge it into the `production` branch (a fast-forward push, `git push origin HEAD:production`, is enough).
-3. Vercel's GitHub integration deploys `production` to production for both projects. Other branches only get
-   protected preview URLs.
-
-`production` must stay the Production Branch in both Vercel projects (Settings -> Environments -> Production ->
-Branch Tracking). There is no Vercel CLI link: deploying means updating `production`.
+2. Merge it into the `production` branch (fast-forward: `git push origin HEAD:production`).
+3. From the repo root, deploy the project(s) that changed:
+   - web: `npx vercel@latest deploy --prod --yes` (the root `.vercel/` links `medicore-web`)
+   - API: `VERCEL_ORG_ID=team_8GCqI7J3JFwl8N8CW6SXtp5C VERCEL_PROJECT_ID=prj_nOW0Lvh8xR8aR3vKyNT0y2lGofm4 npx vercel@latest deploy --prod --yes`
+Other branches get protected preview URLs from the GitHub integration. `production` is the Production Branch in both
+Vercel projects (Settings -> Git).

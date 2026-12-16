@@ -30,11 +30,14 @@ Read and follow this file at the start of every session.
 - Keep `@medicore/shared-types` the single source for types, and do not break existing API contracts.
 
 ## Deployment flow
-- Flow: local branch -> push to GitHub -> merge into the `production` branch -> Vercel deploys `production` automatically
-  (it is the Production Branch of both `medicore-web` and `medicore-api`). Never use `creating_PWA`.
-- When I ask to deploy, check `origin/production` is an ancestor of HEAD, then `git push origin HEAD:production`. Do not
-  say you cannot deploy. Commit only the files you changed; leave my unrelated uncommitted edits out.
-- You cannot see the Vercel dashboard: say so and tell me to check the deployment is Ready. Details: `docs/deployment.md`.
+- A push to `production` does NOT deploy by itself; production deploys are made with the Vercel CLI (already logged in). Never use `creating_PWA`.
+- Steps when I ask to deploy: (1) commit only the files you changed (leave my unrelated edits out), push the work branch;
+  (2) check `origin/production` is an ancestor of HEAD, then `git push origin HEAD:production`;
+  (3) run from the repo root `/Users/mac-16/Desktop/Medicore`, only for the project(s) whose code changed:
+  - web (`medicore-web`, linked via `.vercel/`): `npx vercel@latest deploy --prod --yes`
+  - API (`medicore-api`): `VERCEL_ORG_ID=team_8GCqI7J3JFwl8N8CW6SXtp5C VERCEL_PROJECT_ID=prj_nOW0Lvh8xR8aR3vKyNT0y2lGofm4 npx vercel@latest deploy --prod --yes`
+- Do not say you cannot deploy. Report the production URL from the output; you cannot see the Vercel dashboard, so do not claim more than the CLI printed.
+- Production URLs: web https://medicore-web-rho.vercel.app, API https://medicore-api-cyan.vercel.app. Details: `docs/deployment.md`.
 
 ## Known API bugs (2026-11-17; delete each when fixed)
 - Partial PATCH wipes fields: `Object.assign(doc, dto)` copies the DTO's undefined fields. `PATCH /platform/plans/:id` (apps/api/src/modules/plans/plans.service.ts:32) and `PATCH /permissions/:id` (apps/api/src/modules/permissions/permissions.service.ts:61) return 500 when a required field is omitted and silently clear omitted optional fields (plan maxUsers -> null, permission description). Fix as in customers.service.ts (apply only defined fields) with a spec.
