@@ -29,5 +29,12 @@ Read and follow this file at the start of every session.
 - Ask before destructive operations (deleting or overwriting data, branches, files, or anything hard to undo).
 - Keep `@medicore/shared-types` the single source for types, and do not break existing API contracts.
 
+## Deployment flow
+- Flow: local branch -> push to GitHub -> merge into the `production` branch -> Vercel deploys `production` automatically
+  (it is the Production Branch of both `medicore-web` and `medicore-api`). Never use `creating_PWA`.
+- When I ask to deploy, check `origin/production` is an ancestor of HEAD, then `git push origin HEAD:production`. Do not
+  say you cannot deploy. Commit only the files you changed; leave my unrelated uncommitted edits out.
+- You cannot see the Vercel dashboard: say so and tell me to check the deployment is Ready. Details: `docs/deployment.md`.
+
 ## Known API bugs (2026-11-17; delete each when fixed)
 - Partial PATCH wipes fields: `Object.assign(doc, dto)` copies the DTO's undefined fields. `PATCH /platform/plans/:id` (apps/api/src/modules/plans/plans.service.ts:32) and `PATCH /permissions/:id` (apps/api/src/modules/permissions/permissions.service.ts:61) return 500 when a required field is omitted and silently clear omitted optional fields (plan maxUsers -> null, permission description). Fix as in customers.service.ts (apply only defined fields) with a spec.

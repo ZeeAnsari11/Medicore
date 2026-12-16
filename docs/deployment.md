@@ -1,6 +1,6 @@
 # Deployment (Vercel + Vercel + MongoDB Atlas, all free tier)
 
-Two Vercel projects deploy from this repo, both on branch `creating_PWA`:
+Two Vercel projects deploy from this repo, both on the `production` branch:
 
 | Project | Root directory | What it is |
 |---|---|---|
@@ -39,7 +39,11 @@ Both set "Include source files outside of the Root Directory" and run `pnpm turb
   `/api/health` every 5 minutes keeps an instance warm.
 - `uuid` is pinned to 11.x because 12+ is ESM-only and cannot be `require()`d by the CommonJS build on Vercel.
 
-## Auto-deploy
-Vercel's GitHub integration builds every push. Pushes to a project's production branch deploy to production, so set
-Settings -> Environments -> Production -> Branch Tracking to `creating_PWA` on both projects (the repo's default
-branch is otherwise used). Other branches get protected preview URLs.
+## Deploy flow
+1. Work on a local branch and push it to GitHub.
+2. Merge it into the `production` branch (a fast-forward push, `git push origin HEAD:production`, is enough).
+3. Vercel's GitHub integration deploys `production` to production for both projects. Other branches only get
+   protected preview URLs.
+
+`production` must stay the Production Branch in both Vercel projects (Settings -> Environments -> Production ->
+Branch Tracking). There is no Vercel CLI link: deploying means updating `production`.
