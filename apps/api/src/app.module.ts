@@ -56,10 +56,11 @@ import { RateLimitGuard } from './common/guards/rate-limit.guard';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         uri: config.get<string>('mongoUri'),
-        // One small pool per function instance keeps many warm instances under Atlas M0's connection cap; indexes
-        // already exist in the database, so cold starts skip the per-collection index check.
+        // One small pool per function instance (shared by the concurrent requests Fluid compute sends it) keeps many
+        // warm instances under Atlas M0's connection cap; indexes already exist in the database, so cold starts skip
+        // the per-collection index check.
         ...(process.env.VERCEL
-          ? { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000, autoIndex: false }
+          ? { maxPoolSize: 10, serverSelectionTimeoutMS: 10_000, autoIndex: false }
           : {
               // A long-running server shares one larger pool across all its requests (override with MONGO_MAX_POOL_SIZE).
               maxPoolSize: parseInt(process.env.MONGO_MAX_POOL_SIZE ?? '50', 10),

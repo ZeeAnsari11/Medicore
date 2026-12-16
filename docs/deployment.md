@@ -30,7 +30,10 @@ Both set "Include source files outside of the Root Directory" and run `pnpm turb
 ## Serverless behaviour (`process.env.VERCEL`)
 - Realtime change streams are off and `GET /api/realtime/stream` answers 501. The web hook stops reconnecting on
   501 and polls every 15 s; the Android app only polls.
-- The Mongo pool is capped at 5 per instance and `autoIndex` is off (indexes already exist in the database; run an
+- `medicore-api` sets `"fluid": true` (Fluid compute): one warm instance serves many concurrent requests, so far fewer
+  cold starts and Mongo connections. Keep the function region next to the Atlas cluster (Settings -> Functions).
+- CORS answers preflights with `maxAge: 7200`, so browsers skip the OPTIONS round trip for two hours.
+- The Mongo pool is capped at 10 per instance and `autoIndex` is off (indexes already exist in the database; run an
   index migration script when a schema's indexes change).
 - Functions time out at 60 s. The first request after idle takes about 20 s (cold start); an uptime monitor hitting
   `/api/health` every 5 minutes keeps an instance warm.

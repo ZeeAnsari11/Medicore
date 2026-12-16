@@ -19,5 +19,7 @@ export function configureApp(app: INestApplication): void {
   app.enableCors({
     origin: config.get<string[]>('corsOrigins'),
     credentials: true,
+    // Browsers reuse a preflight answer for this long instead of sending an OPTIONS round trip before every request.
+    maxAge: 7200,
   });
 }
