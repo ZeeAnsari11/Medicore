@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useForm } from 'react-hook-form';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Check, Copy } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -23,7 +23,8 @@ import { useUsers } from '@/hooks/use-users';
 import { useRoles } from '@/hooks/use-roles';
 import { useBranches } from '@/hooks/use-branches';
 import { useBranchField } from '@/hooks/use-branch-field';
-import { ApiError } from '@/lib/api-client';
+import { apiFetch, ApiError } from '@/lib/api-client';
+import { usePermissions } from '@/hooks/use-permissions';
 import { TenantRole } from '@medicore/shared-types';
 import type { User, UpdateUserRequest } from '@medicore/shared-types';
 
@@ -43,6 +44,7 @@ interface UserFormValues {
   city: string;
   address: string;
   fullName: string;
+  password?: string;
   tenantRole: TenantRole;
   roleId?: string | null;
   branchId: string;
@@ -122,6 +124,7 @@ export function UserDialog({
         tenantRole: values.tenantRole,
         roleId: values.roleId || undefined,
         branchId: values.branchId,
+        password: values.password?.trim() || undefined,
       });
       if (result && 'temporaryPassword' in result) {
         onUserCreated?.(result.temporaryPassword);
@@ -209,6 +212,23 @@ export function UserDialog({
             />
             {errors.username && <p className="text-xs text-destructive">{errors.username.message}</p>}
           </div>
+
+          {mode === 'create' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                autoComplete="off"
+                placeholder="Leave blank to generate one"
+                aria-invalid={!!errors.password}
+                {...register('password', {
+                  validate: (value) => !value?.trim() || value.trim().length >= 6 || 'Password must be at least 6 characters',
+                })}
+              />
+              {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
+              <p className="text-xs text-muted-foreground">You will be shown it once after saving, to pass on to the user.</p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="fullName">
@@ -303,6 +323,8 @@ export function UserDialog({
           </div>
         </form>
 
+        {mode === 'edit' && user && <ResetPasswordSection userId={user.id} />}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
@@ -314,5 +336,66 @@ export function UserDialog({
       </DialogContent>
 
     </Dialog>
+  );
+}
+
+/** Admin only: gives the user a new password (typed, or generated when left blank) and shows it once, to copy. */
+function ResetPasswordSection({ userId }: { userId: string }) {
+  const { isAdmin } = usePermissions();
+  const [value, setValue] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [result, setResult] = React.useState<string | null>(null);
+  const [copied, setCopied] = React.useState(false);
+  if (!isAdmin) return null;
+
+  const tooShort = value.trim() !== '' && value.trim().length < 6;
+  const reset = async () => {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const r = await apiFetch<{ temporaryPassword: string }>(`/users/${userId}/reset-password`, { method: 'POST', body: { password: value.trim() || undefined } });
+      setResult(r.temporaryPassword);
+      setValue('');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Failed to reset the password');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = () => {
+    if (!result) return;
+    navigator.clipboard.writeText(result);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <p className="text-sm font-medium">Reset password</p>
+      <p className="text-xs text-muted-foreground">
+        Sets a new password for this user; leave it blank to generate one. Passwords are stored securely, so the current one cannot be shown.
+      </p>
+      <div className="flex gap-2">
+        <Input aria-label="New password" autoComplete="off" placeholder="New password (optional)" value={value} onChange={(e) => setValue(e.target.value)} />
+        <Button type="button" variant="outline" disabled={busy || tooShort} onClick={reset}>
+          {busy ? 'Resetting...' : 'Reset'}
+        </Button>
+      </div>
+      {tooShort && <p className="text-xs text-destructive">Password must be at least 6 characters</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {result && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">New password (shown once; share it with the user):</p>
+          <div className="flex gap-2">
+            <Input readOnly aria-label="New password result" value={result} className="font-mono text-sm" />
+            <Button type="button" size="sm" variant="outline" onClick={copy} aria-label="Copy password">
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

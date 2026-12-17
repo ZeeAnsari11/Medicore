@@ -60,4 +60,24 @@ describe('report header', () => {
     const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
     expect(() => drawReportHeader(doc, { businessName: 'X', title: 'Sales Report' })).not.toThrow();
   });
+
+  // A 1x1 PNG.
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+  it('draws the branch logo and keeps the header below it', async () => {
+    const plain = new PDFDocument({ size: 'A4', margin: 50 });
+    const withLogo = new PDFDocument({ size: 'A4', margin: 50 });
+    const yPlain = drawReportHeader(plain, spec);
+    const yLogo = drawReportHeader(withLogo, { ...spec, logo: PNG });
+    const [a, b] = [await finish(plain), await finish(withLogo)];
+    expect(yLogo).toBeGreaterThanOrEqual(yPlain);
+    expect(b.includes(Buffer.from('/Subtype /Image'))).toBe(true);
+    expect(a.includes(Buffer.from('/Subtype /Image'))).toBe(false);
+  });
+
+  it('skips a logo that is not an image instead of failing the report', async () => {
+    const doc = new PDFDocument({ size: 'A4', margin: 50 });
+    expect(() => drawReportHeader(doc, { ...spec, logo: Buffer.from('not an image') })).not.toThrow();
+    await finish(doc);
+  });
 });

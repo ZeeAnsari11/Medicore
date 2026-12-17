@@ -1,3 +1,4 @@
+import { fitText } from '../../../common/pdf/fit-text';
 import type { SupplySummaryReport } from '@medicore/shared-types';
 import { GREY, MARGIN, bottomOf, dayLabel, drCr, drawFilters, karachi, letterhead, money, newDocument, rule, stampPages } from './supply-pdf-common';
 
@@ -15,15 +16,15 @@ const X = (() => {
 const ROW = 14;
 
 const cell = (doc: PDFKit.PDFDocument, text: string, x: number, y: number, width: number, align: 'left' | 'right' | 'center' = 'left') =>
-  doc.text(text, x, y, { width, height: ROW, align, lineBreak: false, ellipsis: true });
+  doc.text(fitText(doc, text, width), x, y, { width, height: ROW, align, lineBreak: false });
 
 /** "Supply Summary": customers grouped by area with subtotals; Received and Return are left blank to write in. */
-export function buildSupplySummaryPdf(report: SupplySummaryReport): PDFKit.PDFDocument {
+export function buildSupplySummaryPdf(report: SupplySummaryReport, logo?: Buffer): PDFKit.PDFDocument {
   const doc = newDocument();
   const h = report.header;
 
   const startPage = (): number => {
-    const top = letterhead(doc, h, 'Supply Summary');
+    const top = letterhead(doc, h, 'Supply Summary', logo);
     doc.font('Helvetica').fontSize(8).fillColor('#000');
     const range = h.voucherFrom ? `Sale Invoice #: ${h.voucherFrom} - ${h.voucherTo}` : 'Sale Invoice #: —';
     doc.text(range, MARGIN, top, { lineBreak: false });

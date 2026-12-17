@@ -104,4 +104,26 @@ export class TenantsService {
     const suffix = Math.random().toString(36).slice(2, 6);
     return `${base}-${suffix}`;
   }
+
+  /** Sets (or, with null, removes) the company logo from a JPEG/PNG data URL. */
+  async setLogo(id: string, dataUrl: string | null) {
+    const tenant = await this.tenantModel.findById(id);
+    if (!tenant) throw new NotFoundException('Company not found');
+    if (dataUrl === null) {
+      tenant.logoImage = undefined;
+      tenant.logoImageType = undefined;
+    } else {
+      const [, type, base64] = /^data:(image\/(?:jpeg|png));base64,(.+)$/.exec(dataUrl)!;
+      tenant.logoImage = Buffer.from(base64, 'base64');
+      tenant.logoImageType = type;
+    }
+    await tenant.save();
+  }
+
+  /** The logo as a data URL for the apps; null when none is uploaded (the Medicore logo shows instead). */
+  async getLogoDataUrl(id: string): Promise<string | null> {
+    const tenant = await this.tenantModel.findById(id);
+    if (!tenant) throw new NotFoundException('Company not found');
+    return tenant.logoImage && tenant.logoImageType ? `data:${tenant.logoImageType};base64,${tenant.logoImage.toString('base64')}` : null;
+  }
 }

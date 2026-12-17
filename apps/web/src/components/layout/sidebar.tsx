@@ -8,6 +8,7 @@ import { cn, can } from '@medicore/ui';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
+import { useCompanyLogo } from '@/hooks/use-company-logo';
 import { usePendingOrderCount } from '@/hooks/use-sales';
 import { BranchFilter, hidesBranchFilter } from '@/components/branch-filter';
 import { navSections } from './nav-config';
@@ -35,6 +36,7 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
   const pendingOrders = usePendingOrderCount(has('process_orders:read'));
   const active = activeHref(pathname);
   const branchFilter = useBranchFilter();
+  const logo = useCompanyLogo();
   const [collapsed, setCollapsed] = useState<string[]>([]);
 
   const toggle = (title: string) =>
@@ -56,10 +58,17 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
     >
       {/* Brand */}
       <div className="flex items-center gap-3 px-5 pt-5 pb-4">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center shadow-md">
-          <Pill className="w-5 h-5 text-white" />
-        </div>
-        <h1 className="text-lg font-bold text-slate-900 dark:text-white">Medicore</h1>
+        {logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo} alt="Company logo" className="max-h-10 max-w-[9rem] object-contain" />
+        ) : (
+          <>
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center shadow-md">
+              <Pill className="w-5 h-5 text-white" />
+            </div>
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white">Medicore</h1>
+          </>
+        )}
         <button
           type="button"
           onClick={onToggle}

@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { ProfitStatement } from '@medicore/shared-types';
-import { drawPageFooters, headerDate } from '../../../common/pdf/report-header';
+import { drawLogo, drawPageFooters, HEADER_TOP, headerDate } from '../../../common/pdf/report-header';
 import { wholeAmount } from '../../../common/money/whole-amount';
 
 const GREEN = '#2e6b2e';
@@ -19,22 +19,23 @@ export const statementMoney = (n: number): string => {
 };
 
 /** The margin-wise "Profit & Loss Statement" printout (A4 portrait). */
-export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string): PDFKit.PDFDocument {
+export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string, logo?: Buffer): PDFKit.PDFDocument {
   const doc = new PDFDocument({ size: 'A4', margin: MARGIN, bufferPages: true });
   const width = doc.page.width;
 
-  doc.font('Helvetica').fontSize(26).fillColor(GREEN).text(s.businessName, MARGIN, 30, { width: width - 2 * MARGIN, align: 'right' });
+  drawLogo(doc, logo, MARGIN, HEADER_TOP)
+  doc.font('Helvetica').fontSize(26).fillColor(GREEN).text(s.businessName, MARGIN, HEADER_TOP, { width: width - 2 * MARGIN, align: 'right' });
   if (s.businessAddress) doc.fontSize(11).text(s.businessAddress, MARGIN, doc.y + 2, { width: width - 2 * MARGIN, align: 'right' });
-  doc.fontSize(16).fillColor(BLUE).text('Profit & Loss Statement', MARGIN, 88, { width: width - 2 * MARGIN, align: 'center' });
+  doc.fontSize(16).fillColor(BLUE).text('Profit & Loss Statement', MARGIN, 64, { width: width - 2 * MARGIN, align: 'center' });
 
   doc.font('Helvetica').fontSize(10).fillColor('#000');
-  doc.text(`From: ${headerDate(s.from)} - To: ${headerDate(s.to)}`, MARGIN, 118, { lineBreak: false });
-  doc.font('Helvetica-Bold').fontSize(9).text("Note: Net Sales didn't include SalesTax Value.", MARGIN, 118, {
+  doc.text(`From: ${headerDate(s.from)} - To: ${headerDate(s.to)}`, MARGIN, 90, { lineBreak: false });
+  doc.font('Helvetica-Bold').fontSize(9).text("Note: Net Sales didn't include SalesTax Value.", MARGIN, 90, {
     width: width - 2 * MARGIN,
     align: 'right',
     lineBreak: false,
   });
-  let y = 136;
+  let y = 108;
   if (s.manufacturerName) {
     doc.font('Helvetica').fontSize(10).text(`Company: ${s.manufacturerName}`, MARGIN, y, { lineBreak: false });
     y += 14;

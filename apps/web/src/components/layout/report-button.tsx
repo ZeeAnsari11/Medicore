@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useBranches } from '@/hooks/use-branches';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { moneyAmount } from '@/lib/whole-amount';
+import { apiFetch } from '@/lib/api-client';
 
 type Cell = string | number | null | undefined;
 
@@ -65,16 +66,15 @@ function totalsRow(rows: Array<Record<string, Cell>>, columns: string[] | undefi
 }
 
 function printReport(
+  win: Window,
   title: string,
-  header: { business: string; period: string; branch: string; info: string[]; preparedBy: string },
+  header: { business: string; period: string; branch: string; info: string[]; preparedBy: string; logo?: string | null },
   summary: Array<[string, Cell]> | undefined,
   rows: Array<Record<string, Cell>>,
   total: Record<string, Cell> | null,
   groupBy?: string[],
   totalColumns?: string[],
 ) {
-  const win = window.open('', '_blank');
-  if (!win) return;
   const printDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-');
   const heads = Object.keys(rows[0] ?? {}).filter((h) => !groupBy?.includes(h));
   const numeric = (v: Cell) => typeof v === 'number' || (typeof v === 'string' && /^-?[\d,]+(\.\d+)?%?$/.test(v.trim()));
@@ -114,8 +114,10 @@ function printReport(
   };
   const bodyRows = groupBy?.length ? build(rows, groupBy, 0) : rows.map(rowHtml).join('');
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-    body{font:12px/1.4 system-ui,sans-serif;margin:24px;color:#111}
-    .biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:4px 0 14px}
+    body{font:12px/1.4 system-ui,sans-serif;margin:12px 24px 24px;color:#111}
+    /* Logo top-left, the name and title centred in the space left of it (mirrored on the right so they stay centred). */
+    .hd{display:grid;grid-template-columns:130px 1fr 130px;align-items:center;margin-bottom:8px}.hd img{max-width:130px;max-height:64px;object-fit:contain;justify-self:start}
+    .biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:2px 0 0}
     .meta{display:flex;justify-content:space-between;gap:24px;font-size:13px;padding-bottom:8px;border-bottom:3px solid #000;margin-bottom:14px}
     .meta .r{text-align:right}
     @page{size:A4;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:10px;color:#555}}
@@ -128,10 +130,10 @@ function printReport(
     .gh0 td{font-weight:700;font-size:13px;text-transform:uppercase;padding-top:12px;border-bottom:1px solid #999}.gh1 td{font-weight:700;padding-top:8px;padding-left:16px}.gs td{font-weight:700;border-top:1px solid #999}
     tfoot td{font-weight:700;border-top:2px solid #999;border-bottom:none}
     th{background:#f3f4f6;font-size:11px}td.n,th.n{text-align:right;padding-left:18px}tr{break-inside:avoid}thead{display:table-header-group}
-    .foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:10mm 10mm 18mm}}
+    .foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:4mm 10mm 18mm}}
   </style></head><body>
-    <h1 class="biz">${esc(header.business)}</h1>
-    <h2 class="ttl">${esc(title)}</h2>
+    <div class="hd"><div>${header.logo ? `<img src="${esc(header.logo)}" alt="">` : ''}</div><div><h1 class="biz">${esc(header.business)}</h1>
+    <h2 class="ttl">${esc(title)}</h2></div><div></div></div>
     <div class="meta">
       <div>${header.info.map((l) => `<div>${esc(l)}</div>`).join('')}</div>
       <div class="r"><div>${esc(header.period)}</div><div>${esc(header.branch)}</div></div>
@@ -161,16 +163,22 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
     );
   };
   const toPdf = async () => {
-    const data = await load();
-    if (!data.length) return;
+    // Opened first, while the click still counts, because fetching the rows and the logo below can take a moment.
+    const win = window.open('', '_blank');
+    if (!win) return;
+    const data = await load().catch((e) => { win.close(); throw e; });
+    if (!data.length) { win.close(); return; }
+    // The company logo; a report prints without one if it cannot be fetched.
+    const logo = await apiFetch<{ dataUrl: string | null }>('/company-logo').then((r) => r.dataUrl, () => null);
     const header = {
+      logo,
       business: user?.tenantName ?? '',
       period: subtitle ?? `As of ${new Date().toLocaleDateString('en-GB')}`,
       branch: branchId ? (branches.find((b) => b.id === branchId)?.name ?? '') : 'All branches',
       info: info ?? [],
       preparedBy: user?.username ?? '',
     };
-    printReport(title, header, typeof summary === 'function' ? summary(data) : summary, data, totalsRow(data, totalColumns), groupBy, totalColumns);
+    printReport(win, title, header, typeof summary === 'function' ? summary(data) : summary, data, totalsRow(data, totalColumns), groupBy, totalColumns);
   };
   return (
     <DropdownMenu>

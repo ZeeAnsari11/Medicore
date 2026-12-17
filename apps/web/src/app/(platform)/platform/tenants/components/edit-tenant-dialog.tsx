@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Check, Copy, Loader2, RefreshCw } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -31,14 +31,25 @@ interface EditTenantFormValues {
   password?: string;
 }
 
+const PASSWORD_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+
+/** A random 12-character password for the admin to pass on. */
+function generatePassword(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, (b) => PASSWORD_CHARS[b % PASSWORD_CHARS.length]).join('');
+}
+
 export function EditTenantDialog({ open, tenant, onOpenChange }: EditTenantDialogProps) {
   const { update, isUpdating, updateError, fetchTenantWithAdmin } = usePlatformTenants();
   const [isLoading, setIsLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<EditTenantFormValues>({
     defaultValues: { name: '', adminFullName: '', username: '', password: '' },
@@ -154,19 +165,48 @@ export function EditTenantDialog({ open, tenant, onOpenChange }: EditTenantDialo
 
               <div className="space-y-1.5">
                 <Label htmlFor="edit-password">Admin Password</Label>
-                <Input
-                  id="edit-password"
-                  type="password"
-                  placeholder="Leave blank to keep current password"
-                  aria-invalid={!!errors.password}
-                  {...register('password', {
-                    minLength: {
-                      value: 6,
-                      message: 'Password must be at least 6 characters',
-                    },
-                  })}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="edit-password"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Leave blank to keep current password"
+                    aria-invalid={!!errors.password}
+                    {...register('password', {
+                      minLength: {
+                        value: 6,
+                        message: 'Password must be at least 6 characters',
+                      },
+                    })}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Generate password"
+                    onClick={() => setValue('password', generatePassword(), { shouldValidate: true })}
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Copy password"
+                    disabled={!watch('password')}
+                    onClick={() => {
+                      navigator.clipboard.writeText(watch('password') ?? '');
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                  >
+                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  </Button>
+                </div>
                 {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
+                <p className="text-xs text-muted-foreground">
+                  Type or generate a new password, copy it, then Save. The current password cannot be shown.
+                </p>
               </div>
             </div>
           </form>

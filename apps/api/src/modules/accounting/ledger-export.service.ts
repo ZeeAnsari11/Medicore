@@ -3,11 +3,14 @@ import PDFDocument from 'pdfkit';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
 import { moneyAmount } from '../../common/money/whole-amount';
 import type { LedgerRow } from '@medicore/shared-types';
+import { fitText } from '../../common/pdf/fit-text';
 
 export interface LedgerExportSpec {
   kind: 'GL' | 'PARTY';
   title: string;
   businessName: string;
+  /** The branch's logo (JPEG/PNG bytes), printed top-left. */
+  logo?: Buffer;
   branchName: string;
   /** Username of whoever printed it, shown as "Prepared By" in the footer. */
   printedBy?: string;
@@ -36,6 +39,8 @@ export interface LedgerExportSpec {
 export interface PartiesExportSpec {
   title: string;
   businessName: string;
+  /** The branch's logo (JPEG/PNG bytes), printed top-left. */
+  logo?: Buffer;
   branchName: string;
   /** Username of whoever printed it, shown as "Prepared By" in the footer. */
   printedBy?: string;
@@ -147,6 +152,7 @@ export class LedgerExportService {
     const drawPageHeader = () =>
       drawReportHeader(doc, {
         businessName: spec.businessName,
+        logo: spec.logo,
         businessAddress: spec.branchAddress || spec.branchName,
         title: spec.title,
         left: spec.headerLeft ?? [spec.subjectName],
@@ -245,6 +251,7 @@ export class LedgerExportService {
     const drawPageHeader = () =>
       drawReportHeader(doc, {
         businessName: spec.businessName,
+        logo: spec.logo,
         businessAddress: spec.branchAddress || spec.branchName,
         title: spec.title,
         left: [spec.title],
@@ -262,7 +269,7 @@ export class LedgerExportService {
       doc.fillColor('#000').font('Helvetica-Bold').fontSize(7.5);
       let x = left;
       for (const c of cols) {
-        doc.text(c.header, x + 2, y + 2, { width: c.width - 4, align: c.align, lineBreak: false, ellipsis: true });
+        doc.text(fitText(doc, c.header, c.width - 4), x + 2, y + 2, { width: c.width - 4, align: c.align, lineBreak: false });
         x += c.width;
       }
       doc.y = y + 18;

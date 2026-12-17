@@ -39,6 +39,13 @@ export class CreateUserDto {
   @MaxLength(300)
   address: string;
 
+  /** The password the admin chose; left out, the server generates one. Returned once in the response so the admin can pass it on. */
+  @IsOptional()
+  @IsString()
+  @MinLength(6)
+  @MaxLength(72)
+  password?: string;
+
   @IsEnum(TenantRole)
   tenantRole: TenantRole;
 

@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { ClaimBonusReport } from '@medicore/shared-types';
+import { fitText } from '../../../common/pdf/fit-text';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
 import { moneyAmount } from '../../../common/money/whole-amount';
 
@@ -38,7 +39,7 @@ const COLS: Col[] = [
 ];
 
 /** "Claim Bonus": bonus units given to customers, grouped by manufacturer, to send with a claim. */
-export function buildClaimBonusPdf(report: ClaimBonusReport): PDFKit.PDFDocument {
+export function buildClaimBonusPdf(report: ClaimBonusReport, logo?: Buffer): PDFKit.PDFDocument {
   const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: MARGIN, bufferPages: true });
   const cols = COLS.filter((c) => report.canViewCost || !c.cost);
   const xs: number[] = [];
@@ -49,7 +50,7 @@ export function buildClaimBonusPdf(report: ClaimBonusReport): PDFKit.PDFDocument
   const h = report.header;
 
   const text = (value: string, i: number, y: number) =>
-    doc.text(value, xs[i] + 2, y, { width: cols[i].width - 4, height: ROW, align: cols[i].align, lineBreak: false, ellipsis: true });
+    doc.text(fitText(doc, value, cols[i].width - 4), xs[i] + 2, y, { width: cols[i].width - 4, height: ROW, align: cols[i].align, lineBreak: false });
 
   const rule = (y: number, color = LIGHT) => doc.moveTo(MARGIN, y).lineTo(MARGIN + tableWidth, y).strokeColor(color).lineWidth(0.6).stroke();
 
@@ -65,6 +66,7 @@ export function buildClaimBonusPdf(report: ClaimBonusReport): PDFKit.PDFDocument
     const status = h.status === 'unclaimed' ? 'Unclaimed bonus' : h.status === 'claimed' ? 'Claimed bonus' : 'All bonus';
     const top = drawReportHeader(doc, {
       businessName: h.companyName,
+      logo,
       title: 'Claim Bonus',
       left: [h.branchName, h.manufacturer ? `Manufacturer: ${h.manufacturer}` : 'All manufacturers', h.product ? `Product: ${h.product}` : undefined, status],
       dateRange: { from: new Date(`${h.from}T00:00:00+05:00`).toISOString(), to: new Date(`${h.to}T00:00:00+05:00`).toISOString() },

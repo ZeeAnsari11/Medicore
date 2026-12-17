@@ -1279,6 +1279,7 @@ export class CashPaymentsService {
       documentNumber: sheet.voucherNumber,
       date: sheet.date,
       companyName: tenant?.name ?? 'Medicore',
+      logo: tenant?.logoImage,
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,

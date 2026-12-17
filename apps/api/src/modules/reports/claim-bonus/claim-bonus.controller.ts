@@ -78,7 +78,7 @@ export class ClaimBonusController {
     }
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="claim-${claimNumber}.pdf"`);
-    const doc = buildClaimPdf(claim, { companyName: await this.service.companyName(user.tenantId), printedBy: user.username });
+    const doc = buildClaimPdf(claim, { ...(await this.service.brand(user.tenantId)), printedBy: user.username });
     doc.pipe(res);
     doc.end();
   }
@@ -115,7 +115,7 @@ export class ClaimBonusController {
     }
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline; filename="claim-bonus.pdf"');
-    const doc = buildClaimBonusPdf(report);
+    const doc = buildClaimBonusPdf(report, await this.service.logo(user.tenantId));
     doc.pipe(res);
     doc.end();
   }

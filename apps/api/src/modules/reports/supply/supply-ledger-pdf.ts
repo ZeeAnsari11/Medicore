@@ -1,3 +1,4 @@
+import { fitText } from '../../../common/pdf/fit-text';
 import type { SupplyLedgerReport } from '@medicore/shared-types';
 import { GREY, MARGIN, bottomOf, dayLabel, drawFilters, letterhead, money, newDocument, rule, stampPages } from './supply-pdf-common';
 
@@ -15,13 +16,13 @@ const X = (() => {
 const ROW = 11;
 
 const cell = (doc: PDFKit.PDFDocument, text: string, x: number, y: number, width: number, align: 'left' | 'right' | 'center' = 'left') =>
-  doc.text(text, x, y, { width, height: ROW, align, lineBreak: false, ellipsis: true });
+  doc.text(fitText(doc, text, width), x, y, { width, height: ROW, align, lineBreak: false });
 
 const expiry = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace(' ', '-') : '';
 
 /** "Supply Ledger": letterhead, one section per order booker, each invoice a header row followed by its lines. */
-export function buildSupplyLedgerPdf(report: SupplyLedgerReport): PDFKit.PDFDocument {
+export function buildSupplyLedgerPdf(report: SupplyLedgerReport, logo?: Buffer): PDFKit.PDFDocument {
   const doc = newDocument();
   const h = report.header;
 
@@ -40,7 +41,7 @@ export function buildSupplyLedgerPdf(report: SupplyLedgerReport): PDFKit.PDFDocu
   };
 
   const startPage = (): number => {
-    const top = letterhead(doc, h, 'Supply Ledger');
+    const top = letterhead(doc, h, 'Supply Ledger', logo);
     doc.font('Helvetica').fontSize(8).fillColor('#000');
     const range = h.voucherFrom ? `Sale Invoice #: ${h.voucherFrom}     To Sale Invoice #: ${h.voucherTo}` : 'Sale Invoice #: —';
     doc.text(range, MARGIN, top, { lineBreak: false });

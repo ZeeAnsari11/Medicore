@@ -9,13 +9,16 @@ import {
   Param,
   Patch,
   Post,
+  ForbiddenException,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
+import { ResetUserPasswordDto } from './dto/reset-user-password.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { TenantRole } from '@medicore/shared-types';
 import type { AuthenticatedUser } from '@medicore/shared-types';
 
 @Controller('users')
@@ -62,6 +65,20 @@ export class UsersController {
   ) {
     const updatedUser = await this.usersService.updateForTenant(user.tenantId, id, dto, user.userId);
     return this.usersService.toUserResponse(updatedUser);
+  }
+
+  /** Only an admin can set a user's password. The new password is returned once, to be passed on to the user. */
+  @RequirePermission('users:update')
+  @Post(':id/reset-password')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: ResetUserPasswordDto,
+  ) {
+    if (user.tenantRole !== TenantRole.TENANT_SUPER_ADMIN) throw new ForbiddenException('Only an admin can change a password');
+    const { user: updated, password } = await this.usersService.resetPassword(user.tenantId, id, dto.password);
+    return { ...this.usersService.toUserResponse(updated), temporaryPassword: password };
   }
 
   @RequirePermission('users:deactivate')

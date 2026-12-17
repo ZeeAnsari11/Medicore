@@ -1,10 +1,13 @@
 import PDFDocument from 'pdfkit';
 import type { Sale, SalesSummary } from '@medicore/shared-types';
+import { fitText } from '../../common/pdf/fit-text';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
 import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
 
 export interface SalesReportSpec {
   companyName: string;
+  /** The branch's logo (JPEG/PNG bytes), printed top-left. */
+  logo?: Buffer;
   branchName: string;
   branchCode?: string;
   branchAddress?: string;
@@ -43,7 +46,7 @@ interface Column {
   align: 'left' | 'right';
   /** Left inset for a left-aligned column that follows a right-aligned one, so their text doesn't touch. */
   pad?: number;
-  /** Long text: wraps over up to three lines instead of being cut off (the row grows to fit). */
+  /** Long text (names, remarks): wraps over up to three lines instead of being cut off (the row grows to fit, so it never runs into the next row). */
   wrap?: boolean;
   value: (s: Sale) => string;
 }
@@ -52,8 +55,8 @@ interface Column {
 const COLUMNS: Column[] = [
   { header: 'Inv #', width: 44, align: 'left', value: (s) => s.invoiceNumber },
   { header: 'Date', width: 52, align: 'left', value: (s) => day(s.saleDate) },
-  { header: 'Customer', width: 76, align: 'left', value: (s) => s.customerName ?? 'Walk-in' },
-  { header: 'Order Booker', width: 66, align: 'left', value: (s) => s.orderBookerName ?? '' },
+  { header: 'Customer', width: 76, align: 'left', wrap: true, value: (s) => s.customerName ?? 'Walk-in' },
+  { header: 'Order Booker', width: 66, align: 'left', wrap: true, value: (s) => s.orderBookerName ?? '' },
   { header: 'Gross Sale', width: 52, align: 'right', value: (s) => money(s.grandTotal) },
   { header: 'Sale Return', width: 56, align: 'right', value: (s) => money(s.returnedTotal ?? 0) },
   {
@@ -78,6 +81,7 @@ export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
   const drawPageHeader = () => {
     drawReportHeader(doc, {
       businessName: spec.companyName,
+      logo: spec.logo,
       businessAddress: spec.branchAddress || spec.branchName,
       title: 'Sales Report',
       left: [spec.branchCode, spec.branchName],
@@ -154,10 +158,12 @@ export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
     );
     let x = left;
     COLUMNS.forEach((c, i) => {
-      doc.text(values[i] ?? '', x + 2 + (c.pad ?? 0), y, {
-        width: c.width - 4 - (c.pad ?? 0),
+      const w = c.width - 4 - (c.pad ?? 0);
+      // A long value is cut with an ellipsis on one line; pdfkit's own ellipsis would wrap it over the row below.
+      doc.text(c.wrap ? (values[i] ?? '') : fitText(doc, values[i] ?? '', w), x + 2 + (c.pad ?? 0), y, {
+        width: w,
         align: c.align,
-        ...(c.wrap ? { height: lineHeight * 3, ellipsis: true } : { lineBreak: false, ellipsis: true }),
+        ...(c.wrap ? { height: lineHeight * 3, ellipsis: true } : { lineBreak: false }),
       });
       x += c.width;
     });

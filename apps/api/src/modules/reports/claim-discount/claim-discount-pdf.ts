@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { ClaimDiscountReport, DiscountClaimDetail } from '@medicore/shared-types';
+import { fitText } from '../../../common/pdf/fit-text';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
 import { moneyAmount } from '../../../common/money/whole-amount';
 
@@ -52,7 +53,7 @@ interface Line {
 /** Shared table drawing for the report and for one claim. `groups` are printed with a heading and a total each. */
 function draw(
   title: string,
-  header: { companyName: string; left: Array<string | undefined>; date?: string; dateRange?: { from: string; to: string }; printedBy: string; printedAt: Date },
+  header: { companyName: string; logo?: Buffer; left: Array<string | undefined>; date?: string; dateRange?: { from: string; to: string }; printedBy: string; printedAt: Date },
   groups: Array<{ name?: string; lines: Line[]; quantity: number; amount: number }>,
   grand: { label: string; quantity: number; amount: number } | null,
   showClaim: boolean,
@@ -67,12 +68,13 @@ function draw(
   const bottom = () => doc.page.height - MARGIN - 34;
 
   const text = (value: string, i: number, y: number) =>
-    doc.text(value, xs[i] + 2, y, { width: cols[i].width - 4, height: ROW, align: cols[i].align, lineBreak: false, ellipsis: true });
+    doc.text(fitText(doc, value, cols[i].width - 4), xs[i] + 2, y, { width: cols[i].width - 4, height: ROW, align: cols[i].align, lineBreak: false });
   const rule = (y: number, color = LIGHT) => doc.moveTo(MARGIN, y).lineTo(MARGIN + tableWidth, y).strokeColor(color).lineWidth(0.6).stroke();
 
   const startPage = () => {
     const top = drawReportHeader(doc, {
       businessName: header.companyName,
+      logo: header.logo,
       title,
       left: header.left,
       ...(header.date ? { date: header.date } : { dateRange: header.dateRange ? { from: new Date(`${header.dateRange.from}T00:00:00+05:00`).toISOString(), to: new Date(`${header.dateRange.to}T00:00:00+05:00`).toISOString() } : undefined }),
@@ -146,7 +148,7 @@ function draw(
 }
 
 /** "Claim Discount": the discount given to customers, grouped by manufacturer, to send with a claim. */
-export function buildClaimDiscountPdf(report: ClaimDiscountReport): PDFKit.PDFDocument {
+export function buildClaimDiscountPdf(report: ClaimDiscountReport, logo?: Buffer): PDFKit.PDFDocument {
   const h = report.header;
   const status = h.status === 'unclaimed' ? 'Unclaimed discount' : h.status === 'claimed' ? 'Claimed discount' : 'All discount';
   const groups = report.groups.map((g) => ({
@@ -159,6 +161,7 @@ export function buildClaimDiscountPdf(report: ClaimDiscountReport): PDFKit.PDFDo
     'Claim Discount',
     {
       companyName: h.companyName,
+      logo,
       left: [h.branchName, h.manufacturer ? `Manufacturer: ${h.manufacturer}` : 'All manufacturers', h.product ? `Product: ${h.product}` : undefined, status],
       dateRange: { from: h.from, to: h.to },
       printedBy: h.printedBy,
@@ -172,11 +175,12 @@ export function buildClaimDiscountPdf(report: ClaimDiscountReport): PDFKit.PDFDo
 }
 
 /** One claim, to send to the manufacturer: its header and the discount lines it covers. */
-export function buildDiscountClaimPdf(claim: DiscountClaimDetail, meta: { companyName: string; printedBy: string }): PDFKit.PDFDocument {
+export function buildDiscountClaimPdf(claim: DiscountClaimDetail, meta: { companyName: string; logo?: Buffer; printedBy: string }): PDFKit.PDFDocument {
   return draw(
     `Discount Claim #${claim.claimNumber}`,
     {
       companyName: meta.companyName,
+      logo: meta.logo,
       left: [`Manufacturer: ${claim.manufacturerName}`, claim.note ? `Note: ${claim.note}` : undefined],
       date: claim.createdAt,
       printedBy: meta.printedBy,

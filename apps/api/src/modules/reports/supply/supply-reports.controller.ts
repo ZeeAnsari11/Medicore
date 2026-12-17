@@ -49,7 +49,7 @@ export class SupplyReportsController {
   @Get('supply-ledger')
   async ledgerPdf(@CurrentUser() user: AuthenticatedUser, @Query() q: SupplyReportQueryDto, @Res() res: Response) {
     const report = await this.service.ledger(user.tenantId, resolveBranchScope(user, q.branchId), await this.ownBooker(user), q, user.username);
-    this.pdf(res, buildSupplyLedgerPdf(report), 'supply-ledger.pdf');
+    this.pdf(res, buildSupplyLedgerPdf(report, await this.service.logo(user.tenantId)), 'supply-ledger.pdf');
   }
 
   @RequirePermission('sales:read')
@@ -62,6 +62,6 @@ export class SupplyReportsController {
   @Get('supply-summary')
   async summaryPdf(@CurrentUser() user: AuthenticatedUser, @Query() q: SupplyReportQueryDto, @Res() res: Response) {
     const report = await this.service.summary(user.tenantId, resolveBranchScope(user, q.branchId), await this.ownBooker(user), q, user.username);
-    this.pdf(res, buildSupplySummaryPdf(report), 'supply-summary.pdf');
+    this.pdf(res, buildSupplySummaryPdf(report, await this.service.logo(user.tenantId)), 'supply-summary.pdf');
   }
 }

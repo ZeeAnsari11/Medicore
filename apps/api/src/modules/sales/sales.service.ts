@@ -332,6 +332,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     );
     return buildSalesReportPdf({
       companyName: tenant?.name ?? 'Medicore',
+      logo: tenant?.logoImage,
       branchName: branch?.name ?? 'All branches',
       branchCode: branch?.code,
       branchAddress: branch?.address,
@@ -1937,6 +1938,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       documentNumber: response.returnNumber ?? response.id,
       date: new Date(response.returnDate),
       companyName: tenant?.name ?? 'Medicore',
+      logo: tenant?.logoImage,
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,
@@ -2030,6 +2032,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       documentNumber: response.invoiceNumber,
       date: new Date(response.saleDate),
       companyName: tenant?.name ?? 'Medicore',
+      logo: tenant?.logoImage,
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,

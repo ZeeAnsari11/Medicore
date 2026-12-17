@@ -426,6 +426,16 @@ export class ClaimDiscountService {
     return (await this.tenantsService.findById(tenantId))?.name ?? 'Medicore';
   }
 
+  /** The company logo for the header of a PDF; undefined when none is uploaded. */
+  async logo(tenantId: string): Promise<Buffer | undefined> {
+    return (await this.tenantsService.findById(tenantId))?.logoImage ?? undefined;
+  }
+
+  /** The business name and the branch's logo, for the header of a claim PDF. */
+  async brand(tenantId: string): Promise<{ companyName: string; logo?: Buffer }> {
+    return { companyName: await this.companyName(tenantId), logo: await this.logo(tenantId) };
+  }
+
   /** One claim as an Excel file: its lines, then the total. */
   async claimToXlsx(claim: DiscountClaimDetail): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();

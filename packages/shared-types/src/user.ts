@@ -41,6 +41,8 @@ export interface CreateUserRequest {
   tenantRole: TenantRole;
   roleId?: string;
   branchId: string;
+  /** The password the admin chose; left out, the server generates one (returned once as `temporaryPassword`). */
+  password?: string;
 }
 
 export interface CreateUserResponse extends User {

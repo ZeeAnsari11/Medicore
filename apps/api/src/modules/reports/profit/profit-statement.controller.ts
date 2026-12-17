@@ -23,7 +23,7 @@ export class ProfitStatementController {
   @Get('pdf')
   async pdf(@CurrentUser() user: AuthenticatedUser, @Query() query: ProfitStatementQueryDto, @Res() res: Response) {
     const statement = await this.profitStatementService.statement(user.tenantId, resolveBranchScope(user, query.branchId), query);
-    const doc = buildProfitStatementPdf(statement, user.username);
+    const doc = buildProfitStatementPdf(statement, user.username, await this.profitStatementService.logo(user.tenantId));
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="profit-loss-${query.from}-to-${query.to}.pdf"`);
     doc.pipe(res);

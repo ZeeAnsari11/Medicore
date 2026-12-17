@@ -299,12 +299,13 @@ export class ExpensesService {
     }
 
     const [tenant, branch] = await Promise.all([
-      this.tenantModel.findById(tenantId).select('name').lean(),
+      this.tenantModel.findById(tenantId).select('name logoImage').lean(),
       branchId ? this.branchModel.findOne({ _id: new Types.ObjectId(branchId), tenantId: tenantOid }).select('name address').lean() : null,
     ]);
     return {
       expenses,
       businessName: tenant?.name ?? 'Medicore',
+      logo: tenant?.logoImage,
       branchName: branch?.name ?? 'All branches',
       branchAddress: branch?.address,
       categoryName: main?.name,

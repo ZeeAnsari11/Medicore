@@ -301,4 +301,9 @@ export class ProfitStatementService {
       .filter((r) => r.amount !== 0)
       .sort((a, b) => b.amount - a.amount);
   }
+
+  /** The company logo for the header of a PDF; undefined when none is uploaded. */
+  async logo(tenantId: string): Promise<Buffer | undefined> {
+    return (await this.tenantsService.findById(tenantId))?.logoImage ?? undefined;
+  }
 }

@@ -1,3 +1,5 @@
+import { fitText } from './fit-text';
+
 /**
  * The one header every PDF starts with: business name, address and title centred, then a two-column
  * block (left: up to four lines about the party/branch, right: date range, city) closed by a thick rule.
@@ -17,9 +19,27 @@ export interface ReportHeaderSpec {
   date?: string;
   /** Third right-hand line, e.g. the party's city. */
   rightLine?: string;
+  /** The branch's logo (JPEG/PNG bytes), drawn top-left; the business name and title stay centred between it and the margin. */
+  logo?: Buffer;
+}
+
+/** Room the logo takes at the top-left of a header: it is fitted into this box. */
+export const LOGO_BOX = { width: 90, height: 52 };
+
+/** Draws the logo in the top-left corner; a bad image is skipped so a report never fails over it. */
+export function drawLogo(doc: PDFKit.PDFDocument, logo: Buffer | undefined, x: number, y: number): boolean {
+  if (!logo) return false;
+  try {
+    doc.image(logo, x, y, { fit: [LOGO_BOX.width, LOGO_BOX.height] });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const LINE = 15;
+/** Distance of a header from the top edge of the page, in points. */
+export const HEADER_TOP = 18;
 
 /** "02 Aug, 2026" in the business time zone (Asia/Karachi). */
 export function headerDate(iso: string): string {
@@ -44,14 +64,20 @@ export function dateRangeText(range?: { from?: string; to?: string }): string {
 export function drawReportHeader(doc: PDFKit.PDFDocument, spec: ReportHeaderSpec): number {
   const x = doc.page.margins.left;
   const w = doc.page.width - x - doc.page.margins.right;
-  const top = doc.page.margins.top;
+  // Starts high on the page (not at the page margin) so the header does not waste the top of the sheet.
+  const top = Math.min(doc.page.margins.top, HEADER_TOP);
 
   doc.font('Helvetica').fillColor('#000');
-  doc.fontSize(22).text(spec.businessName, x, top, { width: w, align: 'center' });
-  if (spec.businessAddress) doc.fontSize(11).text(spec.businessAddress, x, doc.y + 2, { width: w, align: 'center' });
-  doc.fontSize(16).text(spec.title, x, doc.y + 4, { width: w, align: 'center' });
+  const hasLogo = drawLogo(doc, spec.logo, x, top);
+  // With a logo the centred text sits in the space left of it, mirrored on the right so it stays centred.
+  const inset = hasLogo ? LOGO_BOX.width + 8 : 0;
+  const tx = x + inset;
+  const tw = w - inset * 2;
+  doc.fontSize(22).text(spec.businessName, tx, top, { width: tw, align: 'center' });
+  if (spec.businessAddress) doc.fontSize(11).text(spec.businessAddress, tx, doc.y + 2, { width: tw, align: 'center' });
+  doc.fontSize(16).text(spec.title, tx, doc.y + 4, { width: tw, align: 'center' });
 
-  const blockTop = doc.y + 8;
+  const blockTop = Math.max(doc.y + 8, hasLogo ? top + LOGO_BOX.height + 6 : 0);
   doc.fontSize(11);
   const half = w / 2 - 6;
   const left = (spec.left ?? []).filter((l): l is string => !!l);
@@ -59,12 +85,12 @@ export function drawReportHeader(doc: PDFKit.PDFDocument, spec: ReportHeaderSpec
   const leftLines = left.slice(0, 4);
   if (spec.leftBold) doc.font('Helvetica-Bold');
   leftLines.forEach((line, i) =>
-    doc.text(line, x, blockTop + i * LINE, { width: half, align: 'left', lineBreak: false, ellipsis: true }),
+    doc.text(fitText(doc, line, half), x, blockTop + i * LINE, { width: half, align: 'left', lineBreak: false }),
   );
   doc.font('Helvetica');
   // Right column: the date (range) on the first line, the party's city under it.
   doc.text(spec.date ? headerDate(spec.date) : dateRangeText(spec.dateRange), x + w / 2 + 6, blockTop, { width: half, align: 'right', lineBreak: false });
-  if (spec.rightLine) doc.text(spec.rightLine, x + w / 2 + 6, blockTop + LINE, { width: half, align: 'right', lineBreak: false, ellipsis: true });
+  if (spec.rightLine) doc.text(fitText(doc, spec.rightLine, half), x + w / 2 + 6, blockTop + LINE, { width: half, align: 'right', lineBreak: false });
 
   const ruleY = blockTop + Math.max(2, leftLines.length) * LINE + 2;
   doc.moveTo(x, ruleY).lineTo(x + w, ruleY).strokeColor('#000').lineWidth(2).stroke();

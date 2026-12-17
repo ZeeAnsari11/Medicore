@@ -167,7 +167,7 @@ export class LedgersService {
   /** Business name plus the branch's name, code and address for printed output. */
   async getPrintContext(tenantId: string, branchId: string | null) {
     const [tenant, branch] = await Promise.all([
-      this.tenantModel.findById(tenantId).select('name'),
+      this.tenantModel.findById(tenantId).select('name logoImage'),
       branchId
         ? this.branchModel
             .findOne({ _id: branchId, tenantId: new Types.ObjectId(tenantId) })
@@ -176,6 +176,7 @@ export class LedgersService {
     ]);
     return {
       businessName: tenant?.name ?? 'Medicore',
+      logo: tenant?.logoImage,
       branchName: branch?.name ?? 'All branches',
       branchCode: branch?.code,
       branchAddress: branch?.address,

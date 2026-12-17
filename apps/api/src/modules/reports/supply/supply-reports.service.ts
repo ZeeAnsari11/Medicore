@@ -440,4 +440,9 @@ export class SupplyReportsService {
 
     return previousBalancesFromEntries(new Map(openingRows.map((r): [string, number] => [r._id, r.balance])), entries, sales);
   }
+
+  /** The company logo for the header of a PDF; undefined when none is uploaded. */
+  async logo(tenantId: string): Promise<Buffer | undefined> {
+    return (await this.tenantsService.findById(tenantId))?.logoImage ?? undefined;
+  }
 }

@@ -23,6 +23,7 @@ import { BRANCHES_QUERY_KEY, useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { CUSTOMERS_QUERY_KEY } from '@/hooks/use-customers';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
+import { CompanyLogoCard } from './components/company-logo-card';
 import { InvoiceRemarksCard } from './components/invoice-remarks-card';
 
 interface InvoiceBalanceConfig {
@@ -134,6 +135,8 @@ export default function ConfigurationsPage() {
           </Select>
         </div>
       )}
+
+      <CompanyLogoCard canEdit={canEdit} />
 
       <Card className="lg:max-w-2xl">
         <CardContent className="flex items-center justify-between gap-6 pt-4 sm:pt-6">

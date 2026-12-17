@@ -1060,6 +1060,7 @@ export class CashReceiptsService {
       documentNumber: receipt.voucherNumber,
       date: receipt.date,
       companyName: tenant?.name ?? 'Medicore',
+      logo: tenant?.logoImage,
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,

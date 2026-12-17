@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { join } from 'path';
-import { drawPageFooters, FOOTER_RULE_FROM_BOTTOM, headerDate } from './report-header';
+import { fitText } from './fit-text';
+import { drawLogo, drawPageFooters, FOOTER_RULE_FROM_BOTTOM, HEADER_TOP, headerDate, LOGO_BOX } from './report-header';
 import { moneyAmount, wholeAmount } from '../money/whole-amount';
 
 export interface PdfLineItem {
@@ -35,6 +36,8 @@ export interface PdfDocumentSpec {
   documentNumber: string;
   date: Date;
   companyName: string;
+  /** The branch's logo (JPEG/PNG bytes), printed top-left on the document. */
+  logo?: Buffer;
   branchName: string;
   branchAddress?: string;
   branchPhone?: string;
@@ -131,19 +134,20 @@ export class DocumentPdfService {
      * right, a rule, then the document title. Returns the y content continues from.
      */
     const pageHeader = () => {
-      const top = 36;
+      const top = HEADER_TOP;
       const half = 240;
       const rightX = 545 - half;
       doc.font('Helvetica').fillColor('#000');
 
-      // Left: the party.
+      // Left: the branch's logo (when it has one), then the party.
       let ly = top;
+      if (drawLogo(doc, spec.logo, 50, top)) ly = top + LOGO_BOX.height + 4;
       const customerId = spec.partyCode ?? (spec.partyNumber !== undefined ? String(spec.partyNumber) : undefined);
       const label = spec.partyLabel.toLowerCase() === 'bill to' ? 'Bill To' : (titleCase(spec.partyLabel) ?? '');
       const idLabel = spec.partyLabel.toLowerCase() === 'bill to' ? 'Customer' : label;
       doc.fontSize(9).text(customerId ? `${idLabel} ID: ${customerId}` : label, 50, ly, { width: half });
       ly += 12;
-      doc.font('Helvetica-Bold').fontSize(13).text((titleCase(spec.partyName) ?? ''), 50, ly, { width: half, lineBreak: false, ellipsis: true });
+      doc.font('Helvetica-Bold').fontSize(13).text(fitText(doc, titleCase(spec.partyName) ?? '', half), 50, ly, { width: half, lineBreak: false });
       ly += 17;
       doc.font('Helvetica').fontSize(10);
       for (const line of [
@@ -154,20 +158,20 @@ export class DocumentPdfService {
         spec.partyLicense ? `License #: ${spec.partyLicense}` : undefined,
         spec.partyLicenseExpiry ? `License Exp: ${spec.partyLicenseExpiry}` : undefined,
       ].filter((l): l is string => !!l)) {
-        doc.text(line, 50, ly, { width: half, lineBreak: false, ellipsis: true });
+        doc.text(fitText(doc, line, half), 50, ly, { width: half, lineBreak: false });
         ly += 12;
       }
 
       // Right: the business, then this document.
       let ry = top;
-      doc.fontSize(17).text(spec.companyName, rightX, ry, { width: half, align: 'right', lineBreak: false, ellipsis: true });
+      doc.fontSize(17).text(fitText(doc, spec.companyName, half), rightX, ry, { width: half, align: 'right', lineBreak: false });
       ry += 21;
       doc.fontSize(9);
       for (const line of [
         [spec.branchName, spec.branchAddress].filter(Boolean).join(' · '),
         spec.branchPhone ? `Phone: ${spec.branchPhone}` : '',
       ].filter(Boolean)) {
-        doc.text(line, rightX, ry, { width: half, align: 'right', lineBreak: false, ellipsis: true });
+        doc.text(fitText(doc, line, half), rightX, ry, { width: half, align: 'right', lineBreak: false });
         ry += 11;
       }
       ry += 3;
@@ -178,7 +182,7 @@ export class DocumentPdfService {
       doc.text(`Date: ${headerDate(spec.date.toISOString())}   Day: ${day}`, rightX, ry, { width: half, align: 'right', lineBreak: false });
       ry += 11;
       if (spec.orderBooker) {
-        doc.text(`Order Booker: ${titleCase(spec.orderBooker)}`, rightX, ry, { width: half, align: 'right', lineBreak: false, ellipsis: true });
+        doc.text(fitText(doc, `Order Booker: ${titleCase(spec.orderBooker)}`, half), rightX, ry, { width: half, align: 'right', lineBreak: false });
         ry += 11;
       }
 

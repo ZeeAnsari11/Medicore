@@ -6,6 +6,8 @@ import { moneyAmount } from '../../common/money/whole-amount';
 
 export interface ExpenseLedgerSpec {
   businessName: string;
+  /** The branch's logo (JPEG/PNG bytes), printed top-left. */
+  logo?: Buffer;
   branchName: string;
   branchAddress?: string;
   /** Filters shown in the header; undefined means "all". */
@@ -99,6 +101,7 @@ export function buildExpenseLedgerPdf(spec: ExpenseLedgerSpec): PDFKit.PDFDocume
   const drawPageHeader = () =>
     drawReportHeader(doc, {
       businessName: spec.businessName,
+      logo: spec.logo,
       businessAddress: spec.branchAddress,
       title: 'Expense Sheet',
       left: filterLines,
@@ -160,7 +163,7 @@ export function buildExpenseLedgerPdf(spec: ExpenseLedgerSpec): PDFKit.PDFDocume
       .fillColor('#000')
       .font('Helvetica-Bold')
       .fontSize(9)
-      .text(label, left + 4, y + 1, { width: WIDTH - 8, lineBreak: false, ellipsis: true });
+      .text(fitText(doc, label, WIDTH - 8), left + 4, y + 1, { width: WIDTH - 8, lineBreak: false });
     doc.y = y + 18;
   };
 

@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { BonusClaimDetail } from '@medicore/shared-types';
+import { fitText } from '../../../common/pdf/fit-text';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
 import { moneyAmount } from '../../../common/money/whole-amount';
 
@@ -37,7 +38,7 @@ const COLS: Col[] = [
 ];
 
 /** One claim, to send to the manufacturer: its header and the bonus lines it covers. */
-export function buildClaimPdf(claim: BonusClaimDetail, meta: { companyName: string; printedBy: string }): PDFKit.PDFDocument {
+export function buildClaimPdf(claim: BonusClaimDetail, meta: { companyName: string; logo?: Buffer; printedBy: string }): PDFKit.PDFDocument {
   const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: MARGIN, bufferPages: true });
   const cols = COLS.filter((c) => claim.canViewCost || !c.cost);
   const xs: number[] = [];
@@ -47,12 +48,13 @@ export function buildClaimPdf(claim: BonusClaimDetail, meta: { companyName: stri
   const bottom = () => doc.page.height - MARGIN - 34;
 
   const text = (value: string, i: number, y: number) =>
-    doc.text(value, xs[i] + 2, y, { width: cols[i].width - 4, height: ROW, align: cols[i].align, lineBreak: false, ellipsis: true });
+    doc.text(fitText(doc, value, cols[i].width - 4), xs[i] + 2, y, { width: cols[i].width - 4, height: ROW, align: cols[i].align, lineBreak: false });
   const rule = (y: number, color = LIGHT) => doc.moveTo(MARGIN, y).lineTo(MARGIN + tableWidth, y).strokeColor(color).lineWidth(0.6).stroke();
 
   const startPage = () => {
     const top = drawReportHeader(doc, {
       businessName: meta.companyName,
+      logo: meta.logo,
       title: `Bonus Claim #${claim.claimNumber}`,
       left: [`Manufacturer: ${claim.manufacturerName}`, claim.note ? `Note: ${claim.note}` : undefined],
       date: claim.createdAt,

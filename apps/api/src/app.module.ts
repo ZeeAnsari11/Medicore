@@ -1,7 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import configuration from './config/configuration';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { TenantStatusGuard } from './common/guards/tenant-status.guard';
@@ -44,6 +44,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { AccountingModule } from './modules/accounting/accounting.module';
 import { CacheModule } from './common/cache/cache.module';
 import { ResponseCacheInterceptor } from './common/cache/response-cache.interceptor';
+import { RequestLogFilter } from './common/filters/request-log.filter';
 import { SlowRequestInterceptor } from './common/interceptors/slow-request.interceptor';
 import { RateLimitGuard } from './common/guards/rate-limit.guard';
 
@@ -114,6 +115,7 @@ import { RateLimitGuard } from './common/guards/rate-limit.guard';
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_INTERCEPTOR, useClass: SlowRequestInterceptor },
+    { provide: APP_FILTER, useClass: RequestLogFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseCacheInterceptor },
   ],
 })

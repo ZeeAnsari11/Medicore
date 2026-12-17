@@ -24,6 +24,13 @@ export class Tenant {
   /** Set while SUSPENDED: the status to restore on reactivation, so a trial stays a trial. */
   @Prop({ enum: TenantStatus })
   statusBeforeSuspension?: TenantStatus;
+
+  /** The company logo (small JPEG/PNG), one for the whole tenant: printed top-left on every PDF and shown in the apps instead of the Medicore logo. */
+  @Prop({ type: Buffer })
+  logoImage?: Buffer;
+
+  @Prop({ trim: true })
+  logoImageType?: string;
 }
 
 export const TenantSchema = SchemaFactory.createForClass(Tenant);

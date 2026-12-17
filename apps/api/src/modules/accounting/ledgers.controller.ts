@@ -208,7 +208,7 @@ export class LedgersController {
     res: Response,
     q: LedgerQueryDto,
     ledger: PartyLedgerResponse,
-    ctx: { businessName: string; branchName: string; branchAddress?: string; printedBy?: string },
+    ctx: { businessName: string; logo?: Buffer; branchName: string; branchAddress?: string; printedBy?: string },
     kind: 'CUSTOMER' | 'VENDOR',
   ) {
     const isCustomer = kind === 'CUSTOMER';

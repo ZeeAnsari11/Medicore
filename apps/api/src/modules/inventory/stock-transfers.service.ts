@@ -198,6 +198,7 @@ export class StockTransfersService {
     const pageHeader = () =>
       drawReportHeader(doc, {
         businessName: tenant?.name ?? 'Medicore',
+        logo: tenant?.logoImage,
         businessAddress: from?.address || from?.name,
         title: `Stock Transfer  ${transfer.transferNumber}`,
         left: [`From: ${from?.name ?? ''}`, `To: ${to?.name ?? ''}`, to?.address],

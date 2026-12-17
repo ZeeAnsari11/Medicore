@@ -1,3 +1,4 @@
+import { fitText } from '../../../common/pdf/fit-text';
 import PDFDocument from 'pdfkit';
 import type { SupplyReportHeader } from '@medicore/shared-types';
 import { drawPageFooters, drawReportHeader } from '../../../common/pdf/report-header';
@@ -38,9 +39,10 @@ export const bottomOf = (doc: PDFKit.PDFDocument) => doc.page.height - MARGIN - 
  * The shared report header: business name, branch address and title centred; branch on the left; the date
  * range on the right. Returns the y to continue from.
  */
-export function letterhead(doc: PDFKit.PDFDocument, h: SupplyReportHeader, title: string): number {
+export function letterhead(doc: PDFKit.PDFDocument, h: SupplyReportHeader, title: string, logo?: Buffer): number {
   return drawReportHeader(doc, {
     businessName: h.companyName,
+    logo,
     businessAddress: [h.branchAddress, h.branchPhone].filter(Boolean).join('  ·  ') || h.branchName,
     title,
     left: [h.branchName],
@@ -75,6 +77,6 @@ export function drawFilters(doc: PDFKit.PDFDocument, h: SupplyReportHeader, y: n
   const text = filterLine(h);
   if (!text) return y;
   doc.font('Helvetica').fontSize(8).fillColor('#000');
-  doc.text(text, MARGIN, y, { width: pageWidth(doc), height: 10, lineBreak: false, ellipsis: true });
+  doc.text(fitText(doc, text, pageWidth(doc)), MARGIN, y, { width: pageWidth(doc), height: 10, lineBreak: false });
   return y + 11;
 }

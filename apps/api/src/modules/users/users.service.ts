@@ -126,6 +126,8 @@ export class UsersService {
     roleId?: string;
     branchId?: string;
     systemRole?: SystemRole;
+    /** The admin's own choice; otherwise one is generated. */
+    password?: string;
   }) {
     const existing = await this.userModel.findOne({
       tenantId: new Types.ObjectId(params.tenantId),
@@ -136,9 +138,13 @@ export class UsersService {
     }
     await this.assertRoleAndBranchInTenant(params.tenantId, params.roleId, params.branchId);
 
-    let temporaryPassword = this.generateTemporaryPassword();
-    while (await this.isCredentialPairTaken(params.username, temporaryPassword)) {
-      temporaryPassword = this.generateTemporaryPassword();
+    let temporaryPassword = params.password ?? this.generateTemporaryPassword();
+    if (params.password) {
+      if (await this.isCredentialPairTaken(params.username, params.password)) throw new ConflictException(CREDENTIALS_TAKEN_MESSAGE);
+    } else {
+      while (await this.isCredentialPairTaken(params.username, temporaryPassword)) {
+        temporaryPassword = this.generateTemporaryPassword();
+      }
     }
     const passwordHash = await bcrypt.hash(temporaryPassword, SALT_ROUNDS);
 
@@ -181,7 +187,27 @@ export class UsersService {
       tenantRole: dto.tenantRole,
       roleId: dto.roleId,
       branchId: dto.branchId,
+      password: dto.password,
     });
+  }
+
+  /**
+   * Gives a user a new password (the one the admin chose, or a generated one) and returns it so the admin can pass it on.
+   * Passwords are stored hashed, so the old one can never be read back; resetting is how access is recovered.
+   */
+  async resetPassword(tenantId: string, id: string, password?: string): Promise<{ user: UserDocument; password: string }> {
+    const user = await this.userModel.findOne({ _id: new Types.ObjectId(id), tenantId: new Types.ObjectId(tenantId) });
+    if (!user) throw new NotFoundException('User not found');
+    let next = password ?? this.generateTemporaryPassword();
+    if (password) {
+      if (await this.isCredentialPairTaken(user.username, password, user._id)) throw new ConflictException(CREDENTIALS_TAKEN_MESSAGE);
+    } else {
+      while (await this.isCredentialPairTaken(user.username, next, user._id)) next = this.generateTemporaryPassword();
+    }
+    user.passwordHash = await bcrypt.hash(next, SALT_ROUNDS);
+    await user.save();
+    await user.populate('roleId', 'name');
+    return { user, password: next };
   }
 
   async createTenantAdmin(tenantId: string, input: { username: string; fullName: string }) {

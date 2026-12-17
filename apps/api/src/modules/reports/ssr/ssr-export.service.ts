@@ -285,6 +285,7 @@ export class SsrExportService {
     const pageHeader = () => {
       drawReportHeader(doc, {
         businessName: tenant?.name ?? 'Medicore',
+        logo: tenant?.logoImage,
         businessAddress: branch?.address || branch?.name || 'All branches',
         title: 'Sale & Stock Report (Regular)',
         left: [branch?.name ?? 'All branches'],
