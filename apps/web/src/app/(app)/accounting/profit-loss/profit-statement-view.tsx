@@ -121,7 +121,7 @@ export function ProfitStatementView({ branchId, from, to }: { branchId: string |
             <Line label="Claimable Discounts" amount={s.discountNotClaimed} bold />
             <div className="my-2 border-t" />
             <Line label="Total Claim Value (ZZ)" amount={0} bold />
-            <Line label="Total Other Income (CC)" amount={0} bold />
+            <Line label="Total Other Income (CC)" amount={s.otherIncome ?? 0} bold />
             <Line label="Net Profit Before Tax G-H (I)" amount={s.netProfit} bold />
           </CardContent>
         </Card>

@@ -654,7 +654,9 @@ export interface ProfitStatement {
   discountClaimed: number;
   /** The same, not yet claimed. */
   discountNotClaimed: number;
-  /** I = G - H */
+  /** Other income: ledger revenue accounts other than Sales Revenue (e.g. purchase discounts); 0 on a company-filtered statement. */
+  otherIncome?: number;
+  /** I = G - H + other income */
   netProfit: number;
 }
 

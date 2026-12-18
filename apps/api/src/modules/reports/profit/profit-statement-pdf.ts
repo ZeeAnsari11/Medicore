@@ -92,7 +92,7 @@ export function buildProfitStatementPdf(s: ProfitStatement, printedBy: string, l
   line('Total Claim Value (ZZ)', 0, { bold: true, labelX: MARGIN + 10 });
   gap(10);
   table('Other Income');
-  line('Total Other Income (CC)', 0, { bold: true, labelX: MARGIN + 10 });
+  line('Total Other Income (CC)', s.otherIncome ?? 0, { bold: true, labelX: MARGIN + 10 });
   line('Net Profit Before Tax  G-H (I)', s.netProfit, { bold: true, labelX: MARGIN + 10 });
 
   drawPageFooters(doc, { preparedBy: printedBy });

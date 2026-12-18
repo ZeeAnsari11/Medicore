@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, PipelineStage, Types } from 'mongoose';
-import { AccountType, SaleStatus, StockMovementType } from '@medicore/shared-types';
+import { AccountType, JournalEntrySourceType, SaleStatus, StockMovementType } from '@medicore/shared-types';
 import type { ProfitStatement } from '@medicore/shared-types';
 import { Sale, SaleDocument } from '../../sales/schemas/sale.schema';
 import { SaleReturn, SaleReturnDocument } from '../../accounting/schemas/sale-return.schema';
@@ -89,14 +89,21 @@ export class ProfitStatementService {
       this.discountAmount(tenantId, branchId, dto, 'unclaimed'),
     ]);
 
-    const netSales = round2(sales.gross - sales.discount - returns);
-    const openingStock = round2(stock.opening);
-    const purchases = round2(stock.purchases);
+    // Without a company filter the figures come from the ledger, the same entries the Balance Sheet adds up, so the two
+    // statements always show the same profit. A company filter needs the stock records (the ledger has no company split).
+    const ledger = productOids ? null : await this.ledgerFigures(tenantId, branchScope, range, excludeReturns);
+    const netSales = ledger ? ledger.netSales : round2(sales.gross - sales.discount - returns);
+    const openingStock = round2(ledger ? ledger.opening : stock.opening);
+    const purchases = round2(ledger ? ledger.purchases : stock.purchases);
     const totalStock = round2(openingStock + purchases);
-    const closingStock = round2(stock.closing);
+    const closingStock = round2(ledger ? ledger.closing : stock.closing);
     const cogs = round2(totalStock - closingStock);
     const grossProfit = round2(netSales - cogs);
-    const totalExpenses = round2(expenses.reduce((s, e) => s + e.amount, 0));
+    const expenseRows = ledger ? ledger.expenses : expenses;
+    const totalExpenses = round2(expenseRows.reduce((s, e) => s + e.amount, 0));
+    const otherIncome = ledger ? ledger.otherIncome : 0;
+    const returnsShown = ledger ? ledger.returns : returns;
+    const grossSales = ledger ? round2(netSales + returnsShown + sales.discount) : round2(sales.gross);
 
     return {
       from: dto.from,
@@ -105,10 +112,10 @@ export class ProfitStatementService {
       businessAddress: branch?.address,
       manufacturerName,
       excludeReturns,
-      grossSales: round2(sales.gross),
+      grossSales,
       discount: round2(sales.discount),
       salesTax: round2(sales.tax),
-      returns: round2(returns),
+      returns: round2(returnsShown),
       netSales,
       openingStock,
       purchases,
@@ -116,13 +123,14 @@ export class ProfitStatementService {
       closingStock,
       cogs,
       grossProfit,
-      expenses,
+      expenses: expenseRows,
       totalExpenses,
+      otherIncome,
       bonusClaimedCp: bonusClaimed,
       bonusNotClaimedCp: bonusNotClaimed,
       discountClaimed,
       discountNotClaimed,
-      netProfit: round2(grossProfit - totalExpenses),
+      netProfit: round2(grossProfit - totalExpenses + otherIncome),
     };
   }
 
@@ -271,6 +279,85 @@ export class ProfitStatementService {
       purchases += (mv?.receipts ?? 0) * cost;
     }
     return { opening, closing, purchases };
+  }
+
+  /**
+   * The statement's figures read from the ledger (every revenue and expense account, and the Inventory balance), with the
+   * same entry filters as the Balance Sheet. Cost of goods sold is the COGS account; opening and closing stock are the
+   * Inventory balance before the start and at the end, and purchases are what is left to make opening + purchases -
+   * closing equal the cost of goods sold (stock received, adjustments, price changes). Net profit is then exactly the
+   * Balance Sheet's net income for the same period.
+   */
+  private async ledgerFigures(
+    tenantId: string,
+    branchScope: Record<string, unknown>,
+    range: { from: Date; to: Date },
+    excludeReturns: boolean,
+  ) {
+    const tenantOid = oid(tenantId);
+    const accounts = await this.accountModel.find({ tenantId: tenantOid });
+    const byId = new Map(accounts.map((a) => [a.id as string, a]));
+    const idOf = (systemKey: string) => accounts.find((a) => a.systemKey === systemKey)?.id as string | undefined;
+    const inventoryId = idOf('INVENTORY');
+    const revenueId = idOf('SALES_REVENUE');
+    const base = { tenantId: tenantOid, ...branchScope, status: { $in: LEDGER_VISIBLE_STATUSES }, deletedAt: null };
+
+    const [period, stock, returned] = await Promise.all([
+      this.journalEntryModel.aggregate<{ _id: string; debit: number; credit: number }>([
+        { $match: { ...base, entryDate: { $gte: range.from, $lte: range.to } } },
+        { $unwind: '$lines' },
+        { $group: { _id: '$lines.accountId', debit: { $sum: '$lines.debit' }, credit: { $sum: '$lines.credit' } } },
+      ]),
+      inventoryId
+        ? this.journalEntryModel.aggregate<{ _id: boolean; net: number }>([
+            { $match: { ...base, entryDate: { $lte: range.to } } },
+            { $unwind: '$lines' },
+            { $match: { 'lines.accountId': inventoryId } },
+            { $group: { _id: { $lt: ['$entryDate', range.from] }, net: { $sum: { $subtract: ['$lines.debit', '$lines.credit'] } } } },
+          ])
+        : Promise.resolve([] as Array<{ _id: boolean; net: number }>),
+      revenueId
+        ? this.journalEntryModel.aggregate<{ _id: null; net: number }>([
+            { $match: { ...base, entryDate: { $gte: range.from, $lte: range.to }, sourceType: JournalEntrySourceType.SALE_RETURN } },
+            { $unwind: '$lines' },
+            { $match: { 'lines.accountId': revenueId } },
+            { $group: { _id: null, net: { $sum: { $subtract: ['$lines.debit', '$lines.credit'] } } } },
+          ])
+        : Promise.resolve([] as Array<{ _id: null; net: number }>),
+    ]);
+
+    let salesRevenue = 0;
+    let otherIncome = 0;
+    let cogs = 0;
+    const expenses: Array<{ name: string; amount: number }> = [];
+    for (const row of period) {
+      const account = byId.get(row._id);
+      if (!account) continue;
+      if (account.type === AccountType.REVENUE) {
+        const net = row.credit - row.debit;
+        if (account.systemKey === 'SALES_REVENUE') salesRevenue += net;
+        else otherIncome += net;
+      } else if (account.type === AccountType.EXPENSE) {
+        const net = row.debit - row.credit;
+        if (account.systemKey === 'COGS') cogs += net;
+        else if (round2(net) !== 0) expenses.push({ name: account.name, amount: round2(net) });
+      }
+    }
+
+    const opening = round2(stock.find((r) => r._id === true)?.net ?? 0);
+    const closing = round2(opening + (stock.find((r) => r._id === false)?.net ?? 0));
+    const returns = excludeReturns ? 0 : round2(returned[0]?.net ?? 0);
+    // Returns are already taken off the Sales Revenue account; "exclude returns" puts them back, as it does in the stock-based statement.
+    const netSales = round2(salesRevenue + (excludeReturns ? round2(returned[0]?.net ?? 0) : 0));
+    return {
+      netSales,
+      returns,
+      opening,
+      closing,
+      purchases: round2(closing - opening + cogs),
+      expenses: expenses.sort((a, b) => b.amount - a.amount),
+      otherIncome: round2(otherIncome),
+    };
   }
 
   /** Expense accounts for the period (cost of goods sold excluded: the statement derives it from stock). */
