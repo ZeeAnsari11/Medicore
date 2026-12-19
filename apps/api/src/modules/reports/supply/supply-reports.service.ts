@@ -260,7 +260,7 @@ export class SupplyReportsService {
     const productIds = [...new Set(sales.flatMap((s) => s.items.map((i) => String(i.productId))))];
     const [customers, products] = await Promise.all([
       custIds.length
-        ? this.customerModel.find({ tenantId: tenantOid, _id: { $in: custIds } }).select('name code territory city phone').lean()
+        ? this.customerModel.find({ tenantId: tenantOid, _id: { $in: custIds } }).select('name code territory city phone isWalkIn').lean()
         : [],
       productIds.length
         ? this.productModel.find({ tenantId: tenantOid, _id: { $in: productIds } }).select('packing manufacturerId').lean()
@@ -344,7 +344,8 @@ export class SupplyReportsService {
         lines,
         // With a manufacturer pick the invoice is only what is listed; otherwise the real invoice total.
         net: allowedManufacturers ? round2(lines.reduce((t, l) => t + l.net, 0)) : round2(s.grandTotal),
-        previous: round2(previousOf.get(String(s._id)) ?? 0),
+        walkIn: c?.isWalkIn || undefined,
+        previous: c?.isWalkIn ? 0 : round2(previousOf.get(String(s._id)) ?? 0),
         received: round2(
           (s.advanceApplied ?? 0) *
             (allowedManufacturers && s.grandTotal > 0 ? lines.reduce((t, l) => t + l.net, 0) / s.grandTotal : 1),

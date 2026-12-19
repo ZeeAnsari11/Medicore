@@ -18,17 +18,21 @@ import { useLastSalePrices } from '@/hooks/use-sales';
 import { usePermissions } from '@/hooks/use-permissions';
 import { LastPriceHint } from '@/components/last-price-hint';
 import { ProductDialog } from '../../products/components/product-dialog';
-import type { Product } from '@medicore/shared-types';
+import type { Batch, Product } from '@medicore/shared-types';
 import {
   allocateAcrossBatches,
   eligibleBatches,
   lineTotal,
   restoreStock,
+  saleCost,
+  saleRate,
   splitPaidAndBonus,
   usedByBatch,
   withRemainingStock,
   type SaleLine,
+  type SaleRateMode,
 } from './sale-line-utils';
+import { useBranches } from '@/hooks/use-branches';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { dealerPriceFromCp } from '@medicore/shared-types';
 
@@ -125,8 +129,13 @@ export function SaleEntryRow({
   const lastPrices = useLastSalePrices(customerId || null, draft.productId ? [draft.productId] : [], branchId);
   const lastPrice = lastPrices.get(draft.productId);
 
-  // The unit price always starts at TP. What the customer paid last time is shown under the field, never put in it.
-  const priceFor = () => product?.tp ?? 0;
+  // The branch's sale rate: Highest TP (default) or Batch Wise (each batch at its own TP, CP and DP). The unit price starts at it;
+  // what the customer paid last time is shown under the field, never put in it.
+  const { branches } = useBranches();
+  const rateMode: SaleRateMode = branches.find((b) => b.id === branchId)?.saleRateMode ?? 'HIGHEST_TP';
+  const selectedBatch = available.find((b) => b.id === batchId);
+  const priceForBatch = (batch?: Batch) => saleRate(rateMode, batch, available, product?.tp ?? 0);
+  const costNow = saleCost(rateMode, selectedBatch, product?.cp ?? 0);
 
   useEffect(() => focusId(editing ? IDS.quantity : IDS.product), [editing]);
 
@@ -139,11 +148,11 @@ export function SaleEntryRow({
   }, [pickToken, draft.productId, batchesLoading, available.length]);
 
   // Auto-filled until the user types a price.
-  const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceFor());
+  const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceForBatch(selectedBatch));
 
   // An order booker never sells below the dealer price (DP, CP + 6%); an admin, who lowers a confirmed order's price,
   // never below CP. The discounted price is what counts.
-  const minPrice = product ? (isAdmin ? roundPrice(product.cp) : dealerPriceFromCp(product.cp)) : 0;
+  const minPrice = product ? (isAdmin ? roundPrice(costNow) : dealerPriceFromCp(costNow)) : 0;
   const netPrice = (Number(unitPrice) || 0) * (1 - (Number(draft.discountPercent) || 0) / 100);
   const belowFloor = !!product && unitPrice !== '' && Math.round(netPrice * 100) < Math.round(minPrice * 100);
   // An order booker is always told the dealer price: it is the limit they work to. CP is only named to someone who may see prices.
@@ -212,7 +221,7 @@ export function SaleEntryRow({
       batchNumber: batch.batchNumber,
       quantity,
       bonus,
-      unitPrice: i === 0 || keepTypedPrice ? enteredPrice : priceFor(),
+      unitPrice: keepTypedPrice ? enteredPrice : priceForBatch(batch),
       discountPercent: draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
       taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
     }));
@@ -290,7 +299,7 @@ export function SaleEntryRow({
           />
           {canViewPrices && product && (
             <p className="text-xs font-semibold leading-tight text-foreground">
-              TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}
+              TP {priceAmount(priceForBatch(selectedBatch))} · CP {priceAmount(costNow)} · DP {priceAmount(dealerPriceFromCp(costNow))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}
             </p>
           )}
         </div>

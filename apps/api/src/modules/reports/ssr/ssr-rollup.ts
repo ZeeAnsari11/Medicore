@@ -117,6 +117,9 @@ export interface StockBase {
   rate?: number;
   /** Purchase price used to value closing stock at cost. */
   cpRate?: number;
+  /** The TP this batch was received at, and the branch holding it (to value stock by the branch's sale rate). */
+  batchRate?: number;
+  branchId?: string;
 }
 export interface ProductInfo {
   name: string;

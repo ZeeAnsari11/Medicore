@@ -1283,6 +1283,8 @@ export class CashPaymentsService {
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,
+      branchEmail: branch?.email,
+      branchLicense: branch?.licenseNumber,
       partyLabel: 'Paid to',
       partyName: vendors.join(', '),
       partyAddress: (single as { address?: string } | null)?.address,

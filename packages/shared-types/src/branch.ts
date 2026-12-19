@@ -5,6 +5,8 @@ export interface Branch extends TenantOwnedEntity {
   code: string;
   address?: string;
   phone?: string;
+  email?: string;
+  licenseNumber?: string;
   isMain: boolean;
   isActive: boolean;
   /** Configurations > "Show previous balance on customer invoice": on by default; a new customer of the branch starts with it. */
@@ -14,6 +16,11 @@ export interface Branch extends TenantOwnedEntity {
    * payment with no bills chosen to the vendor's open bills, oldest first (anything left over stays an advance). Switchable at any time.
    */
   vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM';
+  /**
+   * Configurations > "Sale rate": HIGHEST_TP (default) sells every unit of a product at the highest TP among its batches still in stock;
+   * BATCH_WISE sells each batch at its own TP, with its own CP and DP (a sale line per batch).
+   */
+  saleRateMode?: 'HIGHEST_TP' | 'BATCH_WISE';
   /**
    * Configurations > "Show Remarks on Sales Invoice": on by default; a new customer of the branch starts with it, and switching it sets
    * every customer. When on (and the customer has it on) the sale invoice prints the sale's Remarks, the Notes below and the pharmacist stamp.
@@ -74,6 +81,8 @@ export interface CreateBranchRequest {
   code: string;
   address?: string;
   phone?: string;
+  email?: string;
+  licenseNumber?: string;
   isMain?: boolean;
 }
 
@@ -82,9 +91,15 @@ export interface UpdateBranchRequest {
   code?: string;
   address?: string;
   phone?: string;
+  email?: string;
+  licenseNumber?: string;
   isMain?: boolean;
 }
 
 export interface UpdateBranchStatusRequest {
   isActive: boolean;
+}
+
+export interface UpdateBranchSaleRateRequest {
+  mode: 'HIGHEST_TP' | 'BATCH_WISE';
 }
