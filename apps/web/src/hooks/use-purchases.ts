@@ -14,7 +14,7 @@ import type {
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
 import type { LastPrice } from '@/components/last-price-hint';
-import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
+import { usePrefetchNextPage, useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
 
 export const PURCHASES_QUERY_KEY = ['purchases'];
 
@@ -75,6 +75,13 @@ export function usePurchasesPage(params: PurchaseListParams) {
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
+  usePrefetchNextPage(
+    query.data,
+    params.page,
+    params.limit,
+    (page) => [...PURCHASES_QUERY_KEY, 'page', { ...params, page }],
+    (page) => fetchPurchasesPage({ ...params, page }),
+  );
   return {
     purchases: query.data?.items ?? [],
     total: query.data?.total ?? 0,
