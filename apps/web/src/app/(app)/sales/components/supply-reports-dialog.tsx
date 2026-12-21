@@ -165,8 +165,9 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
     branchId: branchId ?? undefined,
     invoiceFrom: invoiceFrom || undefined,
     invoiceTo: invoiceTo || undefined,
-    city: cities,
-    territory: territories,
+    // Only sent when some are unticked: all ticked means every city / territory, so the sheet header does not list them all.
+    city: offCities.length > 0 ? cities : undefined,
+    territory: offCities.length > 0 || offTerritories.length > 0 ? territories : undefined,
     orderBookerIds: bookerIds,
     customerIds,
     // Only sent when some are unticked: all ticked means every manufacturer.

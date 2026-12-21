@@ -9,6 +9,7 @@ import { StockMovement, StockMovementDocument } from '../../inventory/schemas/st
 import { Product, ProductDocument } from '../../products/schemas/product.schema';
 import { Purchase, PurchaseDocument } from '../../purchases/schemas/purchase.schema';
 import { Manufacturer, ManufacturerDocument } from '../../manufacturers/schemas/manufacturer.schema';
+import { Branch, BranchDocument } from '../../branches/schemas/branch.schema';
 import { Vendor, VendorDocument } from '../../vendors/schemas/vendor.schema';
 import { Customer, CustomerDocument } from '../../customers/schemas/customer.schema';
 import { SsrQueryDto, type SsrView } from './ssr.dto';
@@ -50,6 +51,8 @@ export interface SsrRow extends Derived {
   /** Product rows only. */
   pack?: string;
   rate?: number;
+  /** Batch rows only: the CP the batch was bought at (left out for users who may not see cost). */
+  cpRate?: number;
   prevNetSales?: number | null;
   changePct?: number | null;
   children?: SsrRow[];
@@ -150,6 +153,10 @@ interface Computed {
     customer: Map<string, string>;
     batch: Map<string, string>;
   };
+  /** The TP each batch was received at (rows of batches without one are absent). */
+  batchRate: Map<string, number>;
+  /** The CP each batch was bought at (shown on batch rows to those who may see cost). */
+  batchCp: Map<string, number>;
 }
 
 const MAX_ROWS = 50_000;
@@ -168,6 +175,7 @@ export class SsrService {
     @InjectModel(Vendor.name) private readonly vendorModel: Model<VendorDocument>,
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
     @InjectModel(BonusClaim.name) private readonly claimModel: Model<BonusClaimDocument>,
+    @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
     private readonly claimDiscount: ClaimDiscountService,
     private readonly claimBonus: ClaimBonusService,
   ) {}
@@ -395,6 +403,8 @@ export class SsrService {
             key: k,
             label,
             kind,
+            ...(kind === 'batch' && current.batchRate.has(k) ? { rate: current.batchRate.get(k) } : {}),
+            ...(kind === 'batch' && current.batchCp.has(k) ? { cpRate: current.batchCp.get(k) } : {}),
             invoices: 0,
             customers: 0,
           });
@@ -604,6 +614,8 @@ export class SsrService {
       cells: new Map(),
       products: new Map(),
       names: { manufacturer: new Map(), vendor: new Map(), product: new Map(), customer: new Map(), batch: new Map() },
+      batchRate: new Map(),
+      batchCp: new Map(),
     };
   }
 
@@ -871,7 +883,7 @@ export class SsrService {
       const base = { tenantId: ctx.tenantOid, ...(ctx.branchOid ? { branchId: ctx.branchOid } : {}), deletedAt: null };
       const productScope = ctx.productOids ? { productId: { $in: ctx.productOids } } : {};
       const [batchRows, moveRows] = await Promise.all([
-        this.batchModel.find({ ...base, ...productScope }).select('productId quantity purchasePrice'),
+        this.batchModel.find({ ...base, ...productScope }).select('productId branchId quantity purchasePrice sellingPrice'),
         this.movementModel.aggregate<{
           _id: { b: string; t: StockMovementType; r?: string; w: boolean };
           qty: number;
@@ -928,6 +940,8 @@ export class SsrService {
           opening: b.quantity - (mv?.fromNet ?? 0) + (held?.opening ?? 0),
           // Stock is valued at what its own batch cost, the same as the Profit & Loss statement and the ledger.
           cpRate: b.purchasePrice ?? 0,
+          batchRate: b.sellingPrice ?? undefined,
+          branchId: b.branchId?.toString(),
           // Pur Qty is net receipts: purchases, less purchase cancellations/returns, plus manual stock adjustments.
           purchased:
             w(StockMovementType.PURCHASE_IN) -
@@ -982,7 +996,7 @@ export class SsrService {
     const [batches, purchaseRows]: [BatchDocument[], Array<{ _id: { b: string; v: Types.ObjectId }; qty: number }>] =
       await Promise.all([
       batchIds.length
-        ? this.batchModel.find({ tenantId: ctx.tenantOid, _id: { $in: batchIds } }).select('purchasePrice batchNumber')
+        ? this.batchModel.find({ tenantId: ctx.tenantOid, _id: { $in: batchIds } }).select('purchasePrice batchNumber sellingPrice')
         : Promise.resolve([]),
       batchIds.length
         ? this.purchaseModel.aggregate<{ _id: { b: string; v: Types.ObjectId }; qty: number }>([
@@ -1002,8 +1016,10 @@ export class SsrService {
     ]);
     const batchCost = new Map<string, number>();
     const batchNames = new Map<string, string>();
+    const batchRate = new Map<string, number>();
     for (const b of batches) {
       batchCost.set(b.id as string, b.purchasePrice);
+      if (b.sellingPrice !== undefined && b.sellingPrice !== null) batchRate.set(b.id as string, b.sellingPrice);
       batchNames.set(b.id as string, b.batchNumber);
     }
     const vendorWeights = new Map<string, VendorWeight[]>();
@@ -1042,8 +1058,23 @@ export class SsrService {
       productNames.set(p.id as string, p.name);
     }
 
+    // Rate (TP) of a product is the highest TP among its batches still in stock (its own TP when none has one). Batch Wise
+    // branches value stock at each batch's own TP; the others at that highest TP.
+    const highestInStock = new Map<string, number>();
     for (const st of stock) {
-      st.rate = products.get(st.productId)?.rate ?? 0;
+      if (st.quantity <= 0) continue;
+      const tp = st.batchRate ?? products.get(st.productId)?.rate ?? 0;
+      highestInStock.set(st.productId, Math.max(highestInStock.get(st.productId) ?? 0, tp));
+    }
+    products.forEach((info, id) => {
+      if (highestInStock.has(id)) info.rate = highestInStock.get(id);
+    });
+    const modes = new Map(
+      (await this.branchModel.find({ tenantId: ctx.tenantOid }).select('saleRateMode').lean()).map((b) => [String(b._id), b.saleRateMode ?? 'HIGHEST_TP']),
+    );
+    for (const st of stock) {
+      const productRate = products.get(st.productId)?.rate ?? 0;
+      st.rate = modes.get(st.branchId ?? '') === 'BATCH_WISE' ? st.batchRate ?? productRate : productRate;
     }
 
     const cells = buildCells({
@@ -1100,6 +1131,8 @@ export class SsrService {
         customer: new Map(customers.map((c) => [c.id as string, c.name])),
         batch: batchNames,
       },
+      batchRate,
+      batchCp: new Map(batchCost),
     };
   }
 
@@ -1146,6 +1179,7 @@ function stripCost(result: SsrResult) {
     r.grossProfit = 0;
     r.marginPct = null;
     r.closingValueCp = 0;
+    delete r.cpRate;
     [r.children, r.batches, r.customerRows].forEach((l) => l?.forEach(strip));
   };
   strip(result.totals);

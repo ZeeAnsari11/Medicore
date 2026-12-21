@@ -322,6 +322,34 @@ export class ReportsService {
 
     const valueSummary = valueAgg[0] ?? { totalCostValue: 0, totalRetailValue: 0 };
 
+    // Units on hand by months to expiry (Expired, 0-1, 1-3, 3-6, 6-12, 12+), from today's batches.
+    const monthsAhead = (n: number) => {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setMonth(d.getMonth() + n);
+      return d;
+    };
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const edges = [today, monthsAhead(1), monthsAhead(3), monthsAhead(6), monthsAhead(12)];
+    const runwayAgg = await this.batchModel.aggregate<{ _id: Date | string; quantity: number }>([
+      { $match: { ...batchMatch, quantity: { $gt: 0 } } },
+      {
+        $bucket: {
+          groupBy: '$expiryDate',
+          boundaries: [new Date(0), ...edges, new Date('2200-01-01')],
+          default: 'none',
+          output: { quantity: { $sum: '$quantity' } },
+        },
+      },
+    ]);
+    const runwayLabels = ['Expired', '0 to 1 mo', '1 to 3', '3 to 6', '6 to 12', '12+'];
+    const bucketStarts = [new Date(0), ...edges];
+    const expiryRunway = runwayLabels.map((label, i) => ({
+      label,
+      quantity: runwayAgg.find((b) => b._id instanceof Date && (b._id as Date).getTime() === bucketStarts[i].getTime())?.quantity ?? 0,
+    }));
+
     // Orders still awaiting processing have taken their stock out but are not sales yet: it still counts as ours,
     // exactly as in the Profit & Loss statement and the ledger.
     const pendingOrders = await this.saleModel
@@ -356,6 +384,7 @@ export class ReportsService {
         outOfStockCount: items.filter((i) => i.totalQuantity === 0).length,
       },
       items,
+      expiryRunway,
       categoryBreakdown: Array.from(quantityByCategory.entries()).map(
         ([categoryName, totalQuantity]) => ({
           categoryName,

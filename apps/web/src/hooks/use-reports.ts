@@ -31,11 +31,12 @@ async function fetchInventoryReport(
   return apiFetch<InventoryReport>(`/reports/inventory${query ? `?${query}` : ''}`);
 }
 
-export function useSalesReport(branchId: string | null, startDate?: string, endDate?: string) {
+export function useSalesReport(branchId: string | null, startDate?: string, endDate?: string, enabled = true) {
   const query = useTenantQuery({
     queryKey: [...SALES_REPORT_QUERY_KEY, branchId, startDate, endDate],
     queryFn: () => fetchSalesReport(branchId, startDate, endDate),
     staleTime: 30 * 1000,
+    enabled,
   });
   return { report: query.data, isLoading: query.isLoading, error: query.error };
 }

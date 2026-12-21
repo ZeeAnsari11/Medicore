@@ -46,6 +46,8 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       code: dto.code.toUpperCase(),
       address: dto.address,
       phone: dto.phone,
+      email: dto.email,
+      licenseNumber: dto.licenseNumber,
       isMain: dto.isMain ?? false,
       isActive: true,
     });
@@ -82,6 +84,8 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     if (dto.name !== undefined) branch.name = dto.name;
     if (dto.address !== undefined) branch.address = dto.address;
     if (dto.phone !== undefined) branch.phone = dto.phone;
+    if (dto.email !== undefined) branch.email = dto.email;
+    if (dto.licenseNumber !== undefined) branch.licenseNumber = dto.licenseNumber;
 
     if (dto.isMain !== undefined) {
       if (dto.isMain) {
@@ -115,6 +119,13 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     const branch = await this.findById(tenantId, id);
     if (!branch) throw new NotFoundException('Branch not found');
     branch.vendorPaymentMode = mode;
+    return branch.save();
+  }
+
+  async setSaleRateMode(tenantId: string, id: string, mode: 'HIGHEST_TP' | 'BATCH_WISE') {
+    const branch = await this.findById(tenantId, id);
+    if (!branch) throw new NotFoundException('Branch not found');
+    branch.saleRateMode = mode;
     return branch.save();
   }
 
@@ -221,6 +232,9 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       code: obj.code,
       address: obj.address,
       phone: obj.phone,
+      saleRateMode: obj.saleRateMode ?? 'HIGHEST_TP',
+      email: obj.email,
+      licenseNumber: obj.licenseNumber,
       isMain: obj.isMain,
       isActive: obj.isActive,
       showPreviousBalance: obj.showPreviousBalance ?? true,

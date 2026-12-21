@@ -1,15 +1,15 @@
 'use client';
 
+import { StatBox } from '@/components/layout/stat-cards';
+import { wholeAmount } from '@/lib/whole-amount';
+import dynamic from 'next/dynamic';
 import { toAfterFrom } from '@/lib/date-range';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  Calculator,
-  Hash,
   Plus,
   Printer,
   Receipt,
-  Wallet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
@@ -18,8 +18,6 @@ import {
   Alert,
   Badge,
   Button,
-  Card,
-  CardContent,
   DataTable,
   Input,
   Select,
@@ -37,11 +35,12 @@ import { useDocumentPdf } from '@/hooks/use-document-pdf';
 import { expenseLedgerQuery, useExpenses } from '@/hooks/use-expenses';
 import { useExpenseCategories } from '@/hooks/use-expense-categories';
 import type { Expense } from '@medicore/shared-types';
-import { ExpenseDialog } from './components/expense-dialog';
 import { OpenFromUrl } from '@/components/open-from-url';
-import { ExpenseDetailDialog } from './components/expense-detail-dialog';
 import { ExpenseNav } from './components/expense-nav';
 import { PAYMENT_METHOD_LABEL, formatAmount } from './expense-utils';
+
+const ExpenseDialog = dynamic(() => import('./components/expense-dialog').then((m) => m.ExpenseDialog));
+const ExpenseDetailDialog = dynamic(() => import('./components/expense-detail-dialog').then((m) => m.ExpenseDetailDialog));
 
 const ALL = '__all__';
 
@@ -58,35 +57,6 @@ function periods() {
     { key: 'month', label: 'This month', from: dayISO(monthStart), to: dayISO(now) },
     { key: '30d', label: 'Last 30 days', from: dayISO(thirtyDaysAgo), to: dayISO(now) },
   ];
-}
-
-function Stat({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: typeof Wallet;
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-start gap-3 p-4 sm:p-4">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="size-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
-          <p className="truncate text-xl font-semibold tabular-nums">{value}</p>
-          {hint && <p className="truncate text-xs text-muted-foreground">{hint}</p>}
-        </div>
-      </CardContent>
-    </Card>
-  );
 }
 
 export default function ExpensesPage() {
@@ -372,25 +342,16 @@ export default function ExpensesPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat
-              icon={Wallet}
-              label="Total spent"
-              value={formatAmount(summary.total)}
-              hint={filtersActive ? 'Matching your filters' : 'All expenses'}
-            />
-            <Stat icon={Hash} label="Expenses" value={String(summary.count)} />
-            <Stat
-              icon={Calculator}
-              label="Average"
-              value={formatAmount(summary.average)}
-              hint="Per expense"
-            />
-            <Stat
-              icon={Receipt}
-              label="Top category"
-              value={summary.topName ?? '—'}
-              hint={summary.topAmount !== undefined ? formatAmount(summary.topAmount) : undefined}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+            <StatBox dark item={{ title: 'Total spent', value: wholeAmount(summary.total), count: true }} />
+            <StatBox item={{ title: 'Expenses', value: String(summary.count), count: true }} />
+            <StatBox item={{ title: 'Average', value: wholeAmount(summary.average), count: true }} />
+            <StatBox
+              item={{
+                title: 'Top category',
+                value: summary.topName ? `${summary.topName}${summary.topAmount !== undefined ? ` ${wholeAmount(summary.topAmount)}` : ''}` : '—',
+                count: true,
+              }}
             />
           </div>
 

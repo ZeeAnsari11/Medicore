@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Plus } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -25,10 +26,11 @@ import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useJournalEntries } from '@/hooks/use-journal-entries';
 import { JournalEntryStatus } from '@medicore/shared-types';
 import type { JournalEntry } from '@medicore/shared-types';
-import { JournalEntryDialog } from './components/journal-entry-dialog';
-import { JournalEntryDetailDialog } from './components/journal-entry-detail-dialog';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { moneyAmount, roundMoney } from '@/lib/whole-amount';
+
+const JournalEntryDialog = dynamic(() => import('./components/journal-entry-dialog').then((m) => m.JournalEntryDialog));
+const JournalEntryDetailDialog = dynamic(() => import('./components/journal-entry-detail-dialog').then((m) => m.JournalEntryDetailDialog));
 
 export default function JournalEntriesPage() {
   const { has } = usePermissions();

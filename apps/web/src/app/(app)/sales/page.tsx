@@ -1,12 +1,15 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { toAfterFrom } from '@/lib/date-range';
 import { wholeAmount } from '@/lib/whole-amount';
 import { customerOption } from '@/lib/party-label';
+import { avatarColor } from '@/lib/avatar-color';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Download, FileText, Plus, Receipt } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
+import { InvoicePreview } from '@/components/sales/invoice-preview';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import {
@@ -34,13 +37,15 @@ import { salesReportPath, useOrderBookers, useSale, useSalesPage } from '@/hooks
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
+import { PaymentTabs } from '@/components/payment-tabs';
 import { useCustomers } from '@/hooks/use-customers';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { PaymentStatus, ReturnStatus, WALK_IN_CUSTOMER_ID } from '@medicore/shared-types';
-import { SaleDetailDialog } from './components/sale-detail-dialog';
-import { SupplyReportsDialog } from './components/supply-reports-dialog';
 import type { Sale } from '@medicore/shared-types';
+
+const SaleDetailDialog = dynamic(() => import('./components/sale-detail-dialog').then((m) => m.SaleDetailDialog));
+const SupplyReportsDialog = dynamic(() => import('./components/supply-reports-dialog').then((m) => m.SupplyReportsDialog));
 
 const ALL = '__all__';
 // Marks a filter that is currently narrowing the list.
@@ -48,11 +53,14 @@ const ACTIVE = 'border-primary ring-1 ring-primary';
 const active = (on: boolean) => (on ? ACTIVE : '');
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500];
 
-const paymentVariant: Record<PaymentStatus, 'default' | 'secondary' | 'warning'> = {
-  PAID: 'default',
-  PARTIAL: 'warning',
-  UNPAID: 'secondary',
+const PILL = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold';
+const paymentPill: Record<PaymentStatus, string> = {
+  PAID: 'bg-[#ECFDF3] text-[#067647] dark:bg-emerald-500/15 dark:text-emerald-300',
+  PARTIAL: 'bg-[#FFFAEB] text-[#B54708] dark:bg-amber-500/15 dark:text-amber-300',
+  UNPAID: 'bg-[#FEF3F2] text-[#B42318] dark:bg-red-500/15 dark:text-red-300',
 };
+const NEUTRAL_PILL = 'bg-[#F2F4F7] text-[#475467] dark:bg-muted dark:text-muted-foreground';
+const statusLabel = (v: string) => v.charAt(0) + v.slice(1).toLowerCase();
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const netOf = (s: Sale) => round2(s.grandTotal - (s.returnedTotal ?? 0));
@@ -69,6 +77,7 @@ export default function SalesPage() {
   const branchFilter = useBranchFilter();
   const selectedBranchId = branchFilter.branchId;
   const [detailSale, setDetailSale] = useState<Sale | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   // Opened from a link elsewhere (?open=<id>), e.g. a ledger row.
   const [openId, setOpenId] = useState<string | null>(null);
   // From a ledger payment row (`readonly=1&payment=<id>`): the invoice opens view-only with that payment marked.
@@ -123,6 +132,12 @@ export default function SalesPage() {
     search: search || undefined,
   };
   const { sales, total, summary, isLoading, error } = useSalesPage({ ...filterParams, page: pageIndex + 1, limit: pageSize });
+  // The count beside each payment tab, under the other filters; one invoice is fetched just to read the total.
+  const countBase = { ...filterParams, paymentStatus: undefined, page: 1, limit: 1 };
+  const unpaidCount = useSalesPage({ ...countBase, paymentStatus: PaymentStatus.UNPAID }).total;
+  const partialCount = useSalesPage({ ...countBase, paymentStatus: PaymentStatus.PARTIAL }).total;
+  const paidCount = useSalesPage({ ...countBase, paymentStatus: PaymentStatus.PAID }).total;
+  const statusCounts = { [ALL]: unpaidCount + partialCount + paidCount, UNPAID: unpaidCount, PARTIAL: partialCount, PAID: paidCount };
   const { openPdf, isOpening } = useDocumentPdf();
 
   const customerOptions = useMemo(
@@ -169,7 +184,17 @@ export default function SalesPage() {
       {
         id: 'customer',
         header: 'Customer',
-        cell: ({ row }) => row.original.customerName ?? 'Walk-in',
+        cell: ({ row }) => {
+          const name = row.original.customerName ?? 'Walk-in';
+          return (
+            <span className="inline-flex items-center gap-2.5">
+              <span style={{ background: avatarColor(name) }} className="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-[#1E1B4B]">
+                {name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+              </span>
+              {name}
+            </span>
+          );
+        },
       },
       ...(canSeeAll
         ? [
@@ -210,25 +235,25 @@ export default function SalesPage() {
         header: 'Payment Status',
         cell: ({ getValue }) => {
           const status = getValue() as PaymentStatus;
-          return <Badge variant={paymentVariant[status]}>{status}</Badge>;
+          return <span className={`${PILL} ${paymentPill[status]}`}>{statusLabel(status)}</span>;
         },
       },
       {
         id: 'advance',
         header: 'Advance',
         accessorFn: (s) => ((s.advanceApplied ?? 0) > 0 ? 'Advance' : ''),
-        cell: ({ getValue }) => ((getValue() as string) ? <Badge variant="secondary">Advance</Badge> : '—'),
+        cell: ({ getValue }) => ((getValue() as string) ? <span className={`${PILL} ${NEUTRAL_PILL}`}>Advance</span> : '—'),
       },
       {
         accessorKey: 'returnStatus',
         header: 'Return Status',
         cell: ({ row }) =>
           row.original.returnStatus === ReturnStatus.PARTIAL ? (
-            <Badge variant="warning">Partially returned</Badge>
+            <span className={`${PILL} ${paymentPill.PARTIAL}`}>Partial</span>
           ) : row.original.returnStatus === ReturnStatus.FULL ? (
-            <Badge variant="secondary">Fully returned</Badge>
+            <span className={`${PILL} ${NEUTRAL_PILL}`}>Full</span>
           ) : (
-            '—'
+            <span className={`${PILL} ${NEUTRAL_PILL}`}>None</span>
           ),
       },
       {
@@ -324,19 +349,6 @@ export default function SalesPage() {
               </SelectContent>
             </Select>
           )}
-          <Select value={paymentStatus} onValueChange={setPaymentStatus}>
-            <SelectTrigger className={`w-40 ${active(paymentStatus !== ALL)}`} aria-label="Payment status">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All payments</SelectItem>
-              {Object.values(PaymentStatus).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <Select value={returnStatus} onValueChange={setReturnStatus}>
             <SelectTrigger className={`w-56 ${active(returnStatus !== ALL)}`} aria-label="Return status">
               <SelectValue />
@@ -429,7 +441,7 @@ export default function SalesPage() {
             ['Paid', wholeAmount(summary.paid)],
             ['Remaining Bal', wholeAmount(summary.remaining)],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-md border p-3">
+            <div key={label} className="mc-stat">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
               <p className="text-lg font-semibold">{value}</p>
             </div>
@@ -444,7 +456,12 @@ export default function SalesPage() {
       ) : total === 0 && !hasFilters ? (
         <EmptyState icon={Receipt} title="No sales yet" description="Create your first invoice to a customer" />
       ) : (
+        <>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <DataTable
+          rowCards
+          searchClassName="w-48 max-w-48"
+          leading={<PaymentTabs value={paymentStatus} onChange={setPaymentStatus} counts={statusCounts} />}
           defaultHiddenColumns={['remarks']}
           columns={columns}
           data={sales}
@@ -459,8 +476,15 @@ export default function SalesPage() {
             onPageChange: setPageIndex,
             onPageSizeChange: setPageSize,
           }}
-          onRowClick={(row) => setDetailSale(row)}
+          // From xl up a row previews beside the list; on narrower screens it opens the invoice as before.
+          onRowDoubleClick={setDetailSale}
+          onRowClick={(row) => (window.matchMedia('(min-width: 1280px)').matches ? setPreviewId(row.id) : setDetailSale(row))}
         />
+        <div className="hidden xl:block">
+          <InvoicePreview sale={sales.find((x) => x.id === previewId) ?? sales[0] ?? null} onOpen={setDetailSale} />
+        </div>
+        </div>
+        </>
       )}
 
       <Suspense fallback={null}>

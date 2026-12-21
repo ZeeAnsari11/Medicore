@@ -30,6 +30,7 @@ export default function BalanceSheetPage() {
 
       <PageHeader
         report={<ReportButton
+          split
           title={`Balance Sheet as of ${asOfDate}`}
           disabled={!balanceSheet}
           rows={
@@ -50,14 +51,14 @@ export default function BalanceSheetPage() {
         title="Balance Sheet"
         description="Assets, liabilities, and equity as of a date."
         activeFilterCount={asOfDate !== todayISO() ? 1 : 0}
-        filters={
-          <>
+        tabsExtra={
+          <div className="flex flex-wrap items-center gap-3">
             <Input type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} className="w-40" aria-label="As of date" />
             <Button
               disabled={!(asOfDate !== todayISO())} variant="outline" size="sm" onClick={() => setAsOfDate(todayISO())}>
               Clear filters
             </Button>
-          </>
+          </div>
         }
       />
 

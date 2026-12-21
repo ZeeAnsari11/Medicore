@@ -3,11 +3,11 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { Pill, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
-import { Button, Input, Label, Alert } from '@medicore/ui';
+import { MedicoreMark } from '@/components/brand/medicore-logo';
 
 interface LoginFormValues {
   username: string;
@@ -43,231 +43,151 @@ export default function LoginPage() {
     }
   };
 
+  const field = (invalid: boolean) =>
+    `h-11 w-full rounded-[10px] border bg-white px-3.5 text-sm text-[#101828] outline-none transition placeholder:text-[#98A2B3] focus:border-blue-600 focus:ring-4 focus:ring-blue-100 ${invalid ? 'border-[#F04438]' : 'border-[#D0D5DD]'}`;
+  const label = 'mb-1.5 block text-[13px] font-semibold text-[#101828]';
+  const FEATURES = [
+    ['Batch-level stock', 'Expiry, low stock and valuation per batch.'],
+    ['Orders to delivery', 'Pending orders, processing and delivery challans.'],
+    ['Ledgers and accounts', 'Customer and vendor ledgers with a full general ledger.'],
+    ['Live and offline ready', 'Updates as people save, and works through weak connections.'],
+  ];
+
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 overflow-hidden">
-      {/* Animated gradient background */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-gradient-to-br from-indigo-50 via-white to-emerald-50" />
-
-        {/* Animated blob decorations */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-emerald-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000" />
-        <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-purple-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000" />
-      </div>
-
-      <div className="w-full max-w-md relative z-10">
-        {/* Header with logo and branding */}
-        <div className="mb-8 flex flex-col items-center gap-3 text-center animate-fade-in">
-          <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-shadow duration-300">
-            <Pill className="w-7 h-7 text-white" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 to-emerald-600 bg-clip-text text-transparent">
-              Medicore
-            </h1>
-            <p className="text-sm text-gray-600 mt-1">
-              Distribution management for your pharmacy
-            </p>
-          </div>
+    <div className="flex min-h-screen flex-wrap bg-white text-[#101828]">
+      {/* Sign-in form */}
+      <section className="flex min-w-0 flex-1 basis-[26rem] flex-col px-6 py-8 sm:px-14">
+        <div className="flex items-center gap-2.5">
+          <MedicoreMark size={34} />
+          <span className="text-lg font-bold tracking-tight">Medicore</span>
         </div>
 
-        {/* Glass morphism card */}
-        <div className="relative">
-          {/* Glassmorphism background */}
-          <div className="absolute inset-0 bg-white/40 backdrop-blur-xl rounded-3xl border border-white/20 shadow-xl" />
+        <div className="mc-up my-auto w-full max-w-[380px] self-center py-10">
+          <h1 className="text-[1.75rem] font-bold tracking-tight">Sign in to your workspace</h1>
+          <p className="mb-7 mt-2 text-[14.5px] text-[#667085]">Enter your details to manage stock, orders and the books.</p>
 
-          {/* Content */}
-          <div className="relative p-8 sm:p-10">
-            <form className="space-y-6" onSubmit={handleSubmit(onSubmit)} noValidate>
-              {/* Error Alert with animation */}
-              {loginError && (
-                <div className="animate-slide-down">
-                  <Alert variant="destructive" className="border-red-200 bg-red-50/50 backdrop-blur-sm">
-                    <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
-                    <span className="text-red-800">
-                      {loginError instanceof ApiError ? loginError.message : 'Unable to sign in'}
-                    </span>
-                  </Alert>
-                </div>
-              )}
-
-              {/* Username Field */}
-              <div className="space-y-2 animate-fade-in-delay-1">
-                <Label htmlFor="username" className="text-gray-700 font-medium text-sm">
-                  Username
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="username"
-                    type="text"
-                    autoComplete="username"
-                    placeholder="your.username"
-                    aria-invalid={!!errors.username}
-                    className={`w-full px-4 py-3 bg-white/50 backdrop-blur-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200 ${
-                      errors.username
-                        ? 'border-red-300 bg-red-50/50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                    {...register('username', { required: 'Username is required' })}
-                  />
-                </div>
-                {errors.username && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    {errors.username.message}
-                  </p>
-                )}
+          <form onSubmit={handleSubmit(onSubmit)} noValidate>
+            {loginError && (
+              <div role="alert" className="mb-[18px] flex items-start gap-2.5 rounded-[10px] border border-[#FECDCA] bg-[#FEF3F2] px-3.5 py-3 text-[13px] text-[#B42318]">
+                <AlertCircle className="mt-px size-4 shrink-0" />
+                {loginError instanceof ApiError ? loginError.message : 'Unable to sign in'}
               </div>
+            )}
 
-              {/* Organization code: only shown when the server says this account exists in several organizations */}
-              {needsOrganization && (
-                <div className="space-y-2">
-                  <Label htmlFor="organization" className="text-gray-700 font-medium text-sm">
-                    Organization code
-                  </Label>
-                  <Input
-                    id="organization"
-                    type="text"
-                    autoComplete="organization"
-                    placeholder="your-organization"
-                    className="w-full px-4 py-3 bg-white/50 backdrop-blur-sm border border-gray-200 rounded-xl"
-                    {...register('organization', { required: 'Organization code is required' })}
-                  />
-                  {errors.organization && (
-                    <p className="text-xs text-red-600">{errors.organization.message}</p>
-                  )}
-                </div>
-              )}
+            <label htmlFor="username" className={label}>Username</label>
+            <input
+              id="username"
+              type="text"
+              autoComplete="username"
+              placeholder="your.username"
+              aria-invalid={!!errors.username}
+              className={`${field(!!errors.username)} mb-1`}
+              {...register('username', { required: 'Username is required' })}
+            />
+            {errors.username && <p className="mb-2 flex items-center gap-1 text-xs text-[#B42318]"><AlertCircle className="size-3" />{errors.username.message}</p>}
+            <div className="mb-4" />
 
-              {/* Password Field */}
-              <div className="space-y-2 animate-fade-in-delay-2">
-                <Label htmlFor="password" className="text-gray-700 font-medium text-sm">
-                  Password
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    aria-invalid={!!errors.password}
-                    className={`w-full px-4 py-3 pr-12 bg-white/50 backdrop-blur-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200 ${
-                      errors.password
-                        ? 'border-red-300 bg-red-50/50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                    {...register('password', { required: 'Password is required' })}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 transition-colors"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                {errors.password && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
+            {/* Organization code: only shown when the server says this account exists in several organizations */}
+            {needsOrganization && (
+              <>
+                <label htmlFor="organization" className={label}>
+                  Organization code <span className="font-normal text-[#98A2B3]">(asked only when your username exists in several organizations)</span>
+                </label>
+                <input
+                  id="organization"
+                  type="text"
+                  autoComplete="organization"
+                  placeholder="your-organization"
+                  className={`${field(!!errors.organization)} mb-1`}
+                  {...register('organization', { required: 'Organization code is required' })}
+                />
+                {errors.organization && <p className="mb-2 text-xs text-[#B42318]">{errors.organization.message}</p>}
+                <div className="mb-4" />
+              </>
+            )}
 
-              {/* Submit Button */}
-              <Button
-                type="submit"
-                disabled={isLoggingIn}
-                className="w-full mt-8 py-3 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-semibold rounded-xl shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all duration-200 disabled:opacity-75 disabled:cursor-not-allowed flex items-center justify-center gap-2 animate-fade-in-delay-3"
+            <label htmlFor="password" className={label}>Password</label>
+            <div className="relative mb-1">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="••••••••"
+                aria-invalid={!!errors.password}
+                className={`${field(!!errors.password)} pr-12`}
+                {...register('password', { required: 'Password is required' })}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-1.5 top-1.5 flex size-8 items-center justify-center text-[#667085] hover:text-[#101828]"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                {isLoggingIn ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Signing in…
-                  </>
-                ) : (
-                  <>
-                    <span>Sign in</span>
-                    <CheckCircle2 className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </>
-                )}
-              </Button>
-            </form>
-
-            {/* Footer info */}
-            <div className="mt-6 pt-6 border-t border-gray-200/50 text-center animate-fade-in-delay-4">
-              <p className="text-xs text-gray-600">
-                Demo credentials:
-                <br />
-                <code className="text-gray-700 font-mono text-xs bg-gray-100/50 px-2 py-1 rounded inline-block mt-2">
-                  admin@gmail.com / admin
-                </code>
-              </p>
+                {showPassword ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+              </button>
             </div>
+            {errors.password && <p className="flex items-center gap-1 text-xs text-[#B42318]"><AlertCircle className="size-3" />{errors.password.message}</p>}
+            <div className="mb-5" />
+
+            <button
+              type="submit"
+              disabled={isLoggingIn}
+              className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] bg-blue-600 text-[14.5px] font-semibold text-white transition hover:bg-blue-700 disabled:opacity-75"
+            >
+              {isLoggingIn ? (
+                <>
+                  <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  Signing in…
+                </>
+              ) : (
+                'Sign in'
+              )}
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-[#EAECF0] pt-[18px] text-center text-[12.5px] text-[#667085]">
+            Demo credentials
+            <br />
+            <code className="mt-2 inline-block rounded-lg bg-[#F2F4F7] px-2.5 py-1 font-mono text-[12.5px] text-[#344054]">admin@gmail.com / admin</code>
           </div>
         </div>
 
-        {/* Bottom decorative element */}
-        <div className="mt-8 flex justify-center gap-2 animate-fade-in-delay-5">
-          <div className="w-2 h-2 rounded-full bg-indigo-400 opacity-50" />
-          <div className="w-2 h-2 rounded-full bg-emerald-400 opacity-50" />
-          <div className="w-2 h-2 rounded-full bg-purple-400 opacity-50" />
+        <div className="flex flex-wrap gap-4 text-xs text-[#98A2B3]">
+          <span>&copy; {new Date().getFullYear()} Medicore</span>
+          <span>Privacy</span>
+          <span>Terms</span>
+          <span>Status: all systems normal</span>
         </div>
-      </div>
+      </section>
 
-      {/* Global animations styles */}
-      <style jsx>{`
-        @keyframes blob {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-        }
-        @keyframes fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes slide-down {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-blob {
-          animation: blob 7s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-        .animate-fade-in {
-          animation: fade-in 0.6s ease-out;
-        }
-        .animate-fade-in-delay-1 {
-          animation: fade-in 0.6s ease-out 0.1s both;
-        }
-        .animate-fade-in-delay-2 {
-          animation: fade-in 0.6s ease-out 0.2s both;
-        }
-        .animate-fade-in-delay-3 {
-          animation: fade-in 0.6s ease-out 0.3s both;
-        }
-        .animate-fade-in-delay-4 {
-          animation: fade-in 0.6s ease-out 0.4s both;
-        }
-        .animate-fade-in-delay-5 {
-          animation: fade-in 0.6s ease-out 0.5s both;
-        }
-        .animate-slide-down {
-          animation: slide-down 0.4s ease-out;
-        }
-      `}</style>
+      {/* Brand panel */}
+      <section className="relative flex min-w-0 flex-1 basis-[32rem] flex-col justify-center gap-7 overflow-hidden bg-sidebar px-6 py-12 text-white sm:p-14">
+        <div aria-hidden className="absolute -right-[120px] -top-[120px] size-[420px] rounded-full opacity-50" style={{ background: 'radial-gradient(closest-side,var(--brand-600) 0%,transparent 70%)' }} />
+        <div className="relative max-w-[520px]">
+          <h2 className="text-[2.125rem] font-bold leading-[1.15] tracking-[-0.025em]">Every batch, every balance, in one reliable system.</h2>
+          <p className="mt-3.5 text-[15.5px] leading-relaxed text-[#A8B3C7]">
+            Sales, purchasing, batch-level stock, expiry, customer and vendor ledgers, and full accounting for pharmaceutical distributors.
+          </p>
+        </div>
+        <div className="relative grid max-w-[520px] grid-cols-1 gap-3 sm:grid-cols-2">
+          {FEATURES.map(([t, d]) => (
+            <div key={t} className="rounded-xl border border-[#1E2940] bg-[#111A2E] p-4">
+              <div className="text-sm font-semibold">{t}</div>
+              <div className="mt-1 text-[12.5px] leading-normal text-[#8A97B0]">{d}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mc-up relative max-w-[520px] rounded-xl bg-white p-[18px] text-[#101828]">
+          <div className="flex justify-between text-[12.5px] text-[#667085]">
+            <span>Today</span>
+            <span className="font-semibold text-[#067647]">+12% vs last month</span>
+          </div>
+          <div className="mb-2.5 mt-1 text-[1.75rem] font-bold">20,756</div>
+          <svg viewBox="0 0 400 50" width="100%" height="50" aria-hidden="true">
+            <path d="M0 40C40 38 60 20 90 22S150 5 190 14 250 38 290 26 350 8 400 12" fill="none" stroke="var(--brand-600)" strokeWidth="2.5" />
+          </svg>
+        </div>
+      </section>
     </div>
   );
 }

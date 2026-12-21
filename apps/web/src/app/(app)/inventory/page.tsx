@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 import { AlertCircle, Boxes, Plus } from 'lucide-react';
 import { DateRangeFilter } from '@/components/layout/stat-cards';
@@ -28,10 +29,11 @@ import { VendorPriceList } from '@/components/vendor-price-list';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
-import { BatchDetailDialog } from './components/batch-detail-dialog';
 import { expiryBadge } from './components/batch-detail-dialog';
-import { AdjustmentDialog } from './components/adjustment-dialog';
 import type { InventoryRollup } from '@medicore/shared-types';
+
+const BatchDetailDialog = dynamic(() => import('./components/batch-detail-dialog').then((m) => m.BatchDetailDialog));
+const AdjustmentDialog = dynamic(() => import('./components/adjustment-dialog').then((m) => m.AdjustmentDialog));
 
 
 type StockFilter = 'all' | 'in-stock' | 'low' | 'out' | 'expired' | 'expiring';
@@ -67,6 +69,8 @@ const matchesStockFilter = (r: InventoryRollup, filter: StockFilter, expiryDays:
       return true;
   }
 };
+
+const RUNWAY_COLORS = ['#F04438', '#F79009', '#FDB022', 'var(--brand-400)', 'var(--brand-500)', 'var(--brand-600)'];
 
 export default function InventoryPage() {
   const { has } = usePermissions();
@@ -230,11 +234,14 @@ export default function InventoryPage() {
         </Alert>
       )}
 
-      <DateRangeFilter from={range.from} to={range.to} onChange={setRange} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-[var(--shadow-sm)]">
+        <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
+        <p className="text-sm text-muted-foreground">With a From date the table adds opening, received and sold units</p>
+      </div>
 
       {!isLoading && rollup.length > 0 && (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-7">
             {[
               ...(
             range.from
@@ -262,7 +269,7 @@ export default function InventoryPage() {
                 { title: 'Stock value (trade)', value: report.summary.totalRetailValue, whole: true },
               ] : []),
             ].map((item) => (
-              <div key={item.title} className="rounded-md border p-3">
+              <div key={item.title} className="mc-stat">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{item.title}</p>
                 <p className="text-lg font-semibold">{'whole' in item ? wholeAmount(item.value) : item.value}</p>
                 {'hint' in item && item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
@@ -271,6 +278,49 @@ export default function InventoryPage() {
           </div>
           {dated && <p className="mb-4 text-sm text-muted-foreground">Stock is rebuilt from the stock movements. Expiry details only exist for today. Stock values are as of now.</p>}
         </>
+      )}
+
+      {report?.expiryRunway && !dated && (
+        <div className="mb-4 grid grid-cols-[minmax(0,1fr)] items-stretch gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="rounded-xl border bg-card p-5 shadow-[var(--shadow-sm)]">
+          <h2 className="text-[15px] font-semibold">Expiry runway</h2>
+          <p className="mb-4 text-[12.5px] text-muted-foreground">Units on hand by months to expiry</p>
+          <div className="flex h-[130px] items-end gap-2.5">
+            {report.expiryRunway.map((b, i) => {
+              const max = Math.max(1, ...report.expiryRunway.map((x) => x.quantity));
+              return (
+                <div key={b.label} className="flex flex-1 flex-col items-center gap-1.5">
+                  <span className="text-[11.5px] font-semibold tabular-nums text-muted-foreground">{b.quantity}</span>
+                  <div
+                    className="w-full rounded-t-md rounded-b-sm"
+                    style={{ height: `${Math.max(b.quantity > 0 ? 4 : 0, (b.quantity / max) * 80)}px`, background: RUNWAY_COLORS[i] }}
+                  />
+                  <span className="text-[11.5px] text-muted-foreground">{b.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="rounded-xl border bg-card p-5 shadow-[var(--shadow-sm)]">
+          <h2 className="mb-3 text-[15px] font-semibold">Stock by category</h2>
+          {(() => {
+            const cats = [...report.categoryBreakdown].sort((x, y) => y.totalQuantity - x.totalQuantity).slice(0, 6);
+            const max = Math.max(1, ...cats.map((c) => c.totalQuantity));
+            if (cats.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No stock yet</p>;
+            return cats.map((c) => (
+              <div key={c.categoryName} className="mb-2.5 last:mb-0">
+                <div className="flex justify-between text-[12.5px]">
+                  <span className="truncate pr-2">{c.categoryName}</span>
+                  <b className="font-semibold tabular-nums">{c.totalQuantity}</b>
+                </div>
+                <div className="mt-1 h-1.5 rounded-full bg-blue-50 dark:bg-blue-500/15">
+                  <div className="h-full rounded-full bg-blue-500" style={{ width: `${(c.totalQuantity / max) * 100}%` }} />
+                </div>
+              </div>
+            ));
+          })()}
+        </div>
+        </div>
       )}
 
       {isLoading ? (

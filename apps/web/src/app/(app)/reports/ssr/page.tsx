@@ -2,16 +2,11 @@
 
 import { toAfterFrom } from '@/lib/date-range';
 import { Suspense, useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import {
   Alert,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Input,
   FilterPanel,
 } from '@medicore/ui';
@@ -136,18 +131,11 @@ function SsrContent() {
         description="Secondary Sales Report: what was sold, by manufacturer, vendor and product."
         actions={
           has('ssr:export') && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" disabled={!report || rangeInvalid}>
-                  <Download className="size-4 sm:mr-2" /> <span className="max-sm:sr-only">Download Report</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => exportSsr(exportParams, 'xlsx', `ssr-${from}-to-${to}`)}>Excel (.xlsx)</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => exportSsr(exportParams, 'csv', `ssr-${from}-to-${to}`)}>CSV</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => exportSsr(exportParams, 'pdf', `ssr-${from}-to-${to}`)}>PDF</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <>
+              <Button variant="outline" onClick={() => window.print()}>Print</Button>
+              <Button variant="outline" disabled={!report || rangeInvalid} onClick={() => exportSsr(exportParams, 'pdf', `ssr-${from}-to-${to}`)}>Download PDF</Button>
+              <Button disabled={!report || rangeInvalid} onClick={() => exportSsr(exportParams, 'csv', `ssr-${from}-to-${to}`)}>Export CSV</Button>
+            </>
           )
         }
       />

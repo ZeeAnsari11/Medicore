@@ -31,6 +31,8 @@ interface BranchFormValues {
   code: string;
   address?: string;
   phone?: string;
+  email?: string;
+  licenseNumber?: string;
   isMain: boolean;
 }
 
@@ -49,6 +51,8 @@ export function BranchDialog({ open, mode, branch, onOpenChange }: BranchDialogP
       code: branch?.code ?? '',
       address: branch?.address ?? '',
       phone: branch?.phone ?? '',
+      email: branch?.email ?? '',
+      licenseNumber: branch?.licenseNumber ?? '',
       isMain: branch?.isMain ?? false,
     },
   });
@@ -60,6 +64,8 @@ export function BranchDialog({ open, mode, branch, onOpenChange }: BranchDialogP
         code: branch?.code ?? '',
         address: branch?.address ?? '',
         phone: branch?.phone ?? '',
+        email: branch?.email ?? '',
+        licenseNumber: branch?.licenseNumber ?? '',
         isMain: branch?.isMain ?? false,
       });
     }
@@ -74,6 +80,8 @@ export function BranchDialog({ open, mode, branch, onOpenChange }: BranchDialogP
       if (values.code !== branch.code) dto.code = values.code;
       if (values.address !== branch.address) dto.address = values.address;
       if (values.phone !== branch.phone) dto.phone = values.phone;
+      if (values.email !== (branch.email ?? '')) dto.email = values.email;
+      if (values.licenseNumber !== (branch.licenseNumber ?? '')) dto.licenseNumber = values.licenseNumber;
       if (values.isMain !== branch.isMain) dto.isMain = values.isMain;
       await update(branch.id, dto);
     }
@@ -129,6 +137,16 @@ export function BranchDialog({ open, mode, branch, onOpenChange }: BranchDialogP
           <div className="space-y-1.5">
             <Label htmlFor="phone">Phone</Label>
             <Input id="phone" placeholder="Optional" {...register('phone')} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" placeholder="Optional" {...register('email')} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="licenseNumber">License #</Label>
+            <Input id="licenseNumber" placeholder="Optional" {...register('licenseNumber')} />
           </div>
 
           <Controller

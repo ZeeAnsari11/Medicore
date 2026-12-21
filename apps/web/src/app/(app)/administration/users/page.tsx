@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Plus, AlertCircle, Copy, Check } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -11,7 +12,8 @@ import { Button, Alert, Dialog, DialogContent, DialogHeader, DialogTitle, Dialog
 import { useUsers } from '@/hooks/use-users';
 import { usePermissions } from '@/hooks/use-permissions';
 import { UsersTable } from './components/users-table';
-import { UserDialog } from './components/user-dialog';
+
+const UserDialog = dynamic(() => import('./components/user-dialog').then((m) => m.UserDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 

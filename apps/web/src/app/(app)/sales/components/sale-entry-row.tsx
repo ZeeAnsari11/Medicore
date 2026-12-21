@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Plus, Search } from 'lucide-react';
 import {
   Button,
   ComboboxWithCreate,
@@ -18,17 +19,21 @@ import { useLastSalePrices } from '@/hooks/use-sales';
 import { usePermissions } from '@/hooks/use-permissions';
 import { LastPriceHint } from '@/components/last-price-hint';
 import { ProductDialog } from '../../products/components/product-dialog';
-import type { Product } from '@medicore/shared-types';
+import type { Batch, Product } from '@medicore/shared-types';
 import {
   allocateAcrossBatches,
   eligibleBatches,
   lineTotal,
   restoreStock,
+  saleCost,
+  saleRate,
   splitPaidAndBonus,
   usedByBatch,
   withRemainingStock,
   type SaleLine,
+  type SaleRateMode,
 } from './sale-line-utils';
+import { useBranches } from '@/hooks/use-branches';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 import { dealerPriceFromCp } from '@medicore/shared-types';
 
@@ -109,6 +114,9 @@ export function SaleEntryRow({
   const focusBatchPending = useRef(false);
   const focusQtyAfterBatch = useRef(false);
   const [pickToken, setPickToken] = useState(0);
+  // The product search lives in the Items card header; this is where it is drawn once that header is on the page.
+  const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSearchSlot(document.getElementById('sale-product-search')), []);
 
   const product = products.find((p) => p.id === draft.productId);
   const { has, isAdmin } = usePermissions();
@@ -125,8 +133,13 @@ export function SaleEntryRow({
   const lastPrices = useLastSalePrices(customerId || null, draft.productId ? [draft.productId] : [], branchId);
   const lastPrice = lastPrices.get(draft.productId);
 
-  // The unit price always starts at TP. What the customer paid last time is shown under the field, never put in it.
-  const priceFor = () => product?.tp ?? 0;
+  // The branch's sale rate: Highest TP (default) or Batch Wise (each batch at its own TP, CP and DP). The unit price starts at it;
+  // what the customer paid last time is shown under the field, never put in it.
+  const { branches } = useBranches();
+  const rateMode: SaleRateMode = branches.find((b) => b.id === branchId)?.saleRateMode ?? 'HIGHEST_TP';
+  const selectedBatch = available.find((b) => b.id === batchId);
+  const priceForBatch = (batch?: Batch) => saleRate(rateMode, batch, available, product?.tp ?? 0);
+  const costNow = saleCost(rateMode, selectedBatch, product?.cp ?? 0);
 
   useEffect(() => focusId(editing ? IDS.quantity : IDS.product), [editing]);
 
@@ -139,11 +152,11 @@ export function SaleEntryRow({
   }, [pickToken, draft.productId, batchesLoading, available.length]);
 
   // Auto-filled until the user types a price.
-  const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceFor());
+  const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceForBatch(selectedBatch));
 
   // An order booker never sells below the dealer price (DP, CP + 6%); an admin, who lowers a confirmed order's price,
   // never below CP. The discounted price is what counts.
-  const minPrice = product ? (isAdmin ? roundPrice(product.cp) : dealerPriceFromCp(product.cp)) : 0;
+  const minPrice = product ? (isAdmin ? roundPrice(costNow) : dealerPriceFromCp(costNow)) : 0;
   const netPrice = (Number(unitPrice) || 0) * (1 - (Number(draft.discountPercent) || 0) / 100);
   const belowFloor = !!product && unitPrice !== '' && Math.round(netPrice * 100) < Math.round(minPrice * 100);
   // An order booker is always told the dealer price: it is the limit they work to. CP is only named to someone who may see prices.
@@ -212,7 +225,7 @@ export function SaleEntryRow({
       batchNumber: batch.batchNumber,
       quantity,
       bonus,
-      unitPrice: i === 0 || keepTypedPrice ? enteredPrice : priceFor(),
+      unitPrice: keepTypedPrice ? enteredPrice : priceForBatch(batch),
       discountPercent: draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
       taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
     }));
@@ -259,16 +272,74 @@ export function SaleEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[960px]:grid-cols-[2rem_minmax(7rem,2fr)_minmax(4.5rem,0.7fr)_minmax(10rem,1.6fr)_minmax(7.75rem,1.1fr)_4.5rem_3.75rem_5rem_3.75rem_3.75rem_minmax(5rem,max-content)_2.25rem]">
-        <div className="col-span-1 space-y-1 @min-[960px]:col-span-1">
+      <div><div className="grid grid-cols-12 items-start gap-x-3 gap-y-3">
+        <div className="hidden min-w-0 space-y-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
             {editing?.serial ?? lines.length + 1}
           </div>
         </div>
 
-        <div className="col-span-5 space-y-1 @min-[960px]:col-span-1">
-          <Label className="text-xs text-muted-foreground">Product</Label>
+        <div className="col-span-12 min-w-0 space-y-1">
+          {searchSlot ? (
+            <>
+              {createPortal(
+                <div className="relative">
+                  <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
+          <ComboboxWithCreate
+                    id={IDS.product}
+                    value={draft.productId}
+                    onChange={(id) => {
+                      applyProduct(id);
+                      focusBatchPending.current = true;
+                      setPickToken((t) => t + 1);
+                    }}
+                    onCloseAutoFocus={(e) => {
+                      // The effect above moves focus on; don't let the popover hand it back to the trigger.
+                      if (focusBatchPending.current) e.preventDefault();
+                    }}
+                    options={products.map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName }))}
+                    hintSearchLabel="Search by generic name"
+                    placeholder="Search product by name, barcode or generic"
+                    onCreateNew={() => setProductDialogOpen(true)}
+                    createLabel={() => 'Create new product'}
+                    className={`h-10 w-full pl-9 text-sm ${invalid('product') ? 'border-destructive' : ''}`}
+                  />
+                </div>,
+                searchSlot,
+              )}
+              {product ? (
+                <div className="flex items-start justify-between gap-4 rounded-lg bg-muted/40 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-[17px] font-bold leading-tight">
+                      {product.name}
+                      {product.packing && <span className="text-[13px] font-medium text-muted-foreground"> · {product.packing}</span>}
+                    </p>
+                    {product.genericName && <p className="mt-0.5 text-[12.5px] text-muted-foreground">Generic: {product.genericName}</p>}
+                    {canViewPrices && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {[
+                          ['TP', priceAmount(product.tp)],
+                          ['CP', priceAmount(product.cp)],
+                          ['DP', priceAmount(dealerPriceFromCp(product.cp))],
+                          ...(product.rp !== undefined ? [['RP', moneyAmount(product.rp)]] : []),
+                        ].map(([k, v]) => (
+                          <span key={k} className="rounded-full border bg-card px-2.5 py-0.5 text-[11.5px] font-semibold text-muted-foreground">
+                            {k} <b className="text-foreground">{v}</b>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <span className="whitespace-nowrap rounded-full bg-[#ECFDF3] px-2.5 py-1 text-xs font-semibold text-[#067647] dark:bg-emerald-500/15 dark:text-emerald-300">
+                    {totalAvailable} in stock
+                  </span>
+                </div>
+              ) : (
+                <p className="py-1 text-sm text-muted-foreground">Search a product above to begin.</p>
+              )}
+            </>
+          ) : (
           <ComboboxWithCreate
             id={IDS.product}
             value={draft.productId}
@@ -288,14 +359,15 @@ export function SaleEntryRow({
             createLabel={() => 'Create new product'}
             className={`h-9 text-sm ${invalid('product') ? 'border-destructive' : ''}`}
           />
-          {canViewPrices && product && (
+          )}
+          {!searchSlot && canViewPrices && product && (
             <p className="text-xs font-semibold leading-tight text-foreground">
-              TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}
+              TP {priceAmount(priceForBatch(selectedBatch))} · CP {priceAmount(costNow)} · DP {priceAmount(dealerPriceFromCp(costNow))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}
             </p>
           )}
         </div>
 
-        <div className="col-span-3 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-4 @md:col-span-2 min-w-0 space-y-1">
           <Label htmlFor="sale-entry-packing" className="text-xs text-muted-foreground">Packing</Label>
           {/* Filled in from the product; not editable. */}
           <Input
@@ -308,7 +380,7 @@ export function SaleEntryRow({
           />
         </div>
 
-        <div className="col-span-6 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-8 @md:col-span-5 min-w-0 space-y-1">
           <Label className="text-xs text-muted-foreground">Batch #</Label>
           <Select
             value={batchId}
@@ -348,7 +420,7 @@ export function SaleEntryRow({
           </Select>
         </div>
 
-        <div className="col-span-6 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-12 @md:col-span-5 min-w-0 space-y-1">
           <Label className="text-xs text-muted-foreground">Expiry</Label>
           {/* Same selection as Batch #: picking an expiry picks that batch and vice versa. */}
           <Select
@@ -379,7 +451,7 @@ export function SaleEntryRow({
           </Select>
         </div>
 
-        <div className="col-span-3 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-4 @md:col-span-2 min-w-0 space-y-1">
           <Label htmlFor={IDS.quantity} className="text-xs text-muted-foreground">Qty</Label>
           <Input
             id={IDS.quantity}
@@ -397,7 +469,7 @@ export function SaleEntryRow({
           )}
         </div>
 
-        <div className="col-span-3 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-4 @md:col-span-2 min-w-0 space-y-1">
           <Label htmlFor={IDS.bonusQuantity} className="text-xs text-muted-foreground">Bonus</Label>
           <Input
             id={IDS.bonusQuantity}
@@ -413,7 +485,7 @@ export function SaleEntryRow({
           <p className="text-[11px] leading-tight text-muted-foreground">Free units</p>
         </div>
 
-        <div className="col-span-3 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-4 @md:col-span-2 min-w-0 space-y-1">
           <Label htmlFor={IDS.unitPrice} className="text-xs text-muted-foreground">Unit price</Label>
           <Input
             id={IDS.unitPrice}
@@ -439,7 +511,7 @@ export function SaleEntryRow({
           />
         </div>
 
-        <div className="col-span-3 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-4 @md:col-span-2 min-w-0 space-y-1">
           <Label htmlFor={IDS.discountPercent} className="text-xs text-muted-foreground">Disc %</Label>
           <Input
             id={IDS.discountPercent}
@@ -454,7 +526,7 @@ export function SaleEntryRow({
           />
         </div>
 
-        <div className="col-span-3 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-4 @md:col-span-2 min-w-0 space-y-1">
           <Label htmlFor={IDS.taxPercent} className="text-xs text-muted-foreground">Tax %</Label>
           <Input
             id={IDS.taxPercent}
@@ -469,18 +541,19 @@ export function SaleEntryRow({
           />
         </div>
 
-        <div className="col-span-4 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-6 @md:col-span-1 min-w-0 space-y-1">
           <Label className="text-xs text-muted-foreground">Total</Label>
           <div className="flex h-9 items-center whitespace-nowrap text-sm font-medium tabular-nums">{moneyAmount(preview)}</div>
         </div>
 
-        <div className="col-span-2 space-y-1 @min-[960px]:col-span-1">
+        <div className="col-span-6 @md:col-span-1 min-w-0 space-y-1">
           <Label className="invisible text-xs">Add</Label>
           {/* Just the +, so the room goes to the product name. */}
           <Button type="button" size="icon" className="size-9" aria-label={editing ? 'Update line' : 'Add line'} title={editing ? 'Update line' : 'Add line'} onClick={commit}>
             <Plus className="h-4 w-4" />
           </Button>
         </div>
+      </div>
       </div>
 
       {attempted && messages.length > 0 && (

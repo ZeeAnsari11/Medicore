@@ -4,9 +4,9 @@ import { moneyAmount, wholeAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Plus } from 'lucide-react';
+import { AlertCircle, Plus, Search } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
-import { DateRangeFilter, StatCards, inDateRange } from '@/components/layout/stat-cards';
+import { StatCards, inDateRange } from '@/components/layout/stat-cards';
 import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
 import {
@@ -14,6 +14,12 @@ import {
   Badge,
   Button,
   DataTable,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   type ColumnDef,
 } from '@medicore/ui';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -52,7 +58,25 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
 
   const { payments: allPayments, isLoading, error } = usePayments(selectedBranchId, partyType);
   const [range, setRange] = useState({ from: '', to: '' });
-  const payments = useMemo(() => allPayments.filter((p) => inDateRange(p.paymentDate, range.from, range.to)), [allPayments, range]);
+  const [search, setSearch] = useState('');
+  const [partyId, setPartyId] = useState('');
+  const parties = useMemo(
+    () => [...new Map(allPayments.map((p) => [p.partyId, p.partyName ?? ''])).entries()].filter(([, n]) => n).sort((a, b) => a[1].localeCompare(b[1])),
+    [allPayments],
+  );
+  const payments = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allPayments.filter(
+      (p) =>
+        inDateRange(p.paymentDate, range.from, range.to) &&
+        (!partyId || p.partyId === partyId) &&
+        (!q ||
+          [p.paymentNumber, p.partyName, p.displayReference, p.notes, p.accountName, p.method, ...p.allocations.map((a) => a.invoiceNumber)].some(
+            (v) => v !== undefined && v !== null && String(v).toLowerCase().includes(q),
+          )),
+    );
+  }, [allPayments, range, search, partyId]);
+  const filtersOn = !!(search || partyId || range.from || range.to);
 
   // What is on screen (the date range applied), voided entries marked.
   const shown = useShownRows(payments);
@@ -210,7 +234,45 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
         </Alert>
       )}
 
-      <DateRangeFilter from={range.from} to={range.to} onChange={setRange} />
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-[var(--shadow-sm)]">
+        <div className="relative w-full sm:w-60">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 pl-9" />
+        </div>
+        <Select value={partyId || '__all__'} onValueChange={(v) => setPartyId(v === '__all__' ? '' : v)}>
+          <SelectTrigger className="w-full sm:w-44" aria-label={isReceipts ? 'Customer' : 'Vendor'}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">{isReceipts ? 'All customers' : 'All vendors'}</SelectItem>
+            {parties.map(([id, name]) => (
+              <SelectItem key={id} value={id}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <label className="flex w-full items-center gap-2 text-sm text-muted-foreground sm:w-auto">
+          From
+          <Input type="date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} className="flex-1 sm:w-40 sm:flex-none" />
+        </label>
+        <label className="flex w-full items-center gap-2 text-sm text-muted-foreground sm:w-auto">
+          To
+          <Input type="date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} className="flex-1 sm:w-40 sm:flex-none" />
+        </label>
+        <Button
+          variant="outline"
+          className="h-10 w-full font-semibold sm:ml-auto sm:w-auto text-muted-foreground disabled:opacity-100"
+          disabled={!filtersOn}
+          onClick={() => {
+            setSearch('');
+            setPartyId('');
+            setRange({ from: '', to: '' });
+          }}
+        >
+          Clear filters
+        </Button>
+      </div>
 
       {!isLoading && (
         <StatCards
@@ -231,6 +293,8 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
         </div>
       ) : (
         <DataTable
+          hideSearch
+          hideClearFilters
           defaultHiddenColumns={['status']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
