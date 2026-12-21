@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, FileSpreadsheet, Printer } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, Printer } from 'lucide-react';
 import {
   Button,
   DropdownMenu,
@@ -14,10 +14,13 @@ import { useBranches } from '@/hooks/use-branches';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { moneyAmount } from '@/lib/whole-amount';
 import { apiFetch } from '@/lib/api-client';
+import { getTheme, storedThemeId } from '@/lib/themes';
 
 type Cell = string | number | null | undefined;
 
 interface ReportButtonProps {
+  /** Show Print, Download PDF and Export CSV as three buttons instead of one menu. */
+  split?: boolean;
   /** Heading of the printed report and the base of the file name. */
   title: string;
   /** One object per row; the keys of the first row are the column headings. */
@@ -75,6 +78,10 @@ function printReport(
   groupBy?: string[],
   totalColumns?: string[],
 ) {
+  // Downloaded PDFs follow the chosen theme; the default theme keeps the original black-and-grey look.
+  const theme = getTheme(storedThemeId());
+  const [c50, , c200, , , , c600, , c800] = theme.scale;
+  const accent = theme.id === 'indigo' ? { rule: '#000', head: '#f3f4f6', headText: '#111', box: '#ccc', sub: '#999' } : { rule: c600, head: c50, headText: c800, box: c200, sub: c600 };
   const printDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-');
   const heads = Object.keys(rows[0] ?? {}).filter((h) => !groupBy?.includes(h));
   const numeric = (v: Cell) => typeof v === 'number' || (typeof v === 'string' && /^-?[\d,]+(\.\d+)?%?$/.test(v.trim()));
@@ -117,19 +124,19 @@ function printReport(
     body{font:12px/1.4 system-ui,sans-serif;margin:12px 24px 24px;color:#111}
     /* Logo top-left, the name and title centred in the space left of it (mirrored on the right so they stay centred). */
     .hd{display:grid;grid-template-columns:130px 1fr 130px;align-items:center;margin-bottom:8px}.hd img{max-width:130px;max-height:64px;object-fit:contain;justify-self:start}
-    .biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:2px 0 0}
-    .meta{display:flex;justify-content:space-between;gap:24px;font-size:13px;padding-bottom:8px;border-bottom:3px solid #000;margin-bottom:14px}
+    .biz{text-align:center;font-size:26px;margin:0;color:${accent.rule}}.ttl{text-align:center;font-size:18px;margin:2px 0 0}
+    .meta{display:flex;justify-content:space-between;gap:24px;font-size:13px;padding-bottom:8px;border-bottom:3px solid ${accent.rule};margin-bottom:14px}
     .meta .r{text-align:right}
     @page{size:A4;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:10px;color:#555}}
     /* Pinned to the bottom of every printed page (a fixed element repeats per page in every browser). */
     .pf{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:16px;border-top:1px solid #999;padding-top:4px;font-size:10px;color:#333;background:#fff}
     .pf span:last-child{min-width:70px}
-    .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:12px}.sum div{border:1px solid #ccc;border-radius:4px;padding:6px 10px}
+    .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:12px}.sum div{border:1px solid ${accent.box};border-radius:4px;padding:6px 10px}
     .sum b{display:block;font-size:14px}.sum span{font-size:10px;text-transform:uppercase;color:#555}
     table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}
-    .gh0 td{font-weight:700;font-size:13px;text-transform:uppercase;padding-top:12px;border-bottom:1px solid #999}.gh1 td{font-weight:700;padding-top:8px;padding-left:16px}.gs td{font-weight:700;border-top:1px solid #999}
-    tfoot td{font-weight:700;border-top:2px solid #999;border-bottom:none}
-    th{background:#f3f4f6;font-size:11px}td.n,th.n{text-align:right;padding-left:18px}tr{break-inside:avoid}thead{display:table-header-group}
+    .gh0 td{font-weight:700;font-size:13px;text-transform:uppercase;padding-top:12px;border-bottom:1px solid ${accent.sub}}.gh1 td{font-weight:700;padding-top:8px;padding-left:16px}.gs td{font-weight:700;border-top:1px solid ${accent.sub}}
+    tfoot td{font-weight:700;border-top:2px solid ${accent.sub};border-bottom:none}
+    th{background:${accent.head};color:${accent.headText};font-size:11px}td.n,th.n{text-align:right;padding-left:18px}tr{break-inside:avoid}thead{display:table-header-group}
     .foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:4mm 10mm 18mm}}
   </style></head><body>
     <div class="hd"><div>${header.logo ? `<img src="${esc(header.logo)}" alt="">` : ''}</div><div><h1 class="biz">${esc(header.business)}</h1>
@@ -149,7 +156,7 @@ function printReport(
 }
 
 /** "Download Report": the rows as an Excel/CSV file or a printable PDF. */
-export function ReportButton({ title, rows, subtitle, info, summary, disabled, getRows, totalColumns, groupBy }: ReportButtonProps) {
+export function ReportButton({ title, rows, subtitle, info, summary, disabled, getRows, totalColumns, groupBy, split }: ReportButtonProps) {
   const { user } = useAuth();
   const { branches } = useBranches();
   const { branchId } = useBranchFilter();
@@ -180,12 +187,21 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
     };
     printReport(win, title, header, typeof summary === 'function' ? summary(data) : summary, data, totalsRow(data, totalColumns), groupBy, totalColumns);
   };
+  if (split) {
+    return (
+      <>
+        <Button variant="outline" onClick={() => window.print()}>Print</Button>
+        <Button variant="outline" disabled={disabled} onClick={toPdf}>Download PDF</Button>
+        <Button disabled={disabled} onClick={toCsv}>Export CSV</Button>
+      </>
+    );
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" disabled={disabled || (!getRows && rows.length === 0)}>
-          <Download className="h-4 w-4 sm:mr-2" />
-          <span className="max-sm:sr-only">Download Report</span>
+          Download report
+          <ChevronDown className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

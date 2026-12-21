@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Plus, AlertCircle } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -11,7 +12,8 @@ import { Button, Alert } from '@medicore/ui';
 import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { BranchesTable } from './components/branches-table';
-import { BranchDialog } from './components/branch-dialog';
+
+const BranchDialog = dynamic(() => import('./components/branch-dialog').then((m) => m.BranchDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 

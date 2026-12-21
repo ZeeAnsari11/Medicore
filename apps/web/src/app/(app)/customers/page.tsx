@@ -1,52 +1,57 @@
 'use client';
 
-import { wholeAmount } from '@/lib/whole-amount';
-import { useCallback, useMemo, useState } from 'react';
-import { AlertCircle, MoreHorizontal, Plus, Trash2, Users } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Plus, AlertCircle, Users, Search } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
-import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import {
-  Alert,
-  Badge,
-  Button,
-  Checkbox,
-  DataTable,
-  Input,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  toast,
-  type ColumnDef,
-} from '@medicore/ui';
+import { Alert, Button, Input, Switch, toast } from '@medicore/ui';
+import { DateRangeFilter, StatBox } from '@/components/layout/stat-cards';
+import { LedgerTable } from '@/components/ledger/ledger-table';
+import { defaultRange } from '@/components/ledger/ledger-filters';
+import { MultiSelect } from '@/components/ssr/multi-select';
 import { useCustomers } from '@/hooks/use-customers';
 import { useLocations } from '@/hooks/use-locations';
-import { useBranches } from '@/hooks/use-branches';
-import { useRouter } from 'next/navigation';
+import { usePartyBalances, usePartyLedger, useLedgerExport } from '@/hooks/use-ledgers';
+import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ApiError } from '@/lib/api-client';
-import { MultiSelect } from '@/components/ssr/multi-select';
-import { CustomerDialog } from './components/customer-dialog';
+import { avatarColor } from '@/lib/avatar-color';
+import { wholeAmount } from '@/lib/whole-amount';
 import type { Customer } from '@medicore/shared-types';
+
+const CustomerDialog = dynamic(() => import('./components/customer-dialog').then((m) => m.CustomerDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
+
 export default function CustomersPage() {
-  // Balances as they stood at the end of this day (empty: today).
-  const [asOf, setAsOf] = useState('');
-  const [search, setSearch] = useState('');
-  const { customers, isLoading, error, delete: deleteCustomer, isDeleting } = useCustomers(undefined, undefined, asOf || undefined);
-  const router = useRouter();
   const { has } = usePermissions();
-  const [dialogMode, setDialogMode] = useState<DialogMode>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const locations = useLocations();
-  const { branches } = useBranches();
+  const branchId = useBranchFilter().branchId;
+  const [search, setSearch] = useState('');
+  const [range, setRange] = useState({ from: '', to: '' });
+  const [hasBalance, setHasBalance] = useState(false);
   const [cities, setCities] = useState<string[]>([]);
   const [territories, setTerritories] = useState<string[]>([]);
+  const { customers, isLoading, error, delete: deleteCustomer, isDeleting } = useCustomers(undefined, undefined, range.to || undefined);
+  const locations = useLocations();
+  const { balances } = usePartyBalances(
+    'customers',
+    { branchId: branchId || undefined, from: range.from || undefined, to: range.to || undefined, sortBy: 'name', sortDir: 'asc', page: 1, limit: 200 },
+    true,
+  );
+  const balanceById = useMemo(() => new Map((balances?.items ?? []).map((b) => [b.partyId, b])), [balances]);
+  const balanceOf = useCallback((c: Customer) => balanceById.get(c.id)?.balance ?? c.outstandingBalance ?? 0, [balanceById]);
 
   const distinct = (pick: (c: Customer) => string | undefined) =>
     [...new Set(customers.map((c) => pick(c)?.trim()).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
@@ -61,158 +66,86 @@ export default function CustomersPage() {
     () => merged(locations.territories.filter((t) => t.isActive).map((t) => t.name), distinct((c) => c.territory)),
     [customers, locations.territories], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return customers.filter(
-      (c) =>
-        (cities.length === 0 || cities.includes(c.city?.trim() ?? '')) &&
-        (territories.length === 0 || territories.includes(c.territory?.trim() ?? '')) &&
-        (!q ||
-          [c.name, c.code, c.phone, c.address, c.city, c.territory, c.customerNumber]
-            .some((v) => v !== undefined && v !== null && String(v).toLowerCase().includes(q))),
-    );
-  }, [customers, cities, territories, search]);
-  const shown = useShownRows(visible);
-  // Ticked customers: the report carries only these (none ticked means every customer shown).
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const toggleTick = useCallback(
-    (id: string) =>
-      setTicked((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      }),
-    [],
-  );
-  const reportRows = ticked.size > 0 ? shown.rows.filter((c) => ticked.has(c.id)) : shown.rows;
-  const boxes = [
-    ['Customers', String(shown.rows.length)],
-    ['Total sold', wholeAmount(shown.rows.reduce((n, c) => n + (c.totalSold ?? 0), 0))],
-    ['Received', wholeAmount(shown.rows.reduce((n, c) => n + (c.totalReceived ?? 0), 0))],
-    ['Receivable', wholeAmount(shown.rows.reduce((n, c) => n + Math.max(c.outstandingBalance ?? 0, 0), 0))],
-  ];
+    return customers
+      .filter(
+        (c) =>
+          (cities.length === 0 || cities.includes(c.city?.trim() ?? '')) &&
+          (territories.length === 0 || territories.includes(c.territory?.trim() ?? '')) &&
+          (!q ||
+            [c.name, c.code, c.phone, c.address, c.city, c.territory, c.customerNumber].some(
+              (v) => v !== undefined && v !== null && String(v).toLowerCase().includes(q),
+            )),
+      )
+      .filter((c) => !hasBalance || Math.abs(balanceOf(c)) >= 0.5)
+      .sort((a, b) => balanceOf(b) - balanceOf(a));
+  }, [customers, cities, territories, search, hasBalance, balanceOf]);
 
-  const selected = selectedId ? customers.find((c) => c.id === selectedId) : undefined;
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const selected = visible.find((c) => c.id === pickedId) ?? visible[0];
 
-  const handleOpenCreate = () => {
-    setSelectedId(null);
-    setDialogMode('create');
-  };
+  const [dialogMode, setDialogMode] = useState<DialogMode>(null);
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerLimit, setLedgerLimit] = useState(50);
+  useEffect(() => setLedgerPage(1), [selected?.id, range.from, range.to]);
+  const def = defaultRange();
+  const from = range.from || def.from;
+  const to = range.to || def.to;
+  const { ledger, isFetching } = usePartyLedger('customers', selected?.id ?? null, {
+    branchId: branchId || undefined,
+    from,
+    to,
+    page: ledgerPage,
+    limit: ledgerLimit,
+  });
+  const { exportLedger, exportQuery } = useLedgerExport();
+  const exportPath = selected
+    ? `/accounting/customers/${selected.id}/ledger/export?${exportQuery({ branchId: branchId || undefined, from, to })}`
+    : '';
+  const canExport = has('acc_customer_ledger:export');
 
-  const handleOpenEdit = (id: string) => {
-    setSelectedId(id);
-    setDialogMode('edit');
-  };
-
-  const handleDelete = useCallback(async (id: string) => {
-    if (confirm('Delete this customer?')) {
-      try {
-        await deleteCustomer(id);
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 409) {
-          toast.error(err.message);
-        }
-      }
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this customer?')) return;
+    try {
+      await deleteCustomer(id);
+      setPickedId(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) toast.error(err.message);
     }
-  }, [deleteCustomer]);
+  };
 
-  const columns = useMemo<ColumnDef<Customer>[]>(
-    () => [
-      {
-        id: 'select',
-        header: '',
-        enableSorting: false,
-        cell: ({ row }) => (
-          <div onClick={(e) => e.stopPropagation()}>
-            <Checkbox
-              aria-label={`Include ${row.original.name} in the report`}
-              checked={ticked.has(row.original.id)}
-              onCheckedChange={() => toggleTick(row.original.id)}
-            />
-          </div>
-        ),
-      },
-      { id: 'customerNumber', header: 'ID', accessorFn: (c) => c.customerNumber ?? 0, cell: ({ getValue }) => (getValue() as number) || '—' },
-      { accessorKey: 'name', header: 'Name' },
-      { id: 'branch', header: 'Branch', accessorFn: (c) => branches.find((b) => b.id === c.branchId)?.name ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
-      { id: 'code', header: 'Code', accessorFn: (c) => c.code ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
-      {
-        id: 'contact',
-        header: 'Contact',
-        cell: ({ row }) => row.original.phone || '—',
-      },
-      { id: 'address', header: 'Address', accessorFn: (c) => c.address ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
-      { id: 'territory', header: 'Territory', accessorFn: (c) => c.territory ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
-      { id: 'city', header: 'City', accessorFn: (c) => c.city ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
-      {
-        accessorKey: 'outstandingBalance',
-        header: 'Outstanding',
-        cell: ({ getValue }) => {
-          const due = (getValue() as number | undefined) ?? 0;
-          return due > 0.01 ? <Badge variant="warning">{wholeAmount(due)}</Badge> : wholeAmount(due);
-        },
-      },
-      {
-        id: 'actions',
-        header: '',
-        cell: ({ row }) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="p-1 hover:bg-muted rounded">
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => handleOpenEdit(row.original.id)} disabled={!has('customers:update') || row.original.isWalkIn}>
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => router.push(`/accounting/customer-ledger?view=ledger&party=${row.original.id}`)}
-                disabled={!has('acc_customer_ledger:read')}
-              >
-                View ledger
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleDelete(row.original.id)}
-                disabled={!has('customers:delete') || isDeleting || row.original.isWalkIn}
-                className="text-destructive"
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ),
-      },
-    ],
-    [has, isDeleting, handleDelete, branches, ticked, toggleTick],
-  );
+  const s = balances?.summary;
+  const closing = ledger?.closingBalance ?? 0;
+  const place = (c: Customer) => [c.city, c.territory].filter(Boolean).join(' · ');
 
   return (
     <PageAccessGuard requires="customers:read">
       <PageHeader
-        report={<ReportButton
-          title="Customer Balances"
-          subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined}
-          info={[`City: ${cities.length ? cities.join(', ') : 'All'}`, `Territory: ${territories.length ? territories.join(', ') : 'All'}`]}
-          totalColumns={['Balance']}
-          groupBy={['City', 'Territory']}
-          rows={reportRows.map((c) => ({
-            'A/C Code': c.code ?? c.customerNumber ?? '',
-            Description: c.name,
-            Address: c.address ?? '',
-            Phone: c.phone ?? '',
-            'Last Sale': c.lastSaleNumber ?? '',
-            Balance: wholeAmount(c.outstandingBalance ?? 0),
-            City: c.city ?? '',
-            Territory: c.territory ?? '',
-          }))}
-        />}
+        report={
+          <ReportButton
+            title="Customer Balances"
+            subtitle={range.to ? `As of ${range.to.split('-').reverse().join('/')}` : undefined}
+            info={[`City: ${cities.length ? cities.join(', ') : 'All'}`, `Territory: ${territories.length ? territories.join(', ') : 'All'}`]}
+            totalColumns={['Balance']}
+            groupBy={['City', 'Territory']}
+            rows={visible.map((c) => ({
+              'A/C Code': c.code ?? c.customerNumber ?? '',
+              Description: c.name,
+              Address: c.address ?? '',
+              Phone: c.phone ?? '',
+              'Last Sale': c.lastSaleNumber ?? '',
+              Balance: wholeAmount(balanceOf(c)),
+              City: c.city ?? '',
+              Territory: c.territory ?? '',
+            }))}
+          />
+        }
         title="Customers"
-        description="Customer records and outstanding balances"
+        description={`${customers.length} customers. Select one to read the ledger.`}
         actions={
-          <Button onClick={handleOpenCreate} disabled={!has('customers:create')}>
+          <Button onClick={() => setDialogMode('create')} disabled={!has('customers:create')}>
             <Plus className="mr-2 h-4 w-4" />
             New Customer
           </Button>
@@ -234,71 +167,156 @@ export default function CustomersPage() {
         <EmptyState icon={Users} title="No customers yet" description="Add a customer to start recording sales" />
       ) : (
         <>
-        <DataTable
-          rowsPerPageInline
-          hideClearFilters
-          search={{ value: search, onChange: setSearch }}
-          belowFilters={
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-              {boxes.map(([label, value]) => (
-                <div key={label} className="rounded-md border p-3">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-                  <p className="text-lg font-semibold">{value}</p>
-                </div>
-              ))}
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-[var(--shadow-sm)]">
+            <div className="relative w-full sm:w-60">
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder="Search by name" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 pl-9" />
             </div>
-          }
-          defaultHiddenColumns={['code']}
-          onFilteredRowsChange={shown.onFilteredRowsChange}
-          columns={columns}
-          data={visible}
-          toolbar={
-            <div className="flex flex-wrap gap-2">
-              <MultiSelect label="City" allLabel="All cities" options={cityOptions} value={cities} onChange={setCities} />
-              <MultiSelect label="Territory" allLabel="All territories" options={territoryOptions} value={territories} onChange={setTerritories} />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={search === '' && cities.length === 0 && territories.length === 0 && !asOf}
-                onClick={() => {
-                  setSearch('');
-                  setCities([]);
-                  setTerritories([]);
-                  setAsOf('');
-                }}
-              >
-                Clear filters
-              </Button>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Balance as of</span>
-                <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label="Balance as of date" />
+            <MultiSelect label="City" allLabel="All cities" options={cityOptions} value={cities} onChange={setCities} />
+            <MultiSelect label="Territory" allLabel="All territories" options={territoryOptions} value={territories} onChange={setTerritories} />
+            <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
+            <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <Switch checked={hasBalance} onCheckedChange={setHasBalance} />
+              Has balance only
+            </label>
+          </div>
+
+          {s && (
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
+              <StatBox dark item={{ title: 'Opening balance', value: s.openingBalance, whole: true }} />
+              <StatBox item={{ title: 'Total invoiced', value: s.billed, whole: true }} />
+              <StatBox item={{ title: 'Total received', value: s.settled, whole: true }} />
+              <StatBox item={{ title: 'Total returns', value: s.returns, whole: true }} />
+              <StatBox item={{ title: 'Advance', value: balances?.totals?.advanceTotal ?? 0, whole: true }} />
+              <StatBox item={{ title: 'Closing receivable', value: s.closingBalance, whole: true, hint: 'Customers owe you' }} />
+            </div>
+          )}
+
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
+            <div className="space-y-2">
+              {visible.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No customers match.</p>}
+              {visible.map((c) => {
+                const bal = balanceOf(c);
+                const on = c.id === selected?.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setPickedId(c.id);
+                      // On phones the details sit below the list, so bring them into view.
+                      if (window.matchMedia('(max-width: 1023px)').matches) setTimeout(() => document.getElementById('party-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left shadow-[var(--shadow-sm)] transition-colors ${on ? 'border-blue-400 bg-blue-50 dark:bg-blue-500/10' : 'bg-card hover:bg-muted/40'}`}
+                  >
+                    <span
+                      className="flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-blue-900"
+                      style={{ background: avatarColor(c.name) }}
+                    >
+                      {initials(c.name)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{c.name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{place(c) || c.address || '—'}</span>
+                    </span>
+                    <span className="text-right">
+                      <b className="block font-bold tabular-nums">{wholeAmount(bal)}</b>
+                      <span className={`text-xs font-semibold ${bal > 0.5 ? 'text-[#B54708]' : bal < -0.5 ? 'text-[#175CD3]' : 'text-[#067647]'}`}>
+                        {bal > 0.5 ? 'Open' : bal < -0.5 ? 'Advance' : 'Settled'}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selected && (
+              <div className="space-y-4">
+                <section id="party-detail" className="scroll-mt-16 rounded-xl border bg-card p-5 shadow-[var(--shadow-sm)]">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[1.75rem] font-bold leading-tight tracking-tight">{selected.name}</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {[place(selected), selected.phone, selected.address].filter(Boolean).join(' · ') || 'No contact details'}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{closing < 0 ? 'Advance' : 'Receivable'}</p>
+                      <p className="text-[2rem] font-bold leading-none tabular-nums">{wholeAmount(Math.abs(closing))}</p>
+                    </div>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <Button variant="outline" disabled={!has('customers:update') || selected.isWalkIn} onClick={() => setDialogMode('edit')}>
+                      Edit details
+                    </Button>
+                    {canExport && (
+                      <>
+                        <Button variant="outline" onClick={() => exportLedger(exportPath, 'statement', `${selected.name}-statement.pdf`)}>
+                          Print statement
+                        </Button>
+                        <Button variant="outline" onClick={() => exportLedger(exportPath, 'csv', `${selected.name}-ledger.csv`)}>
+                          Export CSV
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="outline"
+                      className="text-[#B42318]"
+                      disabled={!has('customers:delete') || isDeleting || selected.isWalkIn}
+                      onClick={() => handleDelete(selected.id)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </section>
+
+                <section className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-sm)]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-4">
+                    <h2 className="text-[15px] font-semibold">Ledger</h2>
+                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                      <p className="text-[12.5px] text-muted-foreground">Invoices, payments, advances, returns and voids from posted entries</p>
+                      {has('acc_customer_ledger:read') && (
+                        <Link
+                          href={`/accounting/customer-ledger?view=ledger&party=${selected.id}&from=${range.from || '2000-01-01'}&to=${range.to || new Date().toLocaleDateString('en-CA')}`}
+                          className="whitespace-nowrap text-[13px] font-semibold text-primary hover:underline"
+                        >
+                          View full ledger
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                  {ledger ? (
+                    <LedgerTable
+                      variant="party"
+                      partyKind="customers"
+                      ledger={ledger}
+                      closingLabel={`Closing balance — ${closing >= 0 ? 'customer owes you' : 'credit / advance with you'}`}
+                      isFetching={isFetching}
+                      onPageChange={setLedgerPage}
+                      onLimitChange={(l) => {
+                        setLedgerLimit(l);
+                        setLedgerPage(1);
+                      }}
+                    />
+                  ) : (
+                    <div className="flex h-40 items-center justify-center">
+                      <div className="size-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />
+                    </div>
+                  )}
+                </section>
               </div>
-            </div>
-          }
-          filtersActive={cities.length > 0 || territories.length > 0 || !!asOf}
-          onClearFilters={() => {
-            setCities([]);
-            setTerritories([]);
-            setAsOf('');
-          }}
-          searchPlaceholder="Search customers..."
-          onRowClick={(row) => has('customers:update') && !row.isWalkIn && handleOpenEdit(row.id)}
-        />
+            )}
+          </div>
         </>
       )}
 
       {dialogMode && (
         <CustomerDialog
-          key={selectedId ?? 'new'}
+          key={dialogMode === 'edit' ? (selected?.id ?? 'new') : 'new'}
           open={dialogMode !== null}
           mode={dialogMode}
-          customer={selected}
-          onOpenChange={(open) => {
-            if (!open) {
-              setDialogMode(null);
-              setSelectedId(null);
-            }
-          }}
+          customer={dialogMode === 'edit' ? selected : undefined}
+          onOpenChange={(open) => !open && setDialogMode(null)}
         />
       )}
     </PageAccessGuard>

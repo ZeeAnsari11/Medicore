@@ -158,6 +158,7 @@ export default function ReturnsPage() {
 
       <PageHeader
         report={<ReportButton
+          split
           title={mode === 'sale' ? 'Sale Returns' : 'Purchase Returns'}
           summary={[
             [mode === 'sale' ? 'Sale returns' : 'Purchase returns', returnTotals.count],

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
+import { AppearanceCard } from './appearance-card';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle, Button } from '@medicore/ui';
 
@@ -18,7 +19,9 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Your account and workspace details." />
 
-      <div className="grid grid-cols-1 gap-4 lg:max-w-xl">
+      <div className="grid grid-cols-1 gap-4 lg:max-w-3xl">
+        <AppearanceCard />
+
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Profile</CardTitle>

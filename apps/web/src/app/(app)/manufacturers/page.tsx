@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 import { Plus, AlertCircle, Factory } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -12,7 +13,8 @@ import { useManufacturers } from '@/hooks/use-manufacturers';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { ManufacturersTable } from './components/manufacturers-table';
-import { ManufacturerDialog } from './components/manufacturer-dialog';
+
+const ManufacturerDialog = dynamic(() => import('./components/manufacturer-dialog').then((m) => m.ManufacturerDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 

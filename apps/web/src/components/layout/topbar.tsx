@@ -1,11 +1,15 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, User, Moon, Sun, Settings, PanelLeft } from 'lucide-react';
+import Link from 'next/link';
+import { LogOut, Moon, Sun, Settings, PanelLeft, Bell } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useDarkMode } from '@/hooks/use-dark-mode';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { BranchFilter, hidesBranchFilter } from '@/components/branch-filter';
+import { usePermissions } from '@/hooks/use-permissions';
+import { usePendingOrderCount } from '@/hooks/use-sales';
+import { GlobalSearch } from './global-search';
 import { navSections } from './nav-config';
 import { TopbarActionsTarget, TopbarSlotTarget } from './topbar-slot';
 import {
@@ -18,6 +22,9 @@ import {
   DropdownMenuTrigger,
 } from '@medicore/ui';
 
+/** TENANT_SUPER_ADMIN -> Tenant super admin */
+const roleLabel = (r?: string | null) => (r ? r.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()) : '');
+
 interface TopbarProps {
   sidebarOpen: boolean;
   onShowSidebar: () => void;
@@ -29,6 +36,8 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
   const pathname = usePathname();
   const { isDark, toggleDarkMode } = useDarkMode();
   const branchFilter = useBranchFilter();
+  const { has } = usePermissions();
+  const pendingOrders = usePendingOrderCount(has('process_orders:read'));
 
   const handleLogout = () => {
     logout();
@@ -47,8 +56,8 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
   const initials = user?.username ? user.username.slice(0, 2).toUpperCase() : '??';
 
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-xl bg-white/80 dark:bg-slate-950/80 border-b border-slate-200/50 dark:border-slate-800/50">
-      <div className="px-3 sm:px-8 min-h-16 py-2 sm:py-0 flex flex-wrap items-center justify-between gap-y-2">
+    <header className="sticky top-0 z-40 bg-card/95 backdrop-blur border-b border-border">
+      <div className="px-3 sm:px-8 min-h-[60px] py-2 sm:py-0 flex flex-wrap items-center justify-between gap-y-2">
         {/* Left: page-provided title (TopbarContent) or the default route title */}
         <div className="flex min-w-[9rem] flex-1 items-center pr-2 sm:min-w-0 sm:pr-4">
           {/* The hide button lives in the sidebar header; this one only appears once the sidebar is hidden. */}
@@ -57,16 +66,21 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
               type="button"
               onClick={onShowSidebar}
               aria-label="Show sidebar"
-              className="mr-3 p-2 shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+              className="mr-3 p-2 shrink-0 hover:bg-accent rounded-lg transition-colors"
             >
               <PanelLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
             </button>
           )}
           <TopbarSlotTarget className="peer flex min-w-0 items-center gap-3 overflow-x-clip" />
-          <h2 className="text-xl font-bold bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 dark:from-white dark:via-slate-100 dark:to-slate-200 bg-clip-text text-transparent peer-[:not(:empty)]:hidden">
-            {defaultTitle}
-          </h2>
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-muted-foreground peer-[:not(:empty)]:hidden">
+            <span>Medicore</span>
+            <span aria-hidden>/</span>
+            <span className="truncate font-semibold text-foreground">{defaultTitle}</span>
+          </nav>
         </div>
+
+        {/* Middle: jump to any page */}
+        <GlobalSearch className="mx-3 hidden w-full max-w-md flex-1 lg:block" />
 
         {/* Right: Actions */}
         <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
@@ -81,32 +95,41 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
           {/* Below sm, "+ Add" style actions collapse to just the plus so the bar stays on one row. */}
           <TopbarActionsTarget className="mr-1 flex items-center gap-2 sm:mr-2 max-sm:[&_button:has(>svg.lucide-plus)]:text-[0px] max-sm:[&_svg.lucide-plus]:!mr-0" />
 
+          {has('process_orders:read') && (
+            <Link href="/sales/process-orders" aria-label={`${pendingOrders} orders to process`} title="Orders waiting to be processed" className="relative p-2 hover:bg-accent rounded-lg transition-colors">
+              <Bell className="w-[18px] h-[18px] text-muted-foreground" />
+              {pendingOrders > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D92D20] px-1 text-[10px] font-bold text-white">{pendingOrders}</span>
+              )}
+            </Link>
+          )}
+
           {/* Dark Mode Toggle */}
           <button
             onClick={toggleDarkMode}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            className="p-2 hover:bg-accent rounded-lg transition-colors"
             aria-label="Toggle dark mode"
           >
             {isDark ? (
-              <Sun className="w-5 h-5 text-amber-500" />
+              <Sun className="w-[18px] h-[18px] text-amber-500" />
             ) : (
-              <Moon className="w-5 h-5 text-slate-600" />
+              <Moon className="w-[18px] h-[18px] text-muted-foreground" />
             )}
           </button>
 
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-3 px-1.5 sm:px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold shadow-md">
+              <button className="flex items-center gap-3 px-1.5 sm:px-3 py-1.5 hover:bg-accent rounded-lg transition-colors">
+                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white shadow-sm">
                   {initials}
                 </div>
                 {/* On the full-width document forms the bar is crowded; keep just the avatar below 2xl. */}
                 <div className={cn('hidden text-left', hideBranchFilter ? '2xl:block' : 'sm:block')}>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <p className="text-[13px] font-semibold text-slate-900 dark:text-white">
                     {user?.username}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{user?.tenantRole ?? ''}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{roleLabel(user?.tenantRole)}</p>
                 </div>
               </button>
             </DropdownMenuTrigger>

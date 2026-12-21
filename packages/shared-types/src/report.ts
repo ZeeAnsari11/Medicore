@@ -65,9 +65,16 @@ export interface InventoryReportMovementPoint {
   adjustment: number;
 }
 
+export interface InventoryReportExpiryBucket {
+  label: string;
+  quantity: number;
+}
+
 export interface InventoryReport {
   summary: InventoryReportSummary;
   items: InventoryRollup[];
+  /** Units on hand by months to expiry: Expired, 0 to 1 mo, 1 to 3, 3 to 6, 6 to 12, 12+. */
+  expiryRunway: InventoryReportExpiryBucket[];
   categoryBreakdown: InventoryReportCategoryBreakdown[];
   movementTrend: InventoryReportMovementPoint[];
 }

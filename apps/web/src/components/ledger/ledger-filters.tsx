@@ -72,7 +72,8 @@ export function LedgerFilters({ from, to, branchFilter, onChange }: LedgerFilter
             <Button
               key={p.key}
               size="sm"
-              variant={activePreset === p.key ? 'default' : 'outline'}
+              variant="outline"
+              className={activePreset === p.key ? 'border-blue-200 bg-blue-50 font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-400/40 dark:bg-blue-500/15 dark:text-blue-200' : undefined}
               onClick={() => onChange(p.range())}
             >
               {p.label}

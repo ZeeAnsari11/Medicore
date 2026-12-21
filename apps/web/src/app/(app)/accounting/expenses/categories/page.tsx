@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import {
   AlertCircle,
@@ -42,9 +43,10 @@ import { useDocumentPdf } from '@/hooks/use-document-pdf';
 import { expenseLedgerQuery } from '@/hooks/use-expenses';
 import { useExpenseCategories } from '@/hooks/use-expense-categories';
 import type { ExpenseCategory } from '@medicore/shared-types';
-import { CategoryNameDialog } from '../components/category-name-dialog';
 import { ExpenseNav } from '../components/expense-nav';
 import { formatAmount } from '../expense-utils';
+
+const CategoryNameDialog = dynamic(() => import('../components/category-name-dialog').then((m) => m.CategoryNameDialog));
 
 type DialogState =
   | { type: 'new-main' }

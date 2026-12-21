@@ -18,7 +18,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  FilterPanel,
 } from '@medicore/ui';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useCashFlow } from '@/hooks/use-ledger-reports';
@@ -46,6 +45,7 @@ export default function CashFlowPage() {
         back={{ href: '/accounting', label: 'Back to Accounting' }}
         report={
           <ReportButton
+          split
             title="Cash Flow"
             subtitle={dated ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'}
             summary={
@@ -61,23 +61,11 @@ export default function CashFlowPage() {
                         rows={reportRows}
           />
         }
+        tabsExtra={<DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />}
         title="Cash Flow"
         description="Cash and bank money in and out, grouped by what moved it."
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-
-        <FilterPanel activeCount={range.from || range.to ? 1 : 0}>
-
-          <div className="col-span-2 md:col-span-1">
-
-            <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
-
-          </div>
-
-        </FilterPanel>
-
-      </div>
 
       {error && (
         <Alert variant="destructive" className="mb-6">

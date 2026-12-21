@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Plus, AlertCircle } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -11,7 +12,8 @@ import { Button, Alert } from '@medicore/ui';
 import { useRoles } from '@/hooks/use-roles';
 import { usePermissions } from '@/hooks/use-permissions';
 import { RolesTable } from './components/roles-table';
-import { RoleDialog } from './components/role-dialog';
+
+const RoleDialog = dynamic(() => import('./components/role-dialog').then((m) => m.RoleDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 

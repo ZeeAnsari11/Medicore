@@ -1,12 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@medicore/ui';
 import { usePlatformTenants } from '@/hooks/use-platform-tenants';
 import { TenantsTable } from './components/tenants-table';
-import { CreateTenantDialog } from './components/create-tenant-dialog';
-import { EditTenantDialog } from './components/edit-tenant-dialog';
+
+const CreateTenantDialog = dynamic(() => import('./components/create-tenant-dialog').then((m) => m.CreateTenantDialog));
+const EditTenantDialog = dynamic(() => import('./components/edit-tenant-dialog').then((m) => m.EditTenantDialog));
 
 export default function PartnerTenantsPage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);

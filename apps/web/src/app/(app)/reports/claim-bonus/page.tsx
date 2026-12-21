@@ -2,7 +2,6 @@
 
 import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { BranchFilter } from '@/components/branch-filter';
@@ -13,10 +12,6 @@ import {
   Button,
   Checkbox,
   ComboboxWithCreate,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   FilterPanel,
   Input,
   Select,
@@ -179,17 +174,11 @@ function ClaimBonusContent() {
               <Link href="/reports/claim-bonus/claims">Claims</Link>
             </Button>
             {has('claim_bonus:export') && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" disabled={!report || rangeInvalid}>
-                  <Download className="size-4 sm:mr-2" /> <span className="max-sm:sr-only">Download Report</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => exportReport(query, 'pdf', `claim-bonus-${from}-to-${to}`)}>PDF</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => exportReport(query, 'xlsx', `claim-bonus-${from}-to-${to}`)}>Excel (.xlsx)</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <>
+              <Button variant="outline" onClick={() => window.print()}>Print</Button>
+              <Button variant="outline" disabled={!report || rangeInvalid} onClick={() => exportReport(query, 'pdf', `claim-bonus-${from}-to-${to}`)}>Download PDF</Button>
+              <Button disabled={!report || rangeInvalid} onClick={() => exportReport(query, 'xlsx', `claim-bonus-${from}-to-${to}`)}>Export CSV</Button>
+            </>
             )}
           </div>
         }

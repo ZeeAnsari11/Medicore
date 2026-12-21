@@ -48,10 +48,14 @@ export interface DataTableProps<TData, TValue> {
   pageSize?: number;
   /** When provided, rows become clickable (e.g. to open a detail view). */
   onRowClick?: (row: TData) => void;
+  /** Double-click on a row (e.g. to open the full record when a single click only previews it). */
+  onRowDoubleClick?: (row: TData) => void;
   pagination?: DataTableServerPagination;
   search?: DataTableServerSearch;
   /** Extra controls (e.g. another search box) shown next to the search input. */
   toolbar?: React.ReactNode;
+  /** Shown first in the toolbar row, before the search box (e.g. status tabs); the search then sits to its right. */
+  leading?: React.ReactNode;
   /** Client-side paging only: the "Rows per page" choices (default 10, 25, 50, 100, 250, 500). */
   pageSizeOptions?: number[];
   /** True while a filter outside the table (e.g. one in `toolbar`) is applied; enables the Clear filters button. */
@@ -64,6 +68,8 @@ export interface DataTableProps<TData, TValue> {
   belowFilters?: React.ReactNode;
   /** Keeps "Rows per page" right after the other filters instead of pushing it to the far right. */
   rowsPerPageInline?: boolean;
+  /** Drops the table's own search box, for pages that filter their rows in their own filter card. */
+  hideSearch?: boolean;
   /** Replaces the search box's width classes (default max-w-sm), for filter rows that are already full. */
   searchClassName?: string;
   /**
@@ -76,6 +82,8 @@ export interface DataTableProps<TData, TValue> {
    * `accessorKey`). Lets a table offer every field its report has without crowding the default view.
    */
   defaultHiddenColumns?: string[];
+  /** Accepted for pages that ask for it; every list uses the same card table. */
+  rowCards?: boolean;
 }
 
 export function DataTable<TData, TValue>({
@@ -85,9 +93,11 @@ export function DataTable<TData, TValue>({
   emptyMessage = 'No results.',
   pageSize = 10,
   onRowClick,
+  onRowDoubleClick,
   pagination,
   search,
   toolbar,
+  leading,
   belowFilters,
   pageSizeOptions: pageSizeChoices = DEFAULT_PAGE_SIZE_OPTIONS,
   filtersActive,
@@ -95,8 +105,10 @@ export function DataTable<TData, TValue>({
   hideClearFilters,
   rowsPerPageInline,
   searchClassName,
+  hideSearch,
   onFilteredRowsChange,
   defaultHiddenColumns,
+  rowCards: _rowCards,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');
@@ -145,12 +157,13 @@ export function DataTable<TData, TValue>({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Input
+        {leading}
+        {!hideSearch && <Input
           placeholder={searchPlaceholder}
           value={searchValue}
           onChange={(e) => setSearchValue(e.target.value)}
-          className={`${searchClassName ?? 'max-w-sm'} max-md:min-w-0 max-md:flex-1`}
-        />
+          className={`${searchClassName ?? 'max-w-sm'} ${leading ? 'md:ml-auto' : ''} max-md:min-w-0 max-md:flex-1`}
+        />}
           {hasFilterControls && (
           <FilterPanel activeCount={filtersActive ? 1 : 0}>
             {toolbar}
@@ -215,7 +228,7 @@ export function DataTable<TData, TValue>({
 
       {belowFilters}
 
-      <div className="rounded-lg border">
+      <div className="mc-card-table">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -266,7 +279,11 @@ export function DataTable<TData, TValue>({
                         }
                       : undefined
                   }
-                  className={cn(onRowClick && 'cursor-pointer')}
+                  onDoubleClick={onRowDoubleClick ? (e) => {
+                    if ((e.target as HTMLElement).closest('button, a, input, label, [role="menu"], [role="menuitem"], [role="switch"], [role="checkbox"]')) return;
+                    onRowDoubleClick(row.original);
+                  } : undefined}
+                  className={cn((onRowClick || onRowDoubleClick) && 'cursor-pointer')}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>

@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 import { Plus, AlertCircle, Pill, MoreHorizontal, Barcode } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
@@ -20,21 +21,27 @@ import {
   type ColumnDef,
 } from '@medicore/ui';
 import { useProducts } from '@/hooks/use-products';
+import { useInventory } from '@/hooks/use-inventory';
+import { useManufacturers } from '@/hooks/use-manufacturers';
+import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useBranches } from '@/hooks/use-branches';
 import { useVendorSummary } from '@/hooks/use-vendor-products';
 import { VendorPriceList } from '@/components/vendor-price-list';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ProductStatus, dealerPriceFromCp } from '@medicore/shared-types';
-import { ProductDialog } from './components/product-dialog';
-import { BarcodeLabelDialog } from './components/barcode-label-dialog';
 import type { Product } from '@medicore/shared-types';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
+
+const ProductDialog = dynamic(() => import('./components/product-dialog').then((m) => m.ProductDialog));
+const BarcodeLabelDialog = dynamic(() => import('./components/barcode-label-dialog').then((m) => m.BarcodeLabelDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 
 export default function ProductsPage() {
   const { products, isLoading, error, setStatus } = useProducts();
   const { has } = usePermissions();
+  const { rollup } = useInventory(useBranchFilter().branchId);
+  const { manufacturers } = useManufacturers();
   const { branches } = useBranches();
   const vendorsByProduct = useVendorSummary();
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
@@ -202,6 +209,22 @@ export default function ProductsPage() {
           <AlertCircle className="h-4 w-4" />
           <span>Failed to load products</span>
         </Alert>
+      )}
+
+      {!isLoading && products.length > 0 && (
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          {[
+            ['Products', products.length],
+            ['Active', products.filter((p) => p.status === ProductStatus.ACTIVE).length],
+            ['No stock', rollup.filter((r) => r.totalQuantity === 0).length],
+            ['Manufacturers', manufacturers.length],
+          ].map(([label, value]) => (
+            <div key={label} className="mc-stat">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+              <p className="text-lg font-semibold">{value}</p>
+            </div>
+          ))}
+        </div>
       )}
 
       {isLoading ? (

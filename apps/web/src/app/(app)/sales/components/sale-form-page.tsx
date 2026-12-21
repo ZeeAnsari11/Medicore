@@ -4,7 +4,7 @@ import { customerOption } from '@/lib/party-label';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
-import { AlertCircle, ArrowLeft } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ChevronDown } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -251,7 +251,28 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     else if (v === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   };
   const selectedCustomer = customers.find((c) => c.id === customerId);
+  // Sale information is open until a customer is chosen, then folds away; the header toggles it back.
+  const [infoOpen, setInfoOpen] = useState(true);
+  useEffect(() => {
+    if (customerId) setInfoOpen(false);
+  }, [customerId]);
   // The branch's walk-in customer always pays in full.
+  // The figures in the Summary panel: line subtotal, discount and tax, then what the customer owes before and after.
+  const summary = (() => {
+    let subtotal = 0;
+    let discount = 0;
+    let tax = 0;
+    for (const l of lines) {
+      const gross = roundMoney((l.quantity || 0) * (l.unitPrice || 0));
+      const off = roundMoney(gross * ((l.discountPercent || 0) / 100));
+      subtotal += gross;
+      discount += off;
+      tax += roundMoney((gross - off) * ((l.taxPercent || 0) / 100));
+    }
+    const previous = isEdit ? 0 : (selectedCustomer?.outstandingBalance ?? 0);
+    const paidNow = Number(draftAmountPaid) || 0;
+    return { subtotal, discount, tax, previous, paidNow, after: previous + grandTotal - advanceUsed - paidNow };
+  })();
   const mustPayInFull = !isEdit && !!selectedCustomer?.isWalkIn;
 
   useEffect(() => {
@@ -360,7 +381,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         branchId,
         orderBookerId: canPickBooker ? orderBookerId : undefined,
         customerId: values.customerId || undefined,
-        paymentMethod: values.paymentMethod,
+        paymentMethod: isEdit ? values.paymentMethod : PaymentMethod.CASH,
         paymentStatus: values.paymentStatus,
         amountPaid: Number(values.amountPaid),
         notes: values.notes?.trim() || undefined,
@@ -426,15 +447,15 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   };
 
   // The fields sit in the top bar only while it has room for them; otherwise above the line items.
-  const headerFits = useTopbarRoom(840);
+  const headerFits = false;
 
   const renderCustomerAndMethod = (inHeader: boolean) => {
     const labelClass = inHeader
       ? 'text-[10px] font-medium uppercase tracking-wide text-muted-foreground'
-      : 'text-xs text-muted-foreground';
+      : 'text-[13px] font-medium text-foreground';
     return (
       <>
-        <div className={inHeader ? 'min-w-[9rem] flex-[2_1_14rem] space-y-0.5' : 'col-span-2 min-w-0 space-y-1 sm:col-span-1 sm:flex-1 sm:min-w-[16rem]'}>
+        <div className={inHeader ? 'min-w-[9rem] flex-[2_1_14rem] space-y-0.5' : 'order-1 min-w-0 space-y-1.5'}>
           <Label className={labelClass}>Customer</Label>
           <Controller
             control={control}
@@ -452,8 +473,11 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
               />
             )}
           />
+          {!inHeader && !isEdit && selectedCustomer && (
+            <p className="text-xs text-muted-foreground">Previous balance {wholeAmount(summary.previous)} · Advance {wholeAmount(advanceBalance)}</p>
+          )}
         </div>
-        <div className={inHeader ? 'min-w-[6rem] flex-[1_1_9rem] space-y-0.5' : 'w-full space-y-1 sm:w-56'}>
+        <div className={inHeader ? 'min-w-[6rem] flex-[1_1_9rem] space-y-0.5' : 'hidden'}>
           <Label className={labelClass}>Payment method</Label>
           <Controller
             control={control}
@@ -479,7 +503,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             )}
           />
         </div>
-        <div className={inHeader ? 'min-w-[7rem] flex-[1_1_11rem] space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
+        <div className={inHeader ? 'min-w-[7rem] flex-[1_1_11rem] space-y-0.5' : 'order-2 min-w-0 space-y-1.5'}>
           <Label htmlFor={`saleBranch-${inHeader ? 'header' : 'body'}`} className={labelClass}>
             Branch *
           </Label>
@@ -510,7 +534,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
             </Select>
           )}
         </div>
-        <div className={inHeader ? 'min-w-[7rem] flex-[1_1_11rem] space-y-0.5' : 'w-full space-y-1 sm:w-52'}>
+        <div className={inHeader ? 'min-w-[7rem] flex-[1_1_11rem] space-y-0.5' : 'order-3 min-w-0 space-y-1.5'}>
           <Label htmlFor={`saleOrderBooker-${inHeader ? 'header' : 'body'}`} className={labelClass}>
             Order Booker
           </Label>
@@ -548,25 +572,52 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   return (
     <PageAccessGuard requires={isPendingOrder ? 'pending_orders:read' : isEdit ? 'sales:edit_return' : 'sales:create'}>
       <TopbarContent>
-        <button
-          type="button"
-          onClick={goToSales}
-          title={isPendingOrder ? 'Back to Pending Orders' : 'Back to Sales'}
-          aria-label={isPendingOrder ? 'Back to Pending Orders' : 'Back to Sales'}
-          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div className="min-w-[8rem] max-w-[24rem] shrink">
-          <h1 className="truncate text-lg font-bold leading-tight tracking-tight">
-            {isPendingOrder ? `Edit Order ${editSale.orderNumber}` : isEdit ? `Edit Invoice ${editSale.invoiceNumber}` : 'New Sale'}
-          </h1>
-          <p className="truncate text-xs leading-tight text-muted-foreground">
-            {isPendingOrder ? 'Waiting in Process Orders; saving updates it there' : isEdit ? 'Payments and returns are blocked once money is recorded' : branchName ? `Selling from ${branchName}` : 'Selling'}
-          </p>
-        </div>
-        {headerFits && <div className="ml-4 flex min-w-0 flex-1 items-end gap-3">{renderCustomerAndMethod(true)}</div>}
+        <span hidden />
       </TopbarContent>
+
+      <div className="mc-up mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <button
+            type="button"
+            onClick={goToSales}
+            title={isPendingOrder ? 'Back to Pending Orders' : 'Back to Sales'}
+            aria-label={isPendingOrder ? 'Back to Pending Orders' : 'Back to Sales'}
+            className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm hover:text-foreground"
+          >
+            <ArrowLeft className="size-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-[1.625rem]">{isPendingOrder ? `Edit Order ${editSale.orderNumber}` : isEdit ? `Edit Invoice ${editSale.invoiceNumber}` : 'New sale'}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{isPendingOrder ? 'Waiting in Process Orders; saving updates it there' : isEdit ? 'Payments and returns are blocked once money is recorded' : branchName ? `Selling from ${branchName}` : 'Selling'}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              // Discard means "abandon this sale": the draft goes too (the back arrow keeps it).
+              draft.clear(true);
+              goToSales();
+            }}
+          >
+            Discard
+          </Button>
+          {!isEdit && (
+            <Button type="button" variant="outline" onClick={goToSales} title="Your unfinished sale is kept and resumes next time">
+              Save draft
+            </Button>
+          )}
+          <Button
+            type="submit"
+            form="sale-form"
+            disabled={isSaving || !branchId || !customerId || lines.length === 0}
+            title={customerId ? undefined : 'Choose a customer first'}
+          >
+            {isSaving ? (isEdit ? 'Saving...' : 'Saving...') : isEdit ? 'Save Changes' : 'Save invoice'}
+          </Button>
+        </div>
+      </div>
 
       {saveError && (
         <Alert variant="destructive" className="mb-6">
@@ -585,6 +636,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
       )}
 
       <form
+        id="sale-form"
         onSubmit={handleSubmit((values) => {
           // Ask before posting: an unspent advance should not be skipped by accident.
           if (!isEdit && advanceOffered && !applyAdvance && !advanceDeclined) {
@@ -595,30 +647,39 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         })}
         className="-mt-2 space-y-3 sm:-mt-3 sm:space-y-4"
       >
-        {/* When the top bar has no room for these, so they sit above the line items instead. */}
-        <CollapsibleSection
-          className={`rounded-lg border p-2 sm:p-3 ${headerFits ? 'hidden' : ''}`}
-          contentClassName="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end sm:gap-3"
-          forceOpen={!branchId}
-          summary={
-            <>
-              <span className="font-medium">{selectedCustomer?.name ?? 'Walk-in'}</span>
-              <span className="text-muted-foreground">
-                {' · '}
-                {paymentMethod}
+
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-3 sm:space-y-4">
+        <section className="@container rounded-xl border bg-card p-5 shadow-[var(--shadow-sm)]">
+          <button
+            type="button"
+            onClick={() => setInfoOpen((o) => !o)}
+            aria-expanded={infoOpen}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <h2 className="shrink-0 text-[15px] font-semibold">Sale information</h2>
+            {!infoOpen && (
+              <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
+                <b className="font-semibold text-foreground">{selectedCustomer?.name ?? 'No customer'}</b>
                 {branchName ? ` · ${branchName}` : ''}
                 {orderBookerName ? ` · ${orderBookerName}` : ''}
               </span>
-            </>
-          }
-        >
-          {renderCustomerAndMethod(false)}
-        </CollapsibleSection>
-
+            )}
+            <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform ${infoOpen ? 'rotate-180' : ''}`} />
+          </button>
+          <div className={`mt-4 grid grid-cols-1 gap-4 @min-[22rem]:grid-cols-2 @min-[30rem]:grid-cols-3 ${infoOpen ? '' : 'hidden'}`}>
+            {renderCustomerAndMethod(false)}
+          {isAdmin && isEdit && (
+            <p className="text-sm text-muted-foreground @min-[22rem]:col-span-2 @min-[30rem]:col-span-3">{isPendingOrder ? 'Payment is recorded once the order is processed.' : 'Unpaid invoice: payment is recorded separately after saving.'}</p>
+          )}
+          </div>
+        </section>
         <div className="space-y-1.5">
-          <Label>Line items</Label>
-
-          <div className="overflow-hidden rounded-lg border">
+          <div className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-sm)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+              <h2 className="text-[15px] font-semibold">Items</h2>
+              <div id="sale-product-search" className="w-full sm:w-[24rem]" />
+            </div>
             <SaleEntryRow
               key={`${editing?.groupId ?? 'new'}-${resetToken}`}
               products={products}
@@ -679,21 +740,46 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
-          <div className="flex min-w-0 flex-1 flex-wrap items-start gap-4">
-          {/* Payment status and Amount paid are for admins; everyone else books the order unpaid. */}
-          {!isAdmin ? null : isEdit ? (
-            <p className="text-sm text-muted-foreground">{isPendingOrder ? 'Payment is recorded once the order is processed.' : 'Unpaid invoice: payment is recorded separately after saving.'}</p>
-          ) : (
-          <div className="flex items-start gap-4">
-            <div className="space-y-1.5">
-              <Label>Payment status</Label>
+        </div>
+        <aside className="rounded-xl border bg-card p-5 shadow-[var(--shadow-sm)] lg:sticky lg:top-4">
+          <h2 className="mb-3 text-[15px] font-semibold">Summary</h2>
+          <div className="grid gap-x-10 sm:grid-cols-3 lg:block">
+          {[
+            ['Subtotal', summary.subtotal],
+            ['Discount', summary.discount],
+            ['Tax', summary.tax],
+            ['Previous balance', summary.previous],
+            ['Advance applied', advanceUsed],
+            ['Amount paid now', summary.paidNow],
+          ].map(([label, value]) => (
+            <div key={label as string} className="flex justify-between py-1.5 text-[13px] text-muted-foreground">
+              <span>{label}</span>
+              <span className="font-semibold tabular-nums text-foreground">{wholeAmount(value as number)}</span>
+            </div>
+          ))}
+          </div>
+          <div className="mt-2 flex border-t pt-3 justify-between text-[13px] text-muted-foreground">
+            <span>Balance after this sale</span>
+            <span className={`font-bold tabular-nums ${summary.after > 0.5 ? 'text-[#B42318] dark:text-[#FDA29B]' : 'text-foreground'}`}>{wholeAmount(summary.after)}</span>
+          </div>
+          <div className="mt-3 flex items-end justify-between">
+            <span className="text-sm font-semibold">Grand total</span>
+            <span className="text-[2rem] font-bold leading-none tracking-tight tabular-nums">{wholeAmount(grandTotal)}</span>
+          </div>
+          {isAdmin && !isEdit && (
+            <>
+            <div className="mt-4 space-y-1.5">
+              <Label htmlFor="amountPaid" className="text-[13px] font-medium text-foreground">Amount paid</Label>
+              <Input id="amountPaid" type="number" step="1" className="h-10 w-full" {...register('amountPaid')} />
+            </div>
+            <div className="mt-4 space-y-1.5">
+              <Label className="text-[13px] font-medium text-foreground">Payment status</Label>
               <Controller
                 control={control}
                 name="paymentStatus"
                 render={({ field: { value, onChange } }) => (
                   <Select value={value} onValueChange={onChange} disabled={mustPayInFull}>
-                    <SelectTrigger className="h-10 w-40"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-10 w-full"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value={PaymentStatus.UNPAID}>Unpaid</SelectItem>
                       <SelectItem value={PaymentStatus.PARTIAL}>Partial</SelectItem>
@@ -703,54 +789,31 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
                 )}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="amountPaid">Amount paid</Label>
-              <Input id="amountPaid" type="number" step="1" className="h-10 w-48" {...register('amountPaid')} />
-            </div>
-          </div>
+            </>
           )}
-          <div className="min-w-[14rem] max-w-md flex-1 space-y-1.5">
-            <Label htmlFor="remarks">Remarks</Label>
+          <div className="mt-4 grid gap-2">
+            <Button type="submit" disabled={isSaving || !branchId || !customerId || lines.length === 0} title={customerId ? undefined : 'Choose a customer first'}>
+              {isSaving ? (isEdit ? 'Saving...' : 'Selling...') : isEdit ? 'Save Changes' : 'Save invoice'}
+            </Button>
+            {!isEdit && has('delivery_challan:create') && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSaving || createChallan.isPending || !branchId || !customerId || newLines.length === 0}
+                title={customerId ? undefined : 'Choose a customer first'}
+                onClick={() => setChallanPrompt(true)}
+              >
+                Delivery Challan
+              </Button>
+            )}
+          </div>
+          <div className="mt-4 space-y-1.5">
+            <Label htmlFor="remarks" className="text-[13px] font-medium text-foreground">Remarks</Label>
             <Input id="remarks" maxLength={500} placeholder="Optional" className="h-10" {...register('notes')} />
           </div>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-muted-foreground">Grand total</p>
-            <p className="text-2xl font-semibold tabular-nums">{wholeAmount(grandTotal)}</p>
-          </div>
+        </aside>
         </div>
 
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              // Cancel means "abandon this sale": the draft goes too (the back arrow keeps it).
-              draft.clear(true);
-              goToSales();
-            }}
-          >
-            Cancel
-          </Button>
-          {!isEdit && has('delivery_challan:create') && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isSaving || createChallan.isPending || !branchId || !customerId || newLines.length === 0}
-              title={customerId ? undefined : 'Choose a customer first'}
-              onClick={() => setChallanPrompt(true)}
-            >
-              Delivery Challan
-            </Button>
-          )}
-          <Button
-            type="submit"
-            disabled={isSaving || !branchId || !customerId || lines.length === 0}
-            title={customerId ? undefined : 'Choose a customer first'}
-          >
-            {isSaving ? (isEdit ? 'Saving...' : 'Selling...') : isEdit ? 'Save Changes' : 'Complete Sale'}
-          </Button>
-        </div>
       </form>
 
       {challanPrompt && (

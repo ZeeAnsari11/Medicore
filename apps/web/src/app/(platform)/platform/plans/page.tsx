@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { AlertCircle, Layers, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
@@ -8,7 +9,8 @@ import { Alert, Button } from '@medicore/ui';
 import { usePlatformPlans } from '@/hooks/use-platform-plans';
 import type { Plan } from '@medicore/shared-types';
 import { PlansTable } from './components/plans-table';
-import { PlanDialog } from './components/plan-dialog';
+
+const PlanDialog = dynamic(() => import('./components/plan-dialog').then((m) => m.PlanDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 

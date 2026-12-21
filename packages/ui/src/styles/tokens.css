@@ -1,97 +1,127 @@
 @import "tailwindcss";
 
+/* Medicore enterprise system: navy sidebar, cool-grey page, white cards, one indigo accent. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
-  --background: oklch(0.99 0.002 260);
-  --foreground: oklch(0.2 0.02 260);
+  /* The accent scale and the navy; Settings > Theme swaps these (screen only, so prints stay as designed). */
+  --brand-50: #eef2ff;
+  --brand-100: #e0e7ff;
+  --brand-200: #c7d2fe;
+  --brand-300: #a5b4fc;
+  --brand-400: #818cf8;
+  --brand-500: #6366f1;
+  --brand-600: #4f46e5;
+  --brand-700: #4338ca;
+  --brand-800: #3730a3;
+  --brand-900: #312e81;
+  --navy: #0b1220;
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 260);
 
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 260);
+  --background: #f6f7f9;
+  --foreground: #101828;
 
-  --primary: oklch(0.47 0.17 260);
-  --primary-foreground: oklch(0.98 0.005 260);
+  --card: #ffffff;
+  --card-foreground: #101828;
 
-  --secondary: oklch(0.96 0.006 260);
-  --secondary-foreground: oklch(0.28 0.03 260);
+  --popover: #ffffff;
+  --popover-foreground: #101828;
 
-  --muted: oklch(0.96 0.006 260);
-  --muted-foreground: oklch(0.5 0.02 260);
+  --primary: var(--brand-600);
+  --primary-foreground: #ffffff;
 
-  --accent: oklch(0.94 0.02 260);
-  --accent-foreground: oklch(0.28 0.03 260);
+  --secondary: #f2f4f7;
+  --secondary-foreground: #344054;
 
-  --destructive: oklch(0.58 0.22 27);
-  --destructive-foreground: oklch(0.98 0.005 260);
+  --muted: #f2f4f7;
+  --muted-foreground: #667085;
 
-  --success: oklch(0.6 0.15 150);
-  --success-foreground: oklch(0.98 0.005 150);
+  --accent: var(--brand-50);
+  --accent-foreground: var(--brand-800);
 
-  --warning: oklch(0.75 0.16 80);
-  --warning-foreground: oklch(0.25 0.05 80);
+  --destructive: #d92d20;
+  --destructive-foreground: #ffffff;
 
-  --border: oklch(0.9 0.005 260);
-  --input: oklch(0.9 0.005 260);
-  --ring: oklch(0.47 0.17 260 / 0.5);
+  --success: #079455;
+  --success-foreground: #ffffff;
+
+  --warning: #f79009;
+  --warning-foreground: #3b2300;
+
+  --border: #e4e7ec;
+  --input: #d0d5dd;
+  --ring: color-mix(in srgb, var(--brand-600) 40%, transparent);
   --ring-offset-background: var(--background);
 
-  --sidebar: oklch(0.2 0.03 260);
-  --sidebar-foreground: oklch(0.9 0.01 260);
-  --sidebar-muted: oklch(0.65 0.02 260);
-  --sidebar-accent: oklch(0.28 0.05 260);
-  --sidebar-border: oklch(0.3 0.03 260);
+  --sidebar: var(--navy);
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-muted: #7c89a3;
+  --sidebar-accent: color-mix(in srgb, var(--navy), white 6%);
+  --sidebar-border: color-mix(in srgb, var(--navy), white 6%);
 
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.1), 0 2px 4px -2px rgb(16 24 40 / 0.06);
+  --shadow-lg: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
 }
 
 .dark {
-  --background: oklch(0.12 0.02 260);
-  --foreground: oklch(0.95 0.01 260);
+  --background: #0a0f1c;
+  --foreground: #f2f4f7;
 
-  --card: oklch(0.16 0.02 260);
-  --card-foreground: oklch(0.95 0.01 260);
+  --card: #111827;
+  --card-foreground: #f2f4f7;
 
-  --popover: oklch(0.16 0.02 260);
-  --popover-foreground: oklch(0.95 0.01 260);
+  --popover: #111827;
+  --popover-foreground: #f2f4f7;
 
-  --primary: oklch(0.59 0.15 260);
-  --primary-foreground: oklch(0.12 0.02 260);
+  --primary: var(--brand-500);
+  --primary-foreground: #ffffff;
 
-  --secondary: oklch(0.2 0.01 260);
-  --secondary-foreground: oklch(0.95 0.01 260);
+  --secondary: #1b2438;
+  --secondary-foreground: #e4e7ec;
 
-  --muted: oklch(0.28 0.01 260);
-  --muted-foreground: oklch(0.65 0.02 260);
+  --muted: #1b2438;
+  --muted-foreground: #98a2b3;
 
-  --accent: oklch(0.24 0.02 260);
-  --accent-foreground: oklch(0.95 0.01 260);
+  --accent: color-mix(in srgb, var(--brand-900) 55%, #0a0f1c);
+  --accent-foreground: var(--brand-100);
 
-  --destructive: oklch(0.62 0.2 27);
-  --destructive-foreground: oklch(0.95 0.01 260);
+  --destructive: #f04438;
+  --destructive-foreground: #ffffff;
 
-  --success: oklch(0.65 0.13 150);
-  --success-foreground: oklch(0.12 0.02 260);
+  --success: #12b76a;
+  --success-foreground: #04170d;
 
-  --warning: oklch(0.78 0.14 80);
-  --warning-foreground: oklch(0.12 0.02 260);
+  --warning: #fdb022;
+  --warning-foreground: #2a1c00;
 
-  --border: oklch(0.26 0.02 260);
-  --input: oklch(0.26 0.02 260);
-  --ring: oklch(0.59 0.15 260 / 0.4);
+  --border: #1f2a3d;
+  --input: #2b3750;
+  --ring: color-mix(in srgb, var(--brand-500) 50%, transparent);
 
-  --sidebar: oklch(0.15 0.02 260);
-  --sidebar-foreground: oklch(0.88 0.01 260);
-  --sidebar-muted: oklch(0.5 0.02 260);
-  --sidebar-accent: oklch(0.35 0.05 260);
-  --sidebar-border: oklch(0.25 0.02 260);
+  --sidebar: color-mix(in srgb, var(--navy) 62%, black);
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-muted: #6b7794;
+  --sidebar-accent: color-mix(in srgb, var(--navy) 62%, white 7%);
+  --sidebar-border: color-mix(in srgb, var(--navy) 62%, white 7%);
 }
 
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* The old blue accents become the indigo brand colour. */
+  --color-blue-50: var(--brand-50);
+  --color-blue-100: var(--brand-100);
+  --color-blue-200: var(--brand-200);
+  --color-blue-300: var(--brand-300);
+  --color-blue-400: var(--brand-400);
+  --color-blue-500: var(--brand-500);
+  --color-blue-600: var(--brand-600);
+  --color-blue-700: var(--brand-700);
+  --color-blue-800: var(--brand-800);
+  --color-blue-900: var(--brand-900);
+  --color-blue-950: color-mix(in srgb, var(--brand-900) 70%, black);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -124,6 +154,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
 body {
@@ -133,4 +164,60 @@ body {
 
 * {
   border-color: var(--color-border);
+}
+
+/* Totals row: the lead tile is navy, the rest are white cards. */
+.mc-stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-sm);
+  padding: 0.875rem 1rem;
+}
+.mc-stat > p:first-child {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.mc-stat > p:nth-child(2) {
+  margin-top: 0.25rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.mc-stat:first-child {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+.mc-stat:first-child > p:first-child {
+  color: rgb(255 255 255 / 0.65);
+}
+
+/* Lists: one card, quiet uppercase header row, divided rows. */
+.mc-card-table {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+}
+.mc-card-table thead {
+  background: color-mix(in srgb, var(--muted) 55%, var(--card));
+}
+.mc-card-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
+.mc-card-table tbody tr:last-child {
+  border-bottom: 0;
 }

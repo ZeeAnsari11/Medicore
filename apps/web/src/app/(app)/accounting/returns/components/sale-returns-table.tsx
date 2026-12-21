@@ -3,7 +3,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Badge,
   DataTable,
   Dialog,
   DialogContent,
@@ -58,7 +57,7 @@ export function SaleReturnsTable({ returns, onFilteredRowsChange }: { returns: S
         sortingFn: (a, b) => Number(a.original.returnNumber ?? 0) - Number(b.original.returnNumber ?? 0),
       },
       { accessorKey: 'returnDate', header: 'Date', cell: ({ getValue }) => new Date(getValue() as string).toLocaleDateString() },
-      { id: 'partyType', header: 'Party Type', accessorFn: () => 'CUSTOMER', cell: () => <Badge variant="outline">CUSTOMER</Badge> },
+      { id: 'partyType', header: 'Party Type', accessorFn: () => 'CUSTOMER', cell: () => <span className="inline-flex items-center rounded-full bg-[#EFF8FF] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#175CD3] dark:bg-sky-500/15 dark:text-sky-300">Customer</span> },
       { id: 'party', header: 'Party', accessorFn: (r) => r.customerName ?? 'Walk-in' },
       { accessorKey: 'total', header: 'Amount', cell: ({ row }) => money(row.original.total ?? 0) },
       { id: 'settlement', header: 'Settlement', accessorFn: settlementLabel },

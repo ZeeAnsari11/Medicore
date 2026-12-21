@@ -2,7 +2,7 @@
 
 import { wholeAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useState } from 'react';
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import {
@@ -138,14 +138,34 @@ function PartyLedgerContent({ config }: { config: PartyLedgerConfig }) {
         title={`${config.singular} Ledger`}
         description={config.description}
         actions={
-          <div className="flex items-center gap-1.5" role="group" aria-label="View">
-            <Button size="sm" variant={view === 'list' ? 'default' : 'outline'} onClick={() => url.set({ view: 'list' })}>
-              All {config.plural}
-            </Button>
-            <Button size="sm" variant={view === 'ledger' ? 'default' : 'outline'} onClick={() => url.set({ view: 'ledger' })}>
-              Ledger
-            </Button>
-          </div>
+          view === 'ledger' ? (
+            partyId ? (
+              <LedgerExportButtons
+            permission={exportPermission}
+            path={`/accounting/${config.kind}/${partyId}/ledger/export`}
+            query={{ branchId: branchId || undefined, from, to }}
+            baseName={`${config.kind}-ledger-${from}-to-${to}`}
+            statement
+            disabled={!ledger}
+          />
+            ) : null
+          ) : (
+            <LedgerExportButtons
+            permission={exportPermission}
+            path={`/accounting/${config.kind}/balances/export`}
+            query={{
+              branchId: branchId || undefined,
+              search: q || undefined,
+              hasBalance: hasBalance ? 'true' : undefined,
+              from: url.get('from') || undefined,
+              to: url.get('to') || undefined,
+              sortBy,
+              sortDir,
+            }}
+            baseName={`all-${config.kind}-ledger`}
+            disabled={!balances}
+          />
+          )
         }
       />
 
@@ -162,27 +182,20 @@ function PartyLedgerContent({ config }: { config: PartyLedgerConfig }) {
                 emptyMessage={`No ${config.plural} found.`}
                 className="w-64"
               />
-              {partyId && (
-                <LedgerExportButtons
-                  permission={exportPermission}
-                  path={`/accounting/${config.kind}/${partyId}/ledger/export`}
-                  query={{ branchId: branchId || undefined, from, to }}
-                  baseName={`${config.kind}-ledger-${from}-to-${to}`}
-                  statement
-                  disabled={!ledger}
-                />
-              )}
             </div>
             <LedgerFilters from={from} to={to} branchFilter={branchFilter} onChange={filterChange} />
           </>
         ) : (
-          <div className="flex flex-wrap items-center gap-4">
-            <Input
-              placeholder={`Search ${config.plural}...`}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full sm:w-64 max-md:flex-1"
-            />
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-[var(--shadow-sm)]">
+            <div className="relative w-full sm:w-60">
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search by name"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="h-10 pl-9"
+              />
+            </div>
             <DateRangeFilter
               from={url.get('from')}
               to={url.get('to')}
@@ -190,7 +203,7 @@ function PartyLedgerContent({ config }: { config: PartyLedgerConfig }) {
               inline
             />
             <FilterPanel activeCount={hasBalance ? 1 : 0}>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
                 <Switch checked={hasBalance} onCheckedChange={(v) => url.set({ bal: v ? '1' : null, lpage: null })} />
                 Has balance only
               </label>
@@ -205,23 +218,6 @@ function PartyLedgerContent({ config }: { config: PartyLedgerConfig }) {
               >
                 Clear filters
               </Button>
-              <div className="ml-auto">
-                <LedgerExportButtons
-                  permission={exportPermission}
-                  path={`/accounting/${config.kind}/balances/export`}
-                  query={{
-                    branchId: branchId || undefined,
-                    search: q || undefined,
-                    hasBalance: hasBalance ? 'true' : undefined,
-                    from: url.get('from') || undefined,
-                    to: url.get('to') || undefined,
-                    sortBy,
-                    sortDir,
-                  }}
-                  baseName={`all-${config.kind}-ledger`}
-                  disabled={!balances}
-                />
-              </div>
             </FilterPanel>
           </div>
         )}

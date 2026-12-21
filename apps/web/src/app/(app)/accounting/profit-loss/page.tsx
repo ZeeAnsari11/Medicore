@@ -118,6 +118,7 @@ export default function ProfitLossPage() {
         report={
           group && breakdown && breakdownTotals ? (
             <ReportButton
+          split
               title={`Gross profit by ${group.label.toLowerCase()}`}
               subtitle={`${startDate} to ${endDate}`}
               totalColumns={['Units', 'Net sales', 'Cost', 'Gross profit']}
@@ -132,14 +133,32 @@ export default function ProfitLossPage() {
                 Profit: profitPercent(r.grossProfit, r.netSales),
               }))}
             />
+          ) : groupBy === null && !marginView && profitLoss ? (
+            <ReportButton
+              split
+              title="Profit & Loss"
+              subtitle={`${startDate} to ${endDate}`}
+              summary={[
+                ['Total revenue', wholeAmount(profitLoss.totalRevenue)],
+                ['Total expenses', wholeAmount(profitLoss.totalExpenses)],
+                ['Net income', wholeAmount(profitLoss.netIncome)],
+              ]}
+              rows={[
+                ...profitLoss.revenue.map((r) => ({ Section: 'Revenue', Account: r.accountName, Amount: Math.round(r.amount) })),
+                { Section: 'Revenue', Account: 'Total Revenue', Amount: Math.round(profitLoss.totalRevenue) },
+                ...profitLoss.expenses.map((r) => ({ Section: 'Expenses', Account: r.accountName, Amount: Math.round(r.amount) })),
+                { Section: 'Expenses', Account: 'Total Expenses', Amount: Math.round(profitLoss.totalExpenses) },
+                { Section: 'Result', Account: 'Net Income', Amount: Math.round(profitLoss.netIncome) },
+              ]}
+            />
           ) : undefined
         }
         back={{ href: '/accounting', label: 'Back to Accounting' }}
         title="Profit & Loss"
         description="Revenue vs expenses, or gross profit by customer, vendor, manufacturer, order booker, city, territory or product, for a date range."
         activeFilterCount={startDate !== daysAgoISO(30) || endDate !== todayISO() ? 1 : 0}
-        filters={
-          <>
+        tabsExtra={
+          <div className="flex flex-wrap items-center gap-3">
             <Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setEndDate(toAfterFrom(e.target.value, endDate)); }} className="w-40" aria-label="From date" />
             <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-40" aria-label="To date" />
             <Button
@@ -153,7 +172,7 @@ export default function ProfitLossPage() {
             >
               Clear filters
             </Button>
-          </>
+          </div>
         }
       />
 

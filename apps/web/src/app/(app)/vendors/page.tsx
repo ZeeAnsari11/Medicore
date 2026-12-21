@@ -1,199 +1,105 @@
 'use client';
 
-import { wholeAmount } from '@/lib/whole-amount';
-import { useCallback, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Plus, AlertCircle, Truck, MoreHorizontal } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Plus, AlertCircle, Truck, Search } from 'lucide-react';
 import { ReportButton } from '@/components/layout/report-button';
-import { useShownRows } from '@/hooks/use-shown-rows';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import {
-  Button,
-  Alert,
-  Badge,
-  Switch,
-  Checkbox,
-  Input,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DataTable,
-  type ColumnDef,
-} from '@medicore/ui';
+import { Alert, Button, Input, Switch } from '@medicore/ui';
+import { DateRangeFilter, StatBox } from '@/components/layout/stat-cards';
+import { LedgerTable } from '@/components/ledger/ledger-table';
+import { defaultRange } from '@/components/ledger/ledger-filters';
 import { useVendors } from '@/hooks/use-vendors';
+import { usePartyBalances, usePartyLedger, useLedgerExport } from '@/hooks/use-ledgers';
+import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useBranches } from '@/hooks/use-branches';
-import { VendorDialog } from './components/vendor-dialog';
-import type { Vendor } from '@medicore/shared-types';
+import { avatarColor } from '@/lib/avatar-color';
+import { wholeAmount } from '@/lib/whole-amount';
+
+const VendorDialog = dynamic(() => import('./components/vendor-dialog').then((m) => m.VendorDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
+
 export default function VendorsPage() {
-  const router = useRouter();
-  // Payable balances as they stood at the end of this day (empty: today).
-  const [asOf, setAsOf] = useState('');
+  const { has } = usePermissions();
+  const branchId = useBranchFilter().branchId;
   const [search, setSearch] = useState('');
-  const { vendors, isLoading, error, setStatus } = useVendors(undefined, undefined, asOf || undefined);
+  const [range, setRange] = useState({ from: '', to: '' });
+  const [hasBalance, setHasBalance] = useState(false);
+  const { vendors, isLoading, error, setStatus } = useVendors(undefined, undefined, range.to || undefined);
+  const { balances } = usePartyBalances(
+    'vendors',
+    { branchId: branchId || undefined, from: range.from || undefined, to: range.to || undefined, sortBy: 'name', sortDir: 'asc', page: 1, limit: 200 },
+    true,
+  );
+  const balanceById = useMemo(() => new Map((balances?.items ?? []).map((b) => [b.partyId, b])), [balances]);
+
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return vendors;
-    return vendors.filter((v) =>
-      [v.company, v.distributorType, v.contactName, v.contactPhone, v.address].some((x) => x && String(x).toLowerCase().includes(q)),
-    );
-  }, [vendors, search]);
-  const shown = useShownRows(visible);
-  // Ticked vendors: the report carries only these (none ticked means every vendor shown).
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const toggleTick = useCallback(
-    (id: string) =>
-      setTicked((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      }),
-    [],
-  );
-  const reportRows = ticked.size > 0 ? shown.rows.filter((v) => ticked.has(v.id)) : shown.rows;
-  const boxes = [
-    ['Vendors', String(shown.rows.length)],
-    ['Total purchased', wholeAmount(shown.rows.reduce((n, v) => n + (v.totalPurchased ?? 0), 0))],
-    ['Paid', wholeAmount(shown.rows.reduce((n, v) => n + (v.totalPaid ?? 0), 0))],
-    ['Payable', wholeAmount(shown.rows.reduce((n, v) => n + Math.max(v.outstandingBalance ?? 0, 0), 0))],
-  ];
-  const { has } = usePermissions();
-  const { branches } = useBranches();
+    return vendors
+      .filter((v) => !q || [v.company, v.distributorType, v.contactName, v.contactPhone, v.address].some((x) => x && String(x).toLowerCase().includes(q)))
+      .filter((v) => !hasBalance || Math.abs(balanceById.get(v.id)?.balance ?? v.outstandingBalance ?? 0) >= 0.5)
+      .sort((a, b) => (balanceById.get(b.id)?.balance ?? b.outstandingBalance ?? 0) - (balanceById.get(a.id)?.balance ?? a.outstandingBalance ?? 0));
+  }, [vendors, search, hasBalance, balanceById]);
+
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const selected = visible.find((v) => v.id === pickedId) ?? visible[0];
+
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerLimit, setLedgerLimit] = useState(50);
+  useEffect(() => setLedgerPage(1), [selected?.id, range.from, range.to]);
+  const def = defaultRange();
+  const from = range.from || def.from;
+  const to = range.to || def.to;
+  const { ledger, isFetching } = usePartyLedger('vendors', selected?.id ?? null, {
+    branchId: branchId || undefined,
+    from,
+    to,
+    page: ledgerPage,
+    limit: ledgerLimit,
+  });
+  const { exportLedger, exportQuery } = useLedgerExport();
+  const exportPath = selected
+    ? `/accounting/vendors/${selected.id}/ledger/export?${exportQuery({ branchId: branchId || undefined, from, to })}`
+    : '';
+  const canExport = has('acc_vendor_ledger:export');
 
-  const selected = selectedId ? vendors.find((v) => v.id === selectedId) : undefined;
-
-  const handleOpenCreate = () => {
-    setSelectedId(null);
-    setDialogMode('create');
-  };
-
-  const handleOpenEdit = (id: string) => {
-    setSelectedId(id);
-    setDialogMode('edit');
-  };
-
-  const handleCloseDialog = () => {
-    setDialogMode(null);
-    setSelectedId(null);
-  };
-
-  const columns = useMemo<ColumnDef<Vendor>[]>(
-    () => [
-      {
-        id: 'select',
-        header: '',
-        enableSorting: false,
-        cell: ({ row }) => (
-          <div onClick={(e) => e.stopPropagation()}>
-            <Checkbox
-              aria-label={`Include ${row.original.company} in the report`}
-              checked={ticked.has(row.original.id)}
-              onCheckedChange={() => toggleTick(row.original.id)}
-            />
-          </div>
-        ),
-      },
-      { accessorKey: 'company', header: 'Company' },
-      {
-        id: 'branch',
-        header: 'Branch',
-        cell: ({ row }) => branches.find((b) => b.id === row.original.branchId)?.name ?? '—',
-      },
-      {
-        accessorKey: 'distributorType',
-        header: 'Type',
-        cell: ({ getValue }) => (getValue() as string) || '—',
-      },
-      {
-        id: 'contact',
-        header: 'Contact',
-        cell: ({ row }) => row.original.contactPhone || '—',
-      },
-      { id: 'address', header: 'Address', accessorFn: (v) => v.address ?? '', cell: ({ getValue }) => (getValue() as string) || '—' },
-      {
-        accessorKey: 'outstandingBalance',
-        header: 'Payable',
-        cell: ({ getValue }) => {
-          const due = (getValue() as number | undefined) ?? 0;
-          return due > 0.01 ? <Badge variant="warning">{wholeAmount(due)}</Badge> : wholeAmount(due);
-        },
-      },
-      {
-        accessorKey: 'isActive',
-        header: 'Status',
-        cell: ({ getValue }) => (
-          <Badge variant={getValue() ? 'default' : 'secondary'}>{getValue() ? 'Active' : 'Inactive'}</Badge>
-        ),
-      },
-      {
-        id: 'toggle',
-        header: 'Active',
-        cell: ({ row }) => (
-          <Switch
-            checked={row.original.isActive}
-            onCheckedChange={() => setStatus(row.original.id, !row.original.isActive)}
-            disabled={!has('vendors:update')}
-          />
-        ),
-      },
-      {
-        id: 'actions',
-        header: '',
-        cell: ({ row }) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="p-1 hover:bg-muted rounded">
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => handleOpenEdit(row.original.id)} disabled={!has('vendors:update')}>
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => router.push(`/accounting/vendor-ledger?view=ledger&party=${row.original.id}`)}
-                disabled={!has('acc_vendor_ledger:read')}
-              >
-                View ledger
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ),
-      },
-    ],
-    [has, setStatus, router, branches, ticked, toggleTick],
-  );
+  const s = balances?.summary;
+  const closing = ledger?.closingBalance ?? 0;
 
   return (
     <PageAccessGuard requires="vendors:read">
       <PageHeader
-        report={<ReportButton
-          title="Vendor Balances"
-          subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined}
-          totalColumns={['Payable']}
-          rows={reportRows.map((v) => ({
-            Company: v.company,
-            Branch: branches.find((b) => b.id === v.branchId)?.name ?? '',
-            Type: v.distributorType ?? '',
-            Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '),
-            Address: v.address ?? '',
-            Payable: wholeAmount(v.outstandingBalance ?? 0),
-            Status: v.isActive ? 'Active' : 'Inactive',
-          }))}
-        />}
+        report={
+          <ReportButton
+            title="Vendor Balances"
+            totalColumns={['Payable']}
+            rows={visible.map((v) => ({
+              Company: v.company,
+              Type: v.distributorType ?? '',
+              Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '),
+              Address: v.address ?? '',
+              Payable: wholeAmount(balanceById.get(v.id)?.balance ?? v.outstandingBalance ?? 0),
+              Status: v.isActive ? 'Active' : 'Inactive',
+            }))}
+          />
+        }
         title="Vendors"
-        description="Distributors and suppliers you buy products from"
+        description={`${vendors.length} vendors. Select one to read the ledger.`}
         actions={
-          <Button onClick={handleOpenCreate} disabled={!has('vendors:create')}>
+          <Button onClick={() => setDialogMode('create')} disabled={!has('vendors:create')}>
             <Plus className="mr-2 h-4 w-4" />
             New Vendor
           </Button>
@@ -215,54 +121,152 @@ export default function VendorsPage() {
         <EmptyState icon={Truck} title="No vendors yet" description="Add a vendor to start recording purchases" />
       ) : (
         <>
-        <DataTable
-          rowsPerPageInline
-          hideClearFilters
-          belowFilters={
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-              {boxes.map(([label, value]) => (
-                <div key={label} className="rounded-md border p-3">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-                  <p className="text-lg font-semibold">{value}</p>
-                </div>
-              ))}
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-[var(--shadow-sm)]">
+            <div className="relative w-full sm:w-60">
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder="Search by name" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 pl-9" />
             </div>
-          }
-          toolbar={
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={search === '' && !asOf}
-                onClick={() => {
-                  setSearch('');
-                  setAsOf('');
-                }}
-              >
-                Clear filters
-              </Button>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Payable as of</span>
-                <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-40" aria-label="Payable as of date" />
+            <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
+            <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <Switch checked={hasBalance} onCheckedChange={setHasBalance} />
+              Has balance only
+            </label>
+          </div>
+
+          {s && (
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
+              <StatBox dark item={{ title: 'Opening balance', value: s.openingBalance, whole: true }} />
+              <StatBox item={{ title: 'Total purchased', value: s.billed, whole: true }} />
+              <StatBox item={{ title: 'Total paid', value: s.settled, whole: true }} />
+              <StatBox item={{ title: 'Purchase returns', value: s.returns, whole: true }} />
+              <StatBox item={{ title: 'Advance paid', value: balances?.totals?.advanceTotal ?? 0, whole: true }} />
+              <StatBox item={{ title: 'Closing payable', value: s.closingBalance, whole: true, hint: 'You owe vendors' }} />
+            </div>
+          )}
+
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
+            <div className="space-y-2">
+              {visible.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No vendors match.</p>}
+              {visible.map((v) => {
+                const bal = balanceById.get(v.id)?.balance ?? v.outstandingBalance ?? 0;
+                const on = v.id === selected?.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      setPickedId(v.id);
+                      // On phones the details sit below the list, so bring them into view.
+                      if (window.matchMedia('(max-width: 1023px)').matches) setTimeout(() => document.getElementById('party-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left shadow-[var(--shadow-sm)] transition-colors ${on ? 'border-blue-400 bg-blue-50 dark:bg-blue-500/10' : 'bg-card hover:bg-muted/40'}`}
+                  >
+                    <span
+                      className="flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-blue-900"
+                      style={{ background: avatarColor(v.company) }}
+                    >
+                      {initials(v.company)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{v.company}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{v.address || v.distributorType || '—'}</span>
+                    </span>
+                    <span className="text-right">
+                      <b className="block font-bold tabular-nums">{wholeAmount(bal)}</b>
+                      <span className={`text-xs font-semibold ${!v.isActive ? 'text-muted-foreground' : bal > 0.5 ? 'text-[#B54708]' : bal < -0.5 ? 'text-[#175CD3]' : 'text-[#067647]'}`}>
+                        {!v.isActive ? 'Inactive' : bal > 0.5 ? 'Open' : bal < -0.5 ? 'Advance' : 'Settled'}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selected && (
+              <div className="space-y-4">
+                <section id="party-detail" className="scroll-mt-16 rounded-xl border bg-card p-5 shadow-[var(--shadow-sm)]">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[1.75rem] font-bold leading-tight tracking-tight">{selected.company}</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {[selected.address, selected.distributorType, selected.contactPhone].filter(Boolean).join(' · ') || 'No contact details'}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{closing < 0 ? 'Advance' : 'Payable'}</p>
+                      <p className="text-[2rem] font-bold leading-none tabular-nums">{wholeAmount(Math.abs(closing))}</p>
+                    </div>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <Button variant="outline" disabled={!has('vendors:update')} onClick={() => setDialogMode('edit')}>
+                      Edit details
+                    </Button>
+                    {canExport && (
+                      <>
+                        <Button variant="outline" onClick={() => exportLedger(exportPath, 'statement', `${selected.company}-statement.pdf`)}>
+                          Print statement
+                        </Button>
+                        <Button variant="outline" onClick={() => exportLedger(exportPath, 'csv', `${selected.company}-ledger.csv`)}>
+                          Export CSV
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="outline"
+                      className={selected.isActive ? 'text-[#B42318]' : undefined}
+                      disabled={!has('vendors:update')}
+                      onClick={() => setStatus(selected.id, !selected.isActive)}
+                    >
+                      {selected.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                  </div>
+                </section>
+
+                <section className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-sm)]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-4">
+                    <h2 className="text-[15px] font-semibold">Ledger</h2>
+                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                      <p className="text-[12.5px] text-muted-foreground">Invoices, payments, advances, returns and voids from posted entries</p>
+                      {has('acc_vendor_ledger:read') && (
+                        <Link
+                          href={`/accounting/vendor-ledger?view=ledger&party=${selected.id}&from=${range.from || '2000-01-01'}&to=${range.to || new Date().toLocaleDateString('en-CA')}`}
+                          className="whitespace-nowrap text-[13px] font-semibold text-primary hover:underline"
+                        >
+                          View full ledger
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                  {ledger ? (
+                    <LedgerTable
+                      variant="party"
+                      partyKind="vendors"
+                      ledger={ledger}
+                      closingLabel={`Closing balance — ${closing >= 0 ? 'you owe the vendor' : 'advance with the vendor'}`}
+                      isFetching={isFetching}
+                      onPageChange={setLedgerPage}
+                      onLimitChange={(l) => {
+                        setLedgerLimit(l);
+                        setLedgerPage(1);
+                      }}
+                    />
+                  ) : (
+                    <div className="flex h-40 items-center justify-center">
+                      <div className="size-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />
+                    </div>
+                  )}
+                </section>
               </div>
-            </div>
-          }
-          search={{ value: search, onChange: setSearch }}
-          defaultHiddenColumns={['address']}
-          onFilteredRowsChange={shown.onFilteredRowsChange}
-          columns={columns}
-          data={visible}
-          searchPlaceholder="Search vendors..."
-          onRowClick={(row) => has('vendors:update') && handleOpenEdit(row.id)}
-        />
+            )}
+          </div>
         </>
       )}
 
       <VendorDialog
         open={dialogMode !== null}
         mode={dialogMode as Exclude<DialogMode, null>}
-        vendor={selected}
-        onOpenChange={(open) => !open && handleCloseDialog()}
+        vendor={dialogMode === 'edit' ? selected : undefined}
+        onOpenChange={(open) => !open && setDialogMode(null)}
       />
     </PageAccessGuard>
   );

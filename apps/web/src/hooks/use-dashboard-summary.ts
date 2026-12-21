@@ -9,7 +9,7 @@ import { useTenantQuery } from '@/lib/tenant-query';
  * `from` / `to` (yyyy-mm-dd, the viewer's local days) are the period behind the "today" figures; without them it is today.
  * The viewer's local day is used, not the server's.
  */
-export function useDashboardSummary(branchId: string | null, from?: string, to?: string) {
+export function useDashboardSummary(branchId: string | null, from?: string, to?: string, enabled = true) {
   return useTenantQuery({
     queryKey: ['dashboard', 'summary', branchId, from, to],
     queryFn: () => {
@@ -22,5 +22,6 @@ export function useDashboardSummary(branchId: string | null, from?: string, to?:
       return apiFetch<DashboardSummary>(`/reports/dashboard-summary?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
+    enabled,
   });
 }

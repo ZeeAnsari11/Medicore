@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { toAfterFrom } from '@/lib/date-range';
 import { wholeAmount } from '@/lib/whole-amount';
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -25,6 +26,7 @@ import {
   type ColumnDef,
   FilterPanel,
 } from '@medicore/ui';
+import { PaymentTabs } from '@/components/payment-tabs';
 import { usePurchase, usePurchasesPage } from '@/hooks/use-purchases';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
@@ -32,17 +34,21 @@ import { useVendors } from '@/hooks/use-vendors';
 import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { PaymentStatus, PurchaseStatus, ReturnStatus } from '@medicore/shared-types';
-import { PurchaseDetailDialog } from './components/purchase-detail-dialog';
 import type { Purchase } from '@medicore/shared-types';
+
+const PurchaseDetailDialog = dynamic(() => import('./components/purchase-detail-dialog').then((m) => m.PurchaseDetailDialog));
 
 const ALL = '__all__';
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500];
 
-const paymentVariant: Record<PaymentStatus, 'default' | 'secondary' | 'warning'> = {
-  PAID: 'default',
-  PARTIAL: 'warning',
-  UNPAID: 'secondary',
+const PILL = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold';
+const paymentPill: Record<PaymentStatus, string> = {
+  PAID: 'bg-[#ECFDF3] text-[#067647] dark:bg-emerald-500/15 dark:text-emerald-300',
+  PARTIAL: 'bg-[#FFFAEB] text-[#B54708] dark:bg-amber-500/15 dark:text-amber-300',
+  UNPAID: 'bg-[#FEF3F2] text-[#B42318] dark:bg-red-500/15 dark:text-red-300',
 };
+const NEUTRAL_PILL = 'bg-[#F2F4F7] text-[#475467] dark:bg-muted dark:text-muted-foreground';
+const statusLabel = (v: string) => v.charAt(0) + v.slice(1).toLowerCase();
 
 export default function PurchasesPage() {
   const router = useRouter();
@@ -96,6 +102,21 @@ export default function PurchasesPage() {
     page: pageIndex + 1,
     limit: pageSize,
   });
+  const countBase = {
+    branchId: selectedBranchId,
+    vendorId: vendorId === ALL ? undefined : vendorId,
+    returnStatus: returnStatus === ALL ? undefined : returnStatus,
+    status: status === ALL ? undefined : status,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
+    search: search || undefined,
+    page: 1,
+    limit: 1,
+  };
+  const unpaidCount = usePurchasesPage({ ...countBase, paymentStatus: PaymentStatus.UNPAID }).total;
+  const partialCount = usePurchasesPage({ ...countBase, paymentStatus: PaymentStatus.PARTIAL }).total;
+  const paidCount = usePurchasesPage({ ...countBase, paymentStatus: PaymentStatus.PAID }).total;
+  const statusCounts = { __all__: unpaidCount + partialCount + paidCount, UNPAID: unpaidCount, PARTIAL: partialCount, PAID: paidCount };
 
   const vendorOptions = useMemo(
     () => [{ value: ALL, label: 'All vendors' }, ...vendors.map((v) => ({ value: v.id, label: v.company }))],
@@ -165,23 +186,27 @@ export default function PurchasesPage() {
         header: 'Payment Status',
         cell: ({ getValue }) => {
           const status = getValue() as PaymentStatus;
-          return <Badge variant={paymentVariant[status]}>{status}</Badge>;
+          return <span className={`${PILL} ${paymentPill[status]}`}>{statusLabel(status)}</span>;
         },
       },
       {
         id: 'advance',
         header: 'Advance',
         accessorFn: (p) => ((p.advanceApplied ?? 0) > 0 ? 'Advance' : ''),
-        cell: ({ getValue }) => ((getValue() as string) ? <Badge variant="secondary">Advance</Badge> : '—'),
+        cell: ({ getValue }) => ((getValue() as string) ? <span className={`${PILL} ${NEUTRAL_PILL}`}>Advance</span> : '—'),
       },
       {
         accessorKey: 'returnStatus',
         header: 'Return Status',
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5">
-            {row.original.returnStatus === ReturnStatus.PARTIAL && <Badge variant="warning">Partially returned</Badge>}
-            {row.original.returnStatus === ReturnStatus.FULL && <Badge variant="secondary">Fully returned</Badge>}
-            {row.original.returnStatus !== ReturnStatus.PARTIAL && row.original.returnStatus !== ReturnStatus.FULL && '—'}
+            {row.original.returnStatus === ReturnStatus.PARTIAL ? (
+              <span className={`${PILL} ${paymentPill.PARTIAL}`}>Partial</span>
+            ) : row.original.returnStatus === ReturnStatus.FULL ? (
+              <span className={`${PILL} ${NEUTRAL_PILL}`}>Full</span>
+            ) : (
+              <span className={`${PILL} ${NEUTRAL_PILL}`}>None</span>
+            )}
           </div>
         ),
       },
@@ -190,7 +215,7 @@ export default function PurchasesPage() {
         header: 'Status',
         cell: ({ getValue }) => {
           const status = getValue() as PurchaseStatus;
-          return <Badge variant={status === PurchaseStatus.CANCELLED ? 'destructive' : 'default'}>{status}</Badge>;
+          return <span className={`${PILL} ${status === PurchaseStatus.CANCELLED ? paymentPill.UNPAID : paymentPill.PAID}`}>{statusLabel(status)}</span>;
         },
       },
     ],
@@ -277,7 +302,7 @@ export default function PurchasesPage() {
         </Alert>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3 md:flex-nowrap md:gap-2 rounded-xl border bg-card p-3 shadow-[var(--shadow-sm)]">
         <FilterPanel activeCount={[vendorId !== ALL, paymentStatus !== ALL, returnStatus !== ALL, status !== ALL, !!dateFrom, !!dateTo].filter(Boolean).length}>
           <ComboboxWithCreate
             options={vendorOptions}
@@ -286,10 +311,10 @@ export default function PurchasesPage() {
             placeholder="All vendors"
             searchPlaceholder="Search vendors..."
             emptyMessage="No vendors found."
-            className="w-52"
+            className="w-48 md:w-36 md:flex-none"
           />
           <Select value={paymentStatus} onValueChange={setPaymentStatus}>
-            <SelectTrigger className="w-40" aria-label="Payment status">
+            <SelectTrigger className="w-36 md:w-[8.5rem] md:flex-none" aria-label="Payment status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -302,7 +327,7 @@ export default function PurchasesPage() {
             </SelectContent>
           </Select>
           <Select value={returnStatus} onValueChange={setReturnStatus}>
-            <SelectTrigger className="w-56" aria-label="Return status">
+            <SelectTrigger className="w-44 md:w-[8rem] md:flex-none" aria-label="Return status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -313,7 +338,7 @@ export default function PurchasesPage() {
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-40" aria-label="Status">
+            <SelectTrigger className="w-36 md:w-[8.25rem] md:flex-none" aria-label="Status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -326,20 +351,20 @@ export default function PurchasesPage() {
             </SelectContent>
           </Select>
           {/* From and To stay together: they wrap onto a new line as a pair, never one above the other. */}
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 md:gap-3">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               From
-              <Input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setDateTo(toAfterFrom(e.target.value, dateTo)); }} className="w-40" />
+              <Input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setDateTo(toAfterFrom(e.target.value, dateTo)); }} className="w-40 md:w-[7.5rem] md:shrink-0 md:px-2.5" />
             </label>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               To
-              <Input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
+              <Input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="w-40 md:w-[7.5rem] md:shrink-0 md:px-2.5" />
             </label>
           </div>
-          <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+          <label className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground">
             Rows per page
             <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>
-              <SelectTrigger className="w-20" aria-label="Rows per page">
+              <SelectTrigger className="w-20 disabled:opacity-100" aria-label="Rows per page">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -352,7 +377,7 @@ export default function PurchasesPage() {
             </Select>
           </label>
           <Button
-            disabled={!(hasFilters)} variant="outline" size="sm" onClick={clearFilters}>
+            disabled={!(hasFilters)} variant="outline" className="h-10 shrink-0 font-semibold text-muted-foreground disabled:opacity-100" onClick={clearFilters}>
             Clear filters
           </Button>
         </FilterPanel>
@@ -367,7 +392,7 @@ export default function PurchasesPage() {
             ['Purchase returns', wholeAmount(summary.returned ?? 0)],
             ['Outstanding', wholeAmount(summary.outstanding)],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-md border p-3">
+            <div key={label} className="mc-stat">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
               <p className="text-lg font-semibold">{value}</p>
             </div>
@@ -385,7 +410,9 @@ export default function PurchasesPage() {
         <DataTable
           columns={columns}
           data={purchases}
-          searchPlaceholder="Search by PO #..."
+          searchPlaceholder="Search by PO #"
+          searchClassName="max-md:!basis-full md:w-60 md:max-w-60"
+          leading={<PaymentTabs value={paymentStatus} onChange={setPaymentStatus} counts={statusCounts} />}
           emptyMessage="No purchases match the current filters."
           search={{ value: searchInput, onChange: setSearchInput }}
           hideClearFilters
