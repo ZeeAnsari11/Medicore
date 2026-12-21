@@ -262,7 +262,7 @@ export default function InventoryPage() {
                 { title: 'Stock value (trade)', value: report.summary.totalRetailValue, whole: true },
               ] : []),
             ].map((item) => (
-              <div key={item.title} className="rounded-md border p-3">
+              <div key={item.title} className="mc-stat">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{item.title}</p>
                 <p className="text-lg font-semibold">{'whole' in item ? wholeAmount(item.value) : item.value}</p>
                 {'hint' in item && item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}

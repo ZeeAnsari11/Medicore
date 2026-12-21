@@ -76,6 +76,8 @@ export interface DataTableProps<TData, TValue> {
    * `accessorKey`). Lets a table offer every field its report has without crowding the default view.
    */
   defaultHiddenColumns?: string[];
+  /** Shows each row as its own rounded card instead of one table card with divided rows. */
+  rowCards?: boolean;
 }
 
 export function DataTable<TData, TValue>({
@@ -97,6 +99,7 @@ export function DataTable<TData, TValue>({
   searchClassName,
   onFilteredRowsChange,
   defaultHiddenColumns,
+  rowCards,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');
@@ -215,7 +218,7 @@ export function DataTable<TData, TValue>({
 
       {belowFilters}
 
-      <div className="rounded-lg border">
+      <div className={rowCards ? 'mc-rows' : 'mc-card-table'}>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

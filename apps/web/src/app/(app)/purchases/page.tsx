@@ -367,7 +367,7 @@ export default function PurchasesPage() {
             ['Purchase returns', wholeAmount(summary.returned ?? 0)],
             ['Outstanding', wholeAmount(summary.outstanding)],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-md border p-3">
+            <div key={label} className="mc-stat">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
               <p className="text-lg font-semibold">{value}</p>
             </div>

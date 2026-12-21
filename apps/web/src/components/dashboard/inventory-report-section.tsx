@@ -32,7 +32,8 @@ import { useInventoryReport } from '@/hooks/use-reports';
 import { exportToCsv } from '@/lib/export-csv';
 import type { InventoryRollup } from '@medicore/shared-types';
 
-const PIE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
+const PIE_COLORS = ['#0A8F7E', '#12B5A0', '#4FE3C8', '#F2B84B', '#FF8A6B', '#0A4F46', '#A7F3D0', '#F8B9A3'];
+const TOOLTIP_STYLE = { borderRadius: 12, border: '1px solid var(--border)', boxShadow: '0 8px 24px -12px rgb(10 60 52 / 0.35)' };
 
 interface InventoryReportSectionProps {
   branchId: string | null;
@@ -91,7 +92,7 @@ export function InventoryReportSection({ branchId, startDate, endDate }: Invento
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Inventory</h2>
+        <h2 className="font-display text-xl font-bold">Inventory</h2>
         {has('reports:export') && (
           <Button variant="outline" size="sm" onClick={handleExport} disabled={!report}>
           <Download className="mr-2 h-4 w-4" />
@@ -114,7 +115,7 @@ export function InventoryReportSection({ branchId, startDate, endDate }: Invento
       ) : (
         <div className="space-y-6">
           <StatCards
-            className="mb-0"
+            className="mb-6"
             items={[
               { title: 'Total Cost Value', value: report.summary.totalCostValue, whole: true },
               { title: 'Total Trade Value', value: report.summary.totalRetailValue, whole: true },
@@ -126,7 +127,7 @@ export function InventoryReportSection({ branchId, startDate, endDate }: Invento
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Stock Movement</CardTitle>
+                <CardTitle className="font-display text-lg font-bold">Stock Movement</CardTitle>
               </CardHeader>
               <CardContent className="h-72">
                 {report.movementTrend.length === 0 ? (
@@ -137,11 +138,11 @@ export function InventoryReportSection({ branchId, startDate, endDate }: Invento
                       <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                       <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
                       <Legend />
-                      <Bar dataKey="purchaseIn" name="Purchased in" fill="#16a34a" />
-                      <Bar dataKey="saleOut" name="Sold out" fill="#2563eb" />
-                      <Bar dataKey="adjustment" name="Adjustments" fill="#d97706" />
+                      <Bar dataKey="purchaseIn" name="Purchased in" fill="#12B5A0" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="saleOut" name="Sold out" fill="#0A4F46" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="adjustment" name="Adjustments" fill="#F2B84B" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -150,7 +151,7 @@ export function InventoryReportSection({ branchId, startDate, endDate }: Invento
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Stock by Category</CardTitle>
+                <CardTitle className="font-display text-lg font-bold">Stock by Category</CardTitle>
               </CardHeader>
               <CardContent className="h-72">
                 {report.categoryBreakdown.length === 0 ? (
@@ -163,7 +164,7 @@ export function InventoryReportSection({ branchId, startDate, endDate }: Invento
                           <Cell key={entry.categoryName} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>

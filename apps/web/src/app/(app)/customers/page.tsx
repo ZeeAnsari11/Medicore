@@ -241,7 +241,7 @@ export default function CustomersPage() {
           belowFilters={
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               {boxes.map(([label, value]) => (
-                <div key={label} className="rounded-md border p-3">
+                <div key={label} className="mc-stat">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
                   <p className="text-lg font-semibold">{value}</p>
                 </div>

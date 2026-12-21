@@ -12,31 +12,52 @@ export interface StatCardItem {
   whole?: boolean;
   /** Small line under the value. */
   hint?: string;
+  /** A coloured pill in front of the hint ("41 in period", "Unpaid"). */
+  chip?: { text: string; tone?: 'teal' | 'blue' | 'amber' | 'coral' };
   /** Makes the whole box a link. */
   href?: string;
 }
 
-/** One small total: uppercase label over the value. */
-export function StatBox({ item }: { item: StatCardItem }) {
+const CHIP_TONES = {
+  teal: 'bg-[#DDF5EF] text-[#0B6B5F] dark:bg-[#12B5A0]/20 dark:text-[#4FE3C8]',
+  blue: 'bg-[#E6EEFB] text-[#1D4A9E] dark:bg-[#1D4A9E]/30 dark:text-[#BFD7FF]',
+  amber: 'bg-[#FEF0D4] text-[#8A4B05] dark:bg-[#F2B84B]/20 dark:text-[#FCD98A]',
+  coral: 'bg-[#FDE8E1] text-[#9A3412] dark:bg-[#FF8A6B]/20 dark:text-[#FFB4A0]',
+} as const;
+
+/** One small total: uppercase label over the figure, with an optional note line (the card lifts when it is a link). */
+export function StatBox({ item, dark }: { item: StatCardItem; dark?: boolean }) {
   return (
-    <div className={cn('relative rounded-md border bg-card px-4 py-4', item.href && 'transition-colors hover:bg-muted/40')}>
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+    <div
+      className={cn(
+        'mc-up relative rounded-2xl border px-5 py-4 shadow-[var(--shadow-sm)] transition-all duration-200',
+        dark ? 'border-[#0A1F1C] bg-[#0A1F1C] text-white dark:border-[#16423b]' : 'border-border bg-card',
+        item.href && 'hover:-translate-y-0.5 hover:shadow-[var(--shadow-lg)]',
+      )}
+    >
+      <p className={cn('text-xs font-semibold uppercase tracking-[0.08em]', dark ? 'text-white/70' : 'text-muted-foreground')}>
         {item.href ? (
-          <Link href={item.href} className="after:absolute after:inset-0">
+          <Link href={item.href} className="after:absolute after:inset-0 after:rounded-2xl">
             {item.title}
           </Link>
         ) : (
           item.title
         )}
       </p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{typeof item.value === 'number' && !item.count ? (item.whole ? wholeAmount(item.value) : moneyAmount(item.value)) : item.value}</p>
-      {item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
+      <p className="mt-1 font-display text-3xl font-bold leading-tight tracking-tight tabular-nums">{typeof item.value === 'number' && !item.count ? (item.whole ? wholeAmount(item.value) : moneyAmount(item.value)) : item.value}</p>
+      {(item.chip || item.hint) && (
+        <p className={cn('mt-1.5 flex flex-wrap items-center gap-2 text-xs', dark ? 'text-white/70' : 'text-muted-foreground')}>
+          {item.chip && <span className={cn('rounded-full px-2.5 py-0.5 font-semibold', CHIP_TONES[item.chip.tone ?? 'teal'])}>{item.chip.text}</span>}
+          {item.hint}
+        </p>
+      )}
     </div>
   );
 }
 
 /** The overview row at the top of a list page: a few small totals for what the page shows. */
-export function StatCards({ items, note, className }: { items: StatCardItem[]; note?: string; className?: string }) {
+/** `plain` keeps every box light; by default the first one is dark, as the lead figure of the row. */
+export function StatCards({ items, note, className, plain }: { items: StatCardItem[]; note?: string; className?: string; plain?: boolean }) {
   return (
     <div className={cn('mb-4 space-y-1', className)}>
       {/* One column per box (up to 6) from lg up, so a short row fills the width instead of leaving a gap. */}
@@ -44,8 +65,8 @@ export function StatCards({ items, note, className }: { items: StatCardItem[]; n
         className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:[grid-template-columns:repeat(var(--stat-cols),minmax(0,1fr))]"
         style={{ '--stat-cols': Math.min(items.length, 6) } as React.CSSProperties}
       >
-        {items.map((s) => (
-          <StatBox key={s.title} item={s} />
+        {items.map((s, i) => (
+          <StatBox key={s.title} item={s} dark={!plain && i === 0} />
         ))}
       </div>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}

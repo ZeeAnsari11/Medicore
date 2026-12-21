@@ -1,97 +1,150 @@
 @import "tailwindcss";
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.875rem;
 
-  --background: oklch(0.99 0.002 260);
-  --foreground: oklch(0.2 0.02 260);
+  /* Medicore teal system: deep teal sidebar, mint-tinted page, white cards. */
+  --background: #f2f6f5;
+  --foreground: #0b1f1c;
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 260);
+  --card: #ffffff;
+  --card-foreground: #0b1f1c;
 
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 260);
+  --popover: #ffffff;
+  --popover-foreground: #0b1f1c;
 
-  --primary: oklch(0.47 0.17 260);
-  --primary-foreground: oklch(0.98 0.005 260);
+  --primary: #0a8f7e;
+  --primary-foreground: #ffffff;
 
-  --secondary: oklch(0.96 0.006 260);
-  --secondary-foreground: oklch(0.28 0.03 260);
+  --secondary: #edf3f2;
+  --secondary-foreground: #34504b;
 
-  --muted: oklch(0.96 0.006 260);
-  --muted-foreground: oklch(0.5 0.02 260);
+  --muted: #edf3f2;
+  --muted-foreground: #5b706c;
 
-  --accent: oklch(0.94 0.02 260);
-  --accent-foreground: oklch(0.28 0.03 260);
+  --accent: #e4f1ee;
+  --accent-foreground: #0b4f46;
 
-  --destructive: oklch(0.58 0.22 27);
-  --destructive-foreground: oklch(0.98 0.005 260);
+  --destructive: #d9482b;
+  --destructive-foreground: #ffffff;
 
-  --success: oklch(0.6 0.15 150);
-  --success-foreground: oklch(0.98 0.005 150);
+  --success: #0a8f7e;
+  --success-foreground: #ffffff;
 
-  --warning: oklch(0.75 0.16 80);
-  --warning-foreground: oklch(0.25 0.05 80);
+  --warning: #e0a100;
+  --warning-foreground: #3a2600;
 
-  --border: oklch(0.9 0.005 260);
-  --input: oklch(0.9 0.005 260);
-  --ring: oklch(0.47 0.17 260 / 0.5);
+  --border: #dce7e5;
+  --input: #dce7e5;
+  --ring: rgb(10 143 126 / 0.45);
   --ring-offset-background: var(--background);
 
-  --sidebar: oklch(0.2 0.03 260);
-  --sidebar-foreground: oklch(0.9 0.01 260);
-  --sidebar-muted: oklch(0.65 0.02 260);
-  --sidebar-accent: oklch(0.28 0.05 260);
-  --sidebar-border: oklch(0.3 0.03 260);
+  --sidebar: #0a1f1c;
+  --sidebar-foreground: #cfe3df;
+  --sidebar-muted: #7fa9a1;
+  --sidebar-accent: #10302b;
+  --sidebar-border: #16423b;
 
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-sm: 0 1px 2px rgb(10 40 35 / 0.05), 0 8px 24px -16px rgb(10 60 52 / 0.18);
+  --shadow-md: 0 4px 6px -1px rgb(10 40 35 / 0.1), 0 2px 4px -2px rgb(10 40 35 / 0.1);
+  --shadow-lg: 0 18px 40px -18px rgb(10 60 52 / 0.35);
 }
 
 .dark {
-  --background: oklch(0.12 0.02 260);
-  --foreground: oklch(0.95 0.01 260);
+  --background: #061512;
+  --foreground: #e6f2ef;
 
-  --card: oklch(0.16 0.02 260);
-  --card-foreground: oklch(0.95 0.01 260);
+  --card: #0c2420;
+  --card-foreground: #e6f2ef;
 
-  --popover: oklch(0.16 0.02 260);
-  --popover-foreground: oklch(0.95 0.01 260);
+  --popover: #0c2420;
+  --popover-foreground: #e6f2ef;
 
-  --primary: oklch(0.59 0.15 260);
-  --primary-foreground: oklch(0.12 0.02 260);
+  --primary: #12b5a0;
+  --primary-foreground: #04211d;
 
-  --secondary: oklch(0.2 0.01 260);
-  --secondary-foreground: oklch(0.95 0.01 260);
+  --secondary: #123530;
+  --secondary-foreground: #cfe3df;
 
-  --muted: oklch(0.28 0.01 260);
-  --muted-foreground: oklch(0.65 0.02 260);
+  --muted: #123530;
+  --muted-foreground: #8fbbb2;
 
-  --accent: oklch(0.24 0.02 260);
-  --accent-foreground: oklch(0.95 0.01 260);
+  --accent: #16423b;
+  --accent-foreground: #e6f2ef;
 
-  --destructive: oklch(0.62 0.2 27);
-  --destructive-foreground: oklch(0.95 0.01 260);
+  --destructive: #ee6a4e;
+  --destructive-foreground: #1a0a06;
 
-  --success: oklch(0.65 0.13 150);
-  --success-foreground: oklch(0.12 0.02 260);
+  --success: #12b5a0;
+  --success-foreground: #04211d;
 
-  --warning: oklch(0.78 0.14 80);
-  --warning-foreground: oklch(0.12 0.02 260);
+  --warning: #f2b84b;
+  --warning-foreground: #2a1c00;
 
-  --border: oklch(0.26 0.02 260);
-  --input: oklch(0.26 0.02 260);
-  --ring: oklch(0.59 0.15 260 / 0.4);
+  --border: #16423b;
+  --input: #16423b;
+  --ring: rgb(18 181 160 / 0.45);
 
-  --sidebar: oklch(0.15 0.02 260);
-  --sidebar-foreground: oklch(0.88 0.01 260);
-  --sidebar-muted: oklch(0.5 0.02 260);
-  --sidebar-accent: oklch(0.35 0.05 260);
-  --sidebar-border: oklch(0.25 0.02 260);
+  --sidebar: #04100e;
+  --sidebar-foreground: #cfe3df;
+  --sidebar-muted: #6f9a92;
+  --sidebar-accent: #0c2420;
+  --sidebar-border: #123530;
 }
 
 @theme inline {
+  /* Fonts: Space Grotesk for headings and figures, Inter for text and tables. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Neutral greys lean teal. */
+  --color-slate-50: #f2f6f5;
+  --color-slate-100: #e8f0ee;
+  --color-slate-200: #dce7e5;
+  --color-slate-300: #c3d4d1;
+  --color-slate-400: #8fa8a3;
+  --color-slate-500: #5b706c;
+  --color-slate-600: #4b615d;
+  --color-slate-700: #34504b;
+  --color-slate-800: #10302b;
+  --color-slate-900: #0a1f1c;
+  --color-slate-950: #061512;
+  --color-gray-50: #f2f6f5;
+  --color-gray-100: #e8f0ee;
+  --color-gray-200: #dce7e5;
+  --color-gray-300: #c3d4d1;
+  --color-gray-400: #8fa8a3;
+  --color-gray-500: #5b706c;
+  --color-gray-600: #4b615d;
+  --color-gray-700: #34504b;
+  --color-gray-800: #10302b;
+  --color-gray-900: #0a1f1c;
+  --color-gray-950: #061512;
+
+  /* Blue and indigo accents become the brand teal. */
+  --color-blue-50: #ecfaf7;
+  --color-blue-100: #ddf5ef;
+  --color-blue-200: #bdebe2;
+  --color-blue-300: #7fd6c6;
+  --color-blue-400: #12b5a0;
+  --color-blue-500: #0fa290;
+  --color-blue-600: #0a8f7e;
+  --color-blue-700: #0b7a6c;
+  --color-blue-800: #0b6b5f;
+  --color-blue-900: #0a4f46;
+  --color-blue-950: #04211d;
+  --color-indigo-50: #ecfaf7;
+  --color-indigo-100: #ddf5ef;
+  --color-indigo-200: #bdebe2;
+  --color-indigo-300: #7fd6c6;
+  --color-indigo-400: #12b5a0;
+  --color-indigo-500: #0fa290;
+  --color-indigo-600: #0a8f7e;
+  --color-indigo-700: #0b7a6c;
+  --color-indigo-800: #0b6b5f;
+  --color-indigo-900: #0a4f46;
+  --color-indigo-950: #04211d;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -124,6 +177,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
 body {
@@ -133,4 +187,113 @@ body {
 
 * {
   border-color: var(--color-border);
+}
+
+/*
+ * Rows as separate rounded cards under a quiet uppercase header (the Medicore list look). Used by DataTable; the
+ * wrapper scrolls sideways on narrow screens.
+ */
+.mc-rows table {
+  border-collapse: separate;
+  border-spacing: 0 8px;
+}
+.mc-rows thead,
+.mc-rows thead tr {
+  background: transparent;
+  border: 0;
+}
+.mc-rows thead th {
+  border: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mc-rows tbody tr {
+  border: 0;
+  background: transparent;
+}
+.mc-rows tbody td {
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.mc-rows tbody td:first-child {
+  border-left: 1px solid var(--border);
+  border-radius: 16px 0 0 16px;
+}
+.mc-rows tbody td:last-child {
+  border-right: 1px solid var(--border);
+  border-radius: 0 16px 16px 0;
+}
+.mc-rows tbody tr:hover td {
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.mc-rows tbody tr:has(td[colspan]) td {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+
+/* The default list look: one rounded card, quiet uppercase header, divided rows. */
+.mc-card-table {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+  padding: 4px 12px 8px;
+  overflow: hidden;
+}
+.mc-card-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding-top: 14px;
+  padding-bottom: 12px;
+}
+.mc-card-table tbody td {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+.mc-card-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+/* Summary tiles inside a list page's totals section: a lead tile in deep teal, the rest as light cards. */
+.mc-stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+  padding: 1rem 1.25rem;
+}
+.mc-stat > p:first-child {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.mc-stat > p:nth-child(2) {
+  margin-top: 0.25rem;
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.mc-stat:first-child {
+  background: #0a1f1c;
+  border-color: #0a1f1c;
+  color: #fff;
+}
+.mc-stat:first-child > p:first-child {
+  color: rgb(255 255 255 / 0.7);
 }

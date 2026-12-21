@@ -32,7 +32,8 @@ import { exportToCsv } from '@/lib/export-csv';
 import type { SalesReportTopProduct } from '@medicore/shared-types';
 import { roundMoney, wholeAmount } from '@/lib/whole-amount';
 
-const PIE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
+const PIE_COLORS = ['#0A8F7E', '#12B5A0', '#4FE3C8', '#F2B84B', '#FF8A6B', '#0A4F46', '#A7F3D0', '#F8B9A3'];
+const TOOLTIP_STYLE = { borderRadius: 12, border: '1px solid var(--border)', boxShadow: '0 8px 24px -12px rgb(10 60 52 / 0.35)' };
 
 interface SalesReportSectionProps {
   branchId: string | null;
@@ -73,7 +74,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Sales</h2>
+        <h2 className="font-display text-xl font-bold">Sales</h2>
         {has('reports:export') && (
           <Button variant="outline" size="sm" onClick={handleExport} disabled={!report}>
           <Download className="mr-2 h-4 w-4" />
@@ -96,7 +97,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
       ) : (
         <div className="space-y-6">
           <StatCards
-            className="mb-0"
+            className="mb-6"
             items={[
               { title: 'Total Revenue', value: report.summary.totalRevenue, whole: true },
               { title: 'Total Transactions', value: report.summary.totalTransactions, count: true },
@@ -108,7 +109,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Revenue Trend</CardTitle>
+                <CardTitle className="font-display text-lg font-bold">Revenue Trend</CardTitle>
               </CardHeader>
               <CardContent className="h-72">
                 {report.revenueTrend.length === 0 ? (
@@ -119,8 +120,8 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
                       <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                       <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
-                      <Area type="monotone" dataKey="revenue" stroke="#2563eb" fill="#2563eb" fillOpacity={0.15} />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
+                      <Area type="monotone" dataKey="revenue" stroke="#0A8F7E" strokeWidth={2.5} fill="#12B5A0" fillOpacity={0.2} />
                     </AreaChart>
                   </ResponsiveContainer>
                 )}
@@ -129,7 +130,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Sales by Category</CardTitle>
+                <CardTitle className="font-display text-lg font-bold">Sales by Category</CardTitle>
               </CardHeader>
               <CardContent className="h-72">
                 {report.categoryBreakdown.length === 0 ? (
@@ -142,7 +143,7 @@ export function SalesReportSection({ branchId, startDate, endDate }: SalesReport
                           <Cell key={entry.categoryName} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>

@@ -47,7 +47,7 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
   const initials = user?.username ? user.username.slice(0, 2).toUpperCase() : '??';
 
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-xl bg-white/80 dark:bg-slate-950/80 border-b border-slate-200/50 dark:border-slate-800/50">
+    <header className="sticky top-0 z-40 backdrop-blur-xl bg-background/85 border-b border-border">
       <div className="px-3 sm:px-8 min-h-16 py-2 sm:py-0 flex flex-wrap items-center justify-between gap-y-2">
         {/* Left: page-provided title (TopbarContent) or the default route title */}
         <div className="flex min-w-[9rem] flex-1 items-center pr-2 sm:min-w-0 sm:pr-4">
@@ -57,13 +57,13 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
               type="button"
               onClick={onShowSidebar}
               aria-label="Show sidebar"
-              className="mr-3 p-2 shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+              className="mr-3 p-2 shrink-0 hover:bg-accent rounded-xl transition-colors"
             >
               <PanelLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
             </button>
           )}
           <TopbarSlotTarget className="peer flex min-w-0 items-center gap-3 overflow-x-clip" />
-          <h2 className="text-xl font-bold bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 dark:from-white dark:via-slate-100 dark:to-slate-200 bg-clip-text text-transparent peer-[:not(:empty)]:hidden">
+          <h2 className="font-display text-xl font-bold tracking-tight text-foreground peer-[:not(:empty)]:hidden">
             {defaultTitle}
           </h2>
         </div>
@@ -84,7 +84,7 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
           {/* Dark Mode Toggle */}
           <button
             onClick={toggleDarkMode}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            className="p-2 hover:bg-accent rounded-xl transition-colors"
             aria-label="Toggle dark mode"
           >
             {isDark ? (
@@ -97,8 +97,8 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-3 px-1.5 sm:px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold shadow-md">
+              <button className="flex items-center gap-3 px-1.5 sm:px-3 py-1.5 hover:bg-accent rounded-xl transition-colors">
+                <div className="w-8 h-8 rounded-full bg-[#12B5A0] flex items-center justify-center font-display text-xs font-bold text-[#04211D] shadow-sm">
                   {initials}
                 </div>
                 {/* On the full-width document forms the bar is crowded; keep just the avatar below 2xl. */}

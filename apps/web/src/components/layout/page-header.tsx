@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { FilterPanel } from '@medicore/ui';
-import { TopbarActionsContent, TopbarContent, useHasTopbarSlot } from './topbar-slot';
+import { TopbarContent, useHasTopbarSlot } from './topbar-slot';
 
 export function PageHeader({
   title,
@@ -30,39 +30,44 @@ export function PageHeader({
       href={back.href}
       title={back.label}
       aria-label={back.label}
-      className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+      className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-sm hover:text-foreground"
     >
       <ArrowLeft className="size-5" />
     </Link>
   );
   const inTopbar = useHasTopbarSlot();
 
-  // In the app shell the title and actions live in the top bar, so the page body has no second header.
+  // In the app shell the heading sits at the top of the page, actions on its right and the filters in a row under it.
+  // An empty marker in the top bar's title slot keeps the bar from repeating the page name.
   if (inTopbar) {
     return (
       <>
         <TopbarContent>
-          <div className="flex min-w-0 items-center gap-2">
+          <span hidden />
+        </TopbarContent>
+        <div className="mc-up mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="flex min-w-0 items-start gap-3">
             {backLink}
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight">{title}</h1>
-              {description && (
-                <p className="hidden truncate text-xs text-muted-foreground md:block">{description}</p>
-              )}
+              <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-[2.125rem]">{title}</h1>
+              {description && <p className="mt-1.5 text-[15px] text-muted-foreground">{description}</p>}
             </div>
           </div>
-        </TopbarContent>
-        {(actions || filters || report) && (
-          <TopbarActionsContent>
-            {filters && <div className="hidden items-center gap-3 md:flex">{filters}</div>}
-            {report}
-            {actions}
-          </TopbarActionsContent>
-        )}
+          {(actions || report) && (
+            // data-page-actions: the "+ New ..." button inside answers to Alt+N (see the app shell).
+            <div data-page-actions="" className="flex flex-wrap items-center gap-3">
+              {report}
+              {actions}
+            </div>
+          )}
+        </div>
         {filters && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 md:hidden">
-            <FilterPanel activeCount={activeFilterCount}>{filters}</FilterPanel>
-          </div>
+          <>
+            <div className="mb-5 hidden flex-wrap items-center gap-3 md:flex">{filters}</div>
+            <div className="mb-4 flex flex-wrap items-center gap-2 md:hidden">
+              <FilterPanel activeCount={activeFilterCount}>{filters}</FilterPanel>
+            </div>
+          </>
         )}
       </>
     );
@@ -73,7 +78,7 @@ export function PageHeader({
       <div className="flex items-start gap-2">
         {backLink}
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="font-display text-[1.75rem] font-bold tracking-tight">{title}</h1>
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
       </div>

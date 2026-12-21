@@ -3,7 +3,64 @@
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";
 
 body {
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Headings and big figures use Space Grotesk; figures line up in columns. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+td,
+th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cards rise in, bars grow, chips pop: short and calm, off for people who ask for less motion. */
+@keyframes mc-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes mc-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes mc-beat {
+  from {
+    stroke-dashoffset: 200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mc-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.mc-up {
+  animation: mc-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.mc-grow {
+  transform-origin: left;
+  animation: mc-grow 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.mc-rise {
+  transform-origin: bottom;
+  animation: mc-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-up,
+  .mc-grow,
+  .mc-rise {
+    animation: none;
+  }
 }
 
 code,
@@ -55,5 +112,20 @@ pre {
     color: var(--muted-foreground, #6b7280);
     pointer-events: none;
     white-space: nowrap;
+  }
+}
+
+/* The login page's drifting capsules. */
+@keyframes mc-float {
+  50% {
+    transform: translateY(-14px) rotate(4deg);
+  }
+}
+.mc-capsule {
+  animation: mc-float 7s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-capsule {
+    animation: none;
   }
 }

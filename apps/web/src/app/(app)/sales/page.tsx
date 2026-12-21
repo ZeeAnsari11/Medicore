@@ -7,6 +7,8 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Download, FileText, Plus, Receipt } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
+import { SalesCalendar } from '@/components/sales/sales-calendar';
+import { InvoicePreview } from '@/components/sales/invoice-preview';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import {
@@ -69,6 +71,7 @@ export default function SalesPage() {
   const branchFilter = useBranchFilter();
   const selectedBranchId = branchFilter.branchId;
   const [detailSale, setDetailSale] = useState<Sale | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   // Opened from a link elsewhere (?open=<id>), e.g. a ledger row.
   const [openId, setOpenId] = useState<string | null>(null);
   // From a ledger payment row (`readonly=1&payment=<id>`): the invoice opens view-only with that payment marked.
@@ -169,7 +172,17 @@ export default function SalesPage() {
       {
         id: 'customer',
         header: 'Customer',
-        cell: ({ row }) => row.original.customerName ?? 'Walk-in',
+        cell: ({ row }) => {
+          const name = row.original.customerName ?? 'Walk-in';
+          return (
+            <span className="inline-flex items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#A7F3D0] text-xs font-bold text-[#04211D]">
+                {name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+              </span>
+              {name}
+            </span>
+          );
+        },
       },
       ...(canSeeAll
         ? [
@@ -429,7 +442,7 @@ export default function SalesPage() {
             ['Paid', wholeAmount(summary.paid)],
             ['Remaining Bal', wholeAmount(summary.remaining)],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-md border p-3">
+            <div key={label} className="mc-stat">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
               <p className="text-lg font-semibold">{value}</p>
             </div>
@@ -444,7 +457,18 @@ export default function SalesPage() {
       ) : total === 0 && !hasFilters ? (
         <EmptyState icon={Receipt} title="No sales yet" description="Create your first invoice to a customer" />
       ) : (
+        <>
+        <div className="mb-5">
+          <SalesCalendar
+            branchId={selectedBranchId}
+            startDate={startDate}
+            endDate={endDate}
+            onPickDay={(day) => { setStartDate(day); setEndDate(day); setPageIndex(0); }}
+          />
+        </div>
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <DataTable
+          rowCards
           defaultHiddenColumns={['remarks']}
           columns={columns}
           data={sales}
@@ -459,8 +483,14 @@ export default function SalesPage() {
             onPageChange: setPageIndex,
             onPageSizeChange: setPageSize,
           }}
-          onRowClick={(row) => setDetailSale(row)}
+          // From xl up a row previews beside the list; on narrower screens it opens the invoice as before.
+          onRowClick={(row) => (window.matchMedia('(min-width: 1280px)').matches ? setPreviewId(row.id) : setDetailSale(row))}
         />
+        <div className="hidden xl:block">
+          <InvoicePreview sale={sales.find((x) => x.id === previewId) ?? sales[0] ?? null} onOpen={setDetailSale} />
+        </div>
+        </div>
+        </>
       )}
 
       <Suspense fallback={null}>

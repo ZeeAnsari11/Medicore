@@ -3,14 +3,16 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Pill, ChevronUp, PanelLeft, BellRing } from 'lucide-react';
+import { ChevronUp, PanelLeft, BellRing } from 'lucide-react';
 import { cn, can } from '@medicore/ui';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { useCompanyLogo } from '@/hooks/use-company-logo';
 import { usePendingOrderCount } from '@/hooks/use-sales';
+import { useDashboardSummary } from '@/hooks/use-dashboard-summary';
 import { BranchFilter, hidesBranchFilter } from '@/components/branch-filter';
+import { MedicoreLogo } from '@/components/brand/medicore-logo';
 import { navSections } from './nav-config';
 
 /** Sections with no heading: the single Dashboard link sits on its own above the groups. */
@@ -37,6 +39,17 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
   const active = activeHref(pathname);
   const branchFilter = useBranchFilter();
   const logo = useCompanyLogo();
+  // Record counts beside the menu items come from the dashboard summary, so they follow the branch picker too.
+  const summary = useDashboardSummary(branchFilter.branchId, undefined, undefined, has('dashboard:read')).data;
+  const counts: Record<string, number | undefined> = {
+    '/sales': summary?.totals.salesOrders,
+    '/purchases': summary?.totals.purchaseOrders,
+    '/products': summary?.catalog.products,
+    '/manufacturers': summary?.catalog.manufacturers,
+    '/vendors': summary?.catalog.vendors,
+    '/customers': summary?.catalog.customers,
+    '/administration/branches': summary?.catalog.branches,
+  };
   const [collapsed, setCollapsed] = useState<string[]>([]);
 
   const toggle = (title: string) =>
@@ -52,30 +65,27 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
       inert={!open}
       className={cn(
         // Below md the sidebar is an off-canvas drawer over the page; from md up it sits in the flow.
-        'fixed inset-y-0 left-0 z-50 h-dvh w-64 max-w-[85vw] transition-transform duration-200 md:static md:z-auto md:h-screen md:max-w-none md:shrink-0 md:transition-[margin] bg-slate-50 dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 flex flex-col overflow-hidden',
+        'fixed inset-y-0 left-0 z-50 h-dvh w-64 max-w-[85vw] transition-transform duration-200 md:static md:z-auto md:h-screen md:max-w-none md:shrink-0 md:transition-[margin] bg-sidebar text-sidebar-foreground border-r border-sidebar-border flex flex-col overflow-hidden',
         !open && '-translate-x-full md:translate-x-0 md:-ml-64',
       )}
     >
-      {/* Brand */}
+      {/* Brand: the company's own logo on a light tile when it has one, the Medicore mark otherwise */}
       <div className="flex items-center gap-3 px-5 pt-5 pb-4">
         {logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logo} alt="Company logo" className="max-h-10 max-w-[9rem] object-contain" />
+          <span className="flex items-center rounded-xl bg-white px-2 py-1.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo} alt="Company logo" className="max-h-10 max-w-[8rem] object-contain" />
+          </span>
         ) : (
-          <>
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center shadow-md">
-              <Pill className="w-5 h-5 text-white" />
-            </div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white">Medicore</h1>
-          </>
+          <MedicoreLogo size={40} tone="light" />
         )}
         <button
           type="button"
           onClick={onToggle}
           aria-label="Hide sidebar"
-          className="ml-auto p-2 shrink-0 hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-lg transition-colors"
+          className="ml-auto p-2 shrink-0 hover:bg-sidebar-accent rounded-lg transition-colors"
         >
-          <PanelLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+          <PanelLeft className="w-5 h-5 text-sidebar-muted" />
         </button>
       </div>
 
@@ -98,14 +108,14 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
             return (
               <div
                 key={section.title}
-                className={cn(index > 0 && 'mt-2 pt-2', hasHeading && index > 0 && 'border-t border-slate-200 dark:border-slate-800')}
+                className={cn(index > 0 && 'mt-2 pt-2', hasHeading && index > 0 && 'border-t border-sidebar-border/60')}
               >
                 {hasHeading && (
                   <button
                     type="button"
                     onClick={() => toggle(section.title)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-muted hover:text-white"
                   >
                     <span>{section.title}</span>
                     <ChevronUp className={cn('w-4 h-4 transition-transform', !isOpen && 'rotate-180')} />
@@ -126,8 +136,8 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
                           className={cn(
                             'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
                             isActive
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200',
+                              ? 'bg-[#12B5A0] text-[#04211D] shadow-sm'
+                              : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-white',
                           )}
                         >
                           <item.icon className="w-5 h-5 shrink-0" />
@@ -136,13 +146,23 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
                             <span
                               title={`${pendingOrders} pending ${pendingOrders === 1 ? 'order' : 'orders'} to process`}
                               aria-label={`${pendingOrders} pending ${pendingOrders === 1 ? 'order' : 'orders'} to process`}
-                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-500 text-white ring-2 ring-slate-50 dark:ring-slate-900"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-500 text-white ring-2 ring-sidebar"
                             >
                               <BellRing className="h-3.5 w-3.5 animate-pulse" />
                             </span>
                           )}
+                          {counts[item.href] !== undefined && (
+                            <span
+                              className={cn(
+                                'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
+                                isActive ? 'bg-[#04211D]/15 text-[#04211D]' : 'bg-sidebar-accent text-sidebar-muted',
+                              )}
+                            >
+                              {counts[item.href]}
+                            </span>
+                          )}
                           {item.comingSoon && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sidebar-accent text-sidebar-muted">
                               Soon
                             </span>
                           )}
@@ -156,14 +176,14 @@ export function Sidebar({ open = true, onToggle }: { open?: boolean; onToggle: (
       </nav>
 
       {/* Signed-in user */}
-      <div className="p-3 border-t border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2.5">
-          <div className="w-9 h-9 shrink-0 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold">
+      <div className="p-3 border-t border-sidebar-border">
+        <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-2.5">
+          <div className="w-9 h-9 shrink-0 rounded-full bg-[#4FE3C8] flex items-center justify-center font-display text-sm font-bold text-[#0A1F1C]">
             {initials}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{user?.username}</p>
-            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{user?.tenantRole ?? ''}</p>
+            <p className="truncate text-sm font-semibold text-white">{user?.username}</p>
+            <p className="truncate text-xs text-sidebar-muted">{user?.tenantRole ?? ''}</p>
           </div>
         </div>
       </div>
