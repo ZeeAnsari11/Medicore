@@ -38,6 +38,7 @@ import { NOT_PENDING } from './not-pending';
 import { buildSalesReportPdf } from './sales-report-pdf';
 import { allocationsOf, splitBonus } from './bonus';
 import { belowMinPriceMessage, minSalePrice } from './min-sale-price';
+import { batchTp, floorCp, highestTp, type SaleRateMode } from './sale-rate';
 import { customerFilter, isWalkInFilter } from './walk-in-filter';
 import { orderDayRange, sortOrdersForConfirmation } from './order-processing.util';
 import {
@@ -415,6 +416,9 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   ): Promise<PlannedLine[]> {
     const planned: PlannedLine[] = [];
     const errors: string[] = [];
+    const saleRateMode: SaleRateMode =
+      (await this.branchModel.findOne({ _id: new Types.ObjectId(branchId), tenantId: new Types.ObjectId(tenantId) }).select('saleRateMode').lean().session(session))
+        ?.saleRateMode ?? 'HIGHEST_TP';
 
     for (const item of items) {
       try {
@@ -462,11 +466,31 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           }
         }
 
-        // Sales are made at TP unless the caller overrides it. After discount the price is never below the dealer price
-        // (DP, CP + 6%) for an order booker, or below CP for an admin (who lowers a confirmed order's price).
-        const unitPrice = roundPrice(item.unitPrice ?? product.tp);
+        // Sales are made at the branch's sale rate unless the caller overrides it: the highest TP among the product's batches in
+        // stock (default), or the TP of the batch drawn from (Batch Wise). After discount the price is never below the dealer
+        // price (DP, CP + 6%) for an order booker, or below CP for an admin (who lowers a confirmed order's price); batch-wise
+        // that is the drawn batch's own CP and DP.
+        const drawn = allocations.length
+          ? await this.batchModel.find({ _id: { $in: allocations.map((a) => a.batchId) } }).select('sellingPrice purchasePrice').lean().session(session)
+          : [];
+        const inStock =
+          item.unitPrice === undefined && saleRateMode === 'HIGHEST_TP'
+            ? await this.batchModel
+                .find({
+                  tenantId: new Types.ObjectId(tenantId),
+                  branchId: new Types.ObjectId(branchId),
+                  productId: new Types.ObjectId(item.productId),
+                  deletedAt: null,
+                  quantity: { $gt: 0 },
+                })
+                .select('quantity sellingPrice')
+                .lean()
+                .session(session)
+            : [];
+        const defaultRate = saleRateMode === 'BATCH_WISE' ? batchTp(drawn, product.tp) : highestTp(inStock, product.tp);
+        const unitPrice = roundPrice(item.unitPrice ?? defaultRate);
         const netUnitPrice = unitPrice * (1 - (item.discountPercent ?? 0) / 100);
-        const floor = minSalePrice(product.cp, isAdmin);
+        const floor = minSalePrice(floorCp(saleRateMode, drawn, product.cp), isAdmin);
         if (roundPrice(netUnitPrice) < floor) {
           throw new BadRequestException(
             belowMinPriceMessage(product.name, roundPrice(netUnitPrice), floor, isAdmin),
@@ -1410,12 +1434,23 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           .find({ _id: { $in: sale.items.map((i) => i.productId) }, tenantId: new Types.ObjectId(tenantId) })
           .session(session);
         const cpOf = new Map(products.map((p) => [p.id as string, p.cp]));
+        // Batch Wise branches hold a line to the cost of the batch it was booked from; the others to the product's CP.
+        const rateMode: SaleRateMode =
+          (await this.branchModel.findOne({ _id: sale.branchId, tenantId: new Types.ObjectId(tenantId) }).select('saleRateMode').lean().session(session))
+            ?.saleRateMode ?? 'HIGHEST_TP';
+        const drawnBatches = await this.batchModel
+          .find({ _id: { $in: sale.items.flatMap((i) => (i.batchAllocations ?? []).map((a) => a.batchId)) } })
+          .select('purchasePrice')
+          .lean()
+          .session(session);
+        const batchCost = new Map(drawnBatches.map((b) => [String(b._id), b.purchasePrice]));
 
         const errors: string[] = [];
         for (const line of lines) {
           const item = sale.items[line.index];
           if (!item) throw new BadRequestException('Order line not found');
-          const floor = minSalePrice(cpOf.get(item.productId.toString()) ?? 0, isAdmin);
+          const drawn = (item.batchAllocations ?? []).map((a) => ({ purchasePrice: batchCost.get(String(a.batchId)) }));
+          const floor = minSalePrice(floorCp(rateMode, drawn, cpOf.get(item.productId.toString()) ?? 0), isAdmin);
           const net = roundMoney(line.unitPrice * (1 - (item.discountPercent ?? 0) / 100));
           if (net < floor) errors.push(belowMinPriceMessage(item.productName, net, floor, isAdmin));
           item.unitPrice = roundMoney(line.unitPrice);
@@ -1916,7 +1951,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   /** Code, address and city for the PDF header; null for walk-in sales. */
   private customerForPdf(tenantId: string, customerId?: string) {
     return customerId
-      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city phone ntn licenseNumber licenseExpiry showOutstandingOnInvoice showRemarksOnInvoice')
+      ? this.customerModel.findOne({ _id: customerId, tenantId: new Types.ObjectId(tenantId) }).select('code customerSeq address city territory phone ntn licenseNumber licenseExpiry showOutstandingOnInvoice showRemarksOnInvoice')
       : null;
   }
 
@@ -1942,6 +1977,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,
+      branchEmail: branch?.email,
+      branchLicense: branch?.licenseNumber,
       partyLabel: 'Customer',
       partyName: saleResponse.customerName ?? 'Walk-in customer',
       partyCode: customer?.code,
@@ -1950,6 +1987,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       partyNtn: customer?.ntn,
       partyAddress: customer?.address,
       partyCity: customer?.city,
+      partyTerritory: customer?.territory,
       items: response.items.map((i) => ({
         name: i.productName ?? '',
         batchNumber: i.batchAllocations.map((a) => a.batchNumber).join(', '),
@@ -2036,6 +2074,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,
+      branchEmail: branch?.email,
+      branchLicense: branch?.licenseNumber,
       partyLabel: 'Bill to',
       partyName: response.customerName ?? 'Walk-in customer',
       partyCode: customer?.code,
@@ -2046,6 +2086,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       partyLicenseExpiry: customer?.licenseExpiry ? new Date(customer.licenseExpiry).toLocaleDateString('en-GB') : undefined,
       partyAddress: customer?.address,
       partyCity: customer?.city,
+      partyTerritory: customer?.territory,
       orderBooker: response.orderBookerName || undefined,
       items: response.items.map((item) => ({
         name: item.productName,

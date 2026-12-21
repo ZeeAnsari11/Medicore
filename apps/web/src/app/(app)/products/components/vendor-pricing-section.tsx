@@ -11,11 +11,9 @@ import { moneyAmount } from '@/lib/whole-amount';
 
 interface VendorPricingSectionProps {
   productId: string;
-  /** The product's cost price (CP): what every vendor row shows. Clicking it edits the vendor's own price. */
-  cp?: number;
 }
 
-export function VendorPricingSection({ productId, cp }: VendorPricingSectionProps) {
+export function VendorPricingSection({ productId }: VendorPricingSectionProps) {
   const { vendorProducts, isLoading, create, isCreating, update, remove } =
     useVendorProductsForProduct(productId);
   const { vendors } = useVendors();
@@ -118,7 +116,7 @@ export function VendorPricingSection({ productId, cp }: VendorPricingSectionProp
                   onClick={() => startEditPrice(vp.id, vp.purchasePrice > 0 ? vp.purchasePrice : 0)}
                   className="flex shrink-0 items-center gap-1 tabular-nums hover:text-foreground"
                 >
-                  {cp !== undefined || vp.purchasePrice > 0 ? moneyAmount(cp ?? vp.purchasePrice) : 'Not set'}
+                  {vp.purchasePrice > 0 ? moneyAmount(vp.purchasePrice) : 'Not set'}
                   <Pencil className="h-3 w-3 text-muted-foreground" />
                 </button>
               )}

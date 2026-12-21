@@ -119,3 +119,19 @@ describe('received (paid from advance)', () => {
     expect(byCity.grand.received).toBe(50);
   });
 });
+
+describe('walk-in customer (paid on the spot)', () => {
+  const walk = (n: number, net: number) => inv({ orderBookerName: 'Hafiz', customerId: 'walk', invoiceNumber: String(n), invoiceSeq: n, net, previous: 999, walkIn: true });
+  it('never carries a previous amount, and its invoices do not run on from each other', () => {
+    const r = groupSummary([walk(15, 4250), walk(16, 707), walk(17, 2125)]);
+    const rows = r.bookers[0].areas[0].rows;
+    expect(rows.map((x) => x.previous)).toEqual([0, 0, 0]);
+    expect(rows.map((x) => x.total)).toEqual([4250, 707, 2125]);
+    expect(r.grand).toMatchObject({ previous: 0, net: 7082, total: 7082 });
+  });
+  it('the by-city view does the same', () => {
+    const r = groupSummaryByCity([{ ...walk(15, 4250), city: "Kasur" }, { ...walk(16, 707), city: "Kasur" }], (a, b) => a.localeCompare(b));
+    expect(r.cities[0].areas[0].rows.map((x) => x.previous)).toEqual([0, 0]);
+    expect(r.grand.previous).toBe(0);
+  });
+});

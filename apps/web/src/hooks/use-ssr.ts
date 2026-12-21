@@ -51,6 +51,8 @@ export interface SsrRow {
   /** Product rows only. */
   pack?: string;
   rate?: number;
+  /** Batch rows only: the CP the batch was bought at (only sent to users who may see cost). */
+  cpRate?: number;
   prevNetSales?: number | null;
   changePct?: number | null;
   children?: SsrRow[];

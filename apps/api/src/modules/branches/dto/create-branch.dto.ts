@@ -17,6 +17,14 @@ export class CreateBranchDto {
   @IsOptional()
   phone?: string;
 
+  @IsString()
+  @IsOptional()
+  email?: string;
+
+  @IsString()
+  @IsOptional()
+  licenseNumber?: string;
+
   @IsBoolean()
   @IsOptional()
   isMain?: boolean;

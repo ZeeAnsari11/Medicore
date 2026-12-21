@@ -85,6 +85,18 @@ export default function ConfigurationsPage() {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
   });
 
+  // Sale rate: Highest TP Sale by default; Batch Wise sells each batch at its own TP, CP and DP.
+  const saleRateMode = branch?.saleRateMode ?? 'HIGHEST_TP';
+  const saleRate = useMutation({
+    mutationFn: (mode: 'HIGHEST_TP' | 'BATCH_WISE') =>
+      apiFetch(`/branches/${branchId}/sale-rate`, { method: 'PATCH', body: { mode } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: BRANCHES_QUERY_KEY });
+      toast.success('Saved');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
+  });
+
   // Vendor payment mode: invoice-wise by default; lump sum pays a vendor's open bills oldest first.
   const paymentMode = branch?.vendorPaymentMode ?? 'INVOICE_WISE';
   const payMode = useMutation({
@@ -160,6 +172,27 @@ export default function ConfigurationsPage() {
       </Card>
 
       <InvoiceRemarksCard branchId={branchId} branch={branch} canEdit={canEdit} />
+
+      <Card className="mt-4 lg:max-w-2xl">
+        <CardContent className="flex items-center justify-between gap-6 pt-4 sm:pt-6">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Sale rate</p>
+            <p className="text-sm text-muted-foreground">
+              Highest TP Sale: every unit of a product sells at the highest TP among its batches still in stock. Batch Wise TP Sale: each batch sells
+              at its own TP, with its own CP and DP, one sale line per batch. Applies to the selected branch.
+            </p>
+          </div>
+          <Select value={saleRateMode} onValueChange={(v) => saleRate.mutate(v as 'HIGHEST_TP' | 'BATCH_WISE')} disabled={!canEdit || !branchId || saleRate.isPending}>
+            <SelectTrigger className="w-48" aria-label="Sale rate">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="HIGHEST_TP">Highest TP Sale</SelectItem>
+              <SelectItem value="BATCH_WISE">Batch Wise TP Sale</SelectItem>
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
 
       <Card className="mt-4 lg:max-w-2xl">
         <CardContent className="flex items-center justify-between gap-6 pt-4 sm:pt-6">

@@ -35,7 +35,7 @@ interface Col {
 
 const COLS: Col[] = [
   { key: 'pack', label: 'Pack', render: (r) => r.pack || '' },
-  { key: 'rate', label: 'Rate (TP)', render: (r) => (r.rate === undefined ? '' : moneyAmount(r.rate)) },
+  { key: 'rate', label: 'Rate (TP)', render: (r) => (r.rate === undefined ? '' : r.cpRate === undefined ? moneyAmount(r.rate) : <>{moneyAmount(r.rate)}<span className="block text-xs text-muted-foreground">CP {moneyAmount(r.cpRate)}</span></>) },
   { key: 'opening', label: 'Opening Qty', sortKey: 'opening', render: (r) => qty(r.opening) },
   { key: 'purchased', label: 'Pur Qty', sortKey: 'purchased', render: (r) => qty(r.purchased) },
   { key: 'totalStock', label: 'Total Stock', sortKey: 'totalStock', render: (r) => qty(r.totalStock) },
@@ -113,14 +113,16 @@ export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvo
     grouped: 'Manufacturer / Vendor / Product',
   };
 
-  const renderRow = (row: SsrRow, depth: number, path: string): React.ReactNode => {
+  // A ticked or opened row is tinted, and so is everything that opens under it.
+  const renderRow = (row: SsrRow, depth: number, path: string, inherited = false): React.ReactNode => {
     const k = `${path}/${row.kind}:${row.key}`;
     const subs = [...(row.children ?? []), ...(row.batches ?? [])];
     const expandable = subs.length > 0;
     const isOpen = open.has(k);
+    const tinted = inherited || isOpen || (depth === 0 && selected.has(row.key));
     return (
       <Fragment key={k}>
-        <TableRow className={depth === 0 ? 'bg-muted/30 font-medium' : ''}>
+        <TableRow className={tinted ? `bg-primary/10 ${depth === 0 ? 'font-medium' : ''}` : depth === 0 ? 'bg-muted/30 font-medium' : ''}>
           <TableCell style={{ paddingLeft: 12 + depth * 20 }}>
             <div className="flex items-center gap-1">
               {depth === 0 && (
@@ -166,11 +168,11 @@ export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvo
         </TableRow>
         {isOpen && (
           <>
-            {row.children?.map((c) => renderRow(c, depth + 1, k))}
+            {row.children?.map((c) => renderRow(c, depth + 1, k, true))}
             {row.batches && row.batches.length > 0 && (
               <>
-                <SubHeading depth={depth + 1} cols={shown.length} text="Batches" />
-                {row.batches.map((c) => renderRow(c, depth + 1, k))}
+                <SubHeading depth={depth + 1} cols={shown.length} text="Batches" tinted />
+                {row.batches.map((c) => renderRow(c, depth + 1, k, true))}
               </>
             )}
           </>
@@ -274,9 +276,9 @@ export function SsrTable({ report, search, onSearch, sort, onSort, onProductInvo
   );
 }
 
-function SubHeading({ depth, cols, text }: { depth: number; cols: number; text: string }) {
+function SubHeading({ depth, cols, text, tinted }: { depth: number; cols: number; text: string; tinted?: boolean }) {
   return (
-    <TableRow>
+    <TableRow className={tinted ? 'bg-primary/10' : ''}>
       <TableCell
         colSpan={cols + 1}
         className="py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"

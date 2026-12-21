@@ -20,6 +20,14 @@ export class Branch {
   @Prop({ trim: true })
   phone?: string;
 
+  /** Printed in the header of the branch's invoices and receipts. */
+  @Prop({ trim: true })
+  email?: string;
+
+  /** The branch's drug-sale licence number, printed in the header of its invoices and receipts. */
+  @Prop({ trim: true })
+  licenseNumber?: string;
+
   @Prop({ required: true, default: false })
   isMain: boolean;
 
@@ -33,6 +41,10 @@ export class Branch {
   /** Configurations > "Vendor payment mode" (see the shared Branch type). Absent = INVOICE_WISE. */
   @Prop({ enum: ['INVOICE_WISE', 'LUMP_SUM'], default: 'INVOICE_WISE' })
   vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM';
+
+  /** Configurations > "Sale rate" (see the shared Branch type). Absent = HIGHEST_TP. */
+  @Prop({ enum: ['HIGHEST_TP', 'BATCH_WISE'], default: 'HIGHEST_TP' })
+  saleRateMode?: 'HIGHEST_TP' | 'BATCH_WISE';
 
   /** Configurations > "Show Remarks on Sales Invoice": on by default (an absent value means on); see the shared Branch type. */
   @Prop({ default: true })

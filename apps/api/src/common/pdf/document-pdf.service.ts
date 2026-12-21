@@ -41,6 +41,8 @@ export interface PdfDocumentSpec {
   branchName: string;
   branchAddress?: string;
   branchPhone?: string;
+  branchEmail?: string;
+  branchLicense?: string;
   partyLabel: string;
   partyName: string;
   /** Customer code, address and city print in the header block when known. */
@@ -54,6 +56,7 @@ export interface PdfDocumentSpec {
   partyLicense?: string;
   partyLicenseExpiry?: string;
   partyCity?: string;
+  partyTerritory?: string;
   partyPhone?: string;
   /** Name of the Order Booker who placed the document (sales invoices). */
   orderBooker?: string;
@@ -150,9 +153,12 @@ export class DocumentPdfService {
       doc.font('Helvetica-Bold').fontSize(13).text(fitText(doc, titleCase(spec.partyName) ?? '', half), 50, ly, { width: half, lineBreak: false });
       ly += 17;
       doc.font('Helvetica').fontSize(10);
+      // The document block on the right (number, date, order booker) lines up with the Address / City / Phone rows.
+      const detailsTop = ly;
       for (const line of [
         spec.partyAddress ? `Address: ${titleCase(spec.partyAddress)}` : undefined,
         spec.partyCity ? `City: ${titleCase(spec.partyCity)}` : undefined,
+        spec.partyTerritory ? `Territory: ${titleCase(spec.partyTerritory)}` : undefined,
         spec.partyPhone ? `Phone: ${spec.partyPhone}` : undefined,
         spec.partyNtn ? `NTN: ${spec.partyNtn}` : undefined,
         spec.partyLicense ? `License #: ${spec.partyLicense}` : undefined,
@@ -168,13 +174,16 @@ export class DocumentPdfService {
       ry += 21;
       doc.fontSize(9);
       for (const line of [
-        [spec.branchName, spec.branchAddress].filter(Boolean).join(' · '),
+        spec.branchName,
+        spec.branchAddress ?? '',
         spec.branchPhone ? `Phone: ${spec.branchPhone}` : '',
+        spec.branchEmail ? `Email: ${spec.branchEmail}` : '',
+        spec.branchLicense ? `License #: ${spec.branchLicense}` : '',
       ].filter(Boolean)) {
         doc.text(fitText(doc, line, half), rightX, ry, { width: half, align: 'right', lineBreak: false });
         ry += 11;
       }
-      ry += 3;
+      ry = Math.max(ry + 3, detailsTop);
       const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', weekday: 'long' }).format(spec.date);
       doc.font('Helvetica-Bold').text(`${titleCase(spec.documentTypeLabel.toLowerCase())} #: ${spec.documentNumber}`, rightX, ry, { width: half, align: 'right', lineBreak: false });
       ry += 11;
@@ -515,12 +524,12 @@ export class DocumentPdfService {
         for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) paragraphs.push({ text: line, urdu: ARABIC_SCRIPT.test(line), size, bold });
       };
       // Same order as the paper invoice: Note 1, Remarks, Note 2.
-      if (ir.notes?.trim()) push(ir.notes, 7.5);
+      if (ir.notes?.trim()) push(ir.notes, 6.5);
       const remarkLines = (ir.remarks ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      paragraphs.push({ text: 'Remarks:', urdu: false, size: 8.5, bold: true });
-      for (const line of remarkLines) push(line, 8);
-      if (ir.notes2?.trim()) push(ir.notes2, 7.5);
-      const setFont = (p: { urdu: boolean; bold?: boolean; size: number }) => doc.font(p.urdu ? 'Urdu' : p.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(p.urdu ? p.size + 2 : p.size);
+      paragraphs.push({ text: 'Remarks:', urdu: false, size: 7.5, bold: true });
+      for (const line of remarkLines) push(line, 7);
+      if (ir.notes2?.trim()) push(ir.notes2, 6.5);
+      const setFont = (p: { urdu: boolean; bold?: boolean; size: number }) => doc.font(p.urdu ? 'Urdu' : p.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(p.urdu ? p.size + 1.5 : p.size);
       const heightOf = (p: (typeof paragraphs)[number]) => {
         setFont(p);
         return Math.ceil(doc.heightOfString(p.text, { width: textW, align: p.urdu ? 'right' : 'left' })) + 2;
@@ -544,7 +553,7 @@ export class DocumentPdfService {
       }
       let sy = blockTop;
       if (ir.stampTitle) {
-        doc.font('Helvetica-Bold').fontSize(10).text(ir.stampTitle.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
+        doc.font('Helvetica-Bold').fontSize(8.5).text(ir.stampTitle.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
         sy += 14;
       }
       if (ir.stampImage) {
@@ -556,7 +565,7 @@ export class DocumentPdfService {
         sy += 52;
       }
       if (ir.stampName) {
-        doc.font('Helvetica-Bold').fontSize(10).text(ir.stampName.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
+        doc.font('Helvetica-Bold').fontSize(8.5).text(ir.stampName.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
       }
       doc.strokeColor('#000000').lineWidth(1).fillColor('#000000');
     }

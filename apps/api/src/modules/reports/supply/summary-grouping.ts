@@ -16,6 +16,8 @@ export interface SummaryInvoice {
   lineCount: number;
   net: number;
   previous: number;
+  /** The walk-in customer pays on the spot: it never carries a previous amount, and its invoices do not run on from each other. */
+  walkIn?: boolean;
   /** Paid from the customer's advance on this invoice (informational: it is already inside `previous`/`total`). */
   received?: number;
 }
@@ -42,6 +44,7 @@ export function groupSummary(raw: SummaryInvoice[]): Pick<SupplySummaryReport, '
   const invoices = [...raw]
     .sort((a, b) => a.invoiceSeq - b.invoiceSeq)
     .map((inv) => {
+      if (inv.walkIn) return { ...inv, previous: 0 };
       const key = inv.customerId ?? inv.saleId;
       const previous = lastTotal.has(key) ? lastTotal.get(key)! : inv.previous;
       lastTotal.set(key, round2(previous + inv.net));
@@ -123,6 +126,7 @@ export function groupSummaryByCity(raw: CitySummaryInvoice[], cityOrder: (a: str
   const invoices = [...raw]
     .sort((a, b) => a.invoiceSeq - b.invoiceSeq)
     .map((inv) => {
+      if (inv.walkIn) return { ...inv, previous: 0 };
       const key = inv.customerId ?? inv.saleId;
       const previous = lastTotal.has(key) ? lastTotal.get(key)! : inv.previous;
       lastTotal.set(key, round2(previous + inv.net));

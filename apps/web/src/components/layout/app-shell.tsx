@@ -10,6 +10,7 @@ import { TopbarSlotProvider } from './topbar-slot';
 import { EmptyState } from './empty-state';
 import { AdminLayout } from './section-nav';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePrefetchLists } from '@/hooks/use-prefetch-lists';
 import { useRealtimeInvalidation } from '@/hooks/use-realtime';
 import { Lock } from 'lucide-react';
 
@@ -72,6 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   useNewRecordShortcut();
+  usePrefetchLists();
   const { hasAnyModule } = usePermissions();
   // The sidebar is an overlay drawer on phones, so start it closed there. The shell only renders
   // once the user has loaded on the client, so reading the viewport here cannot mismatch the server HTML.

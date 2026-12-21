@@ -1049,7 +1049,7 @@ export class CashReceiptsService {
       customerIds.length === 1
         ? this.customerModel
             .findOne({ _id: customerIds[0], tenantId: new Types.ObjectId(tenantId) })
-            .select('code address city')
+            .select('code address city territory')
         : null,
     ]);
     const total = roundMoney(rows.reduce((sum, r) => sum + r.amount, 0));
@@ -1064,11 +1064,14 @@ export class CashReceiptsService {
       branchName: branch?.name ?? '',
       branchAddress: branch?.address,
       branchPhone: branch?.phone,
+      branchEmail: branch?.email,
+      branchLicense: branch?.licenseNumber,
       partyLabel: 'Received from',
       partyName: customers.join(', '),
       partyCode: single?.code,
       partyAddress: single?.address,
       partyCity: single?.city,
+      partyTerritory: single?.territory,
       items: rows.map((r) => ({
         name: `${r.customerName} — Invoice ${r.invoiceNumber}${r.difference ? ` (difference ${wholeAmount(r.difference)} written off)` : ''}`,
         quantity: 1,

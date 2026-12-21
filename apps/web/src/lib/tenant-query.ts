@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   useQuery,
   useQueryClient,
@@ -61,4 +61,31 @@ export function useTenantQueryClient() {
     }),
     [queryClient, tenantId, branch],
   );
+}
+
+/**
+ * Loads the next page of a paged list in the background as soon as the current one is on screen, so Next is instant.
+ * `key` is the page query's own key without the tenant/branch parts (added here, like useTenantQuery does).
+ */
+export function usePrefetchNextPage<T extends { total: number }>(
+  data: T | undefined,
+  page: number,
+  limit: number,
+  keyFor: (page: number) => QueryKey,
+  fetchPage: (page: number) => Promise<T>,
+  staleTime = 30 * 1000,
+) {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+  const branch = useBranchSelection();
+  const total = data?.total;
+  const pageKey = JSON.stringify(keyFor(page));
+  useEffect(() => {
+    if (total === undefined || tenantId === null || page * limit >= total) return;
+    const next = page + 1;
+    void queryClient
+      .prefetchQuery({ queryKey: tenantKey(tenantId, keyFor(next), branch), queryFn: () => fetchPage(next), staleTime })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total, page, limit, tenantId, branch, pageKey]);
 }
