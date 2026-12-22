@@ -1,3 +1,4 @@
+import { pdfTint } from '../../common/pdf/pdf-accent';
 import PDFDocument from 'pdfkit';
 import type { Sale, SalesSummary } from '@medicore/shared-types';
 import { fitText } from '../../common/pdf/fit-text';
@@ -127,7 +128,7 @@ export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
 
   const drawHeader = () => {
     const y = doc.y;
-    doc.rect(left, y - 2, TABLE_WIDTH, 16).fill('#f0f0f0');
+    doc.rect(left, y - 2, TABLE_WIDTH, 16).fill(pdfTint());
     doc.fillColor('#000').font('Helvetica-Bold').fontSize(8);
     let x = left;
     for (const c of COLUMNS) {

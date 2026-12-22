@@ -2,6 +2,7 @@ import { ApiError, createApiClient, type ApiRequestOptions, type TokenStorage } 
 
 import { branchHeaders } from '@/lib/branch-selection';
 import { clearBrowserStorage } from '@/lib/session-reset';
+import { DEFAULT_THEME_ID, getTheme, storedThemeId } from '@/lib/themes';
 
 export { ApiError } from '@medicore/api-client';
 
@@ -66,8 +67,16 @@ const withBranch = (options?: ApiRequestOptions): ApiRequestOptions | undefined 
 
 export const apiFetch = <T>(path: string, options?: ApiRequestOptions) =>
   withSessionExpiry(client.apiFetch<T>(path, withBranch(options)), options);
+/** Downloaded PDFs are tinted with the selected theme: the server reads the accent from this header (default theme sends none). */
+const withThemeAccent = (options?: ApiRequestOptions): ApiRequestOptions | undefined => {
+  if (typeof window === 'undefined') return options;
+  const id = storedThemeId();
+  if (id === DEFAULT_THEME_ID) return options;
+  const accent = getTheme(id).scale[6];
+  return { ...options, headers: { 'X-Theme-Accent': accent, ...(options?.headers as Record<string, string>) } };
+};
 export const apiFetchBlob = (path: string, options?: ApiRequestOptions) =>
-  withSessionExpiry(client.apiFetchBlob(path, withBranch(options)), options);
+  withSessionExpiry(client.apiFetchBlob(path, withThemeAccent(withBranch(options))), options);
 export const getStoredToken = () => localStorageTokenStorage.getToken();
 export const getApiBaseUrl = () => API_BASE_URL;
 export const setStoredToken = (token: string | null) => localStorageTokenStorage.setToken(token);

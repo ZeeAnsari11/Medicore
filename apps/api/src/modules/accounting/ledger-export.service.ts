@@ -1,3 +1,4 @@
+import { pdfTint } from '../../common/pdf/pdf-accent';
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
@@ -168,7 +169,7 @@ export class LedgerExportService {
 
     const drawHeader = () => {
       const y = doc.y;
-      doc.rect(left, y - 2, 515, 16).fill('#f0f0f0');
+      doc.rect(left, y - 2, 515, 16).fill(pdfTint());
       doc.fillColor('#000').font('Helvetica-Bold').fontSize(8);
       let x = left;
       for (const c of cols) {
@@ -265,7 +266,7 @@ export class LedgerExportService {
 
     const drawHeader = () => {
       const y = doc.y;
-      doc.rect(left, y - 2, 515, 16).fill('#f0f0f0');
+      doc.rect(left, y - 2, 515, 16).fill(pdfTint());
       doc.fillColor('#000').font('Helvetica-Bold').fontSize(7.5);
       let x = left;
       for (const c of cols) {

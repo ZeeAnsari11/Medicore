@@ -1,3 +1,4 @@
+import { pdfAccent } from './pdf-accent';
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { join } from 'path';
@@ -199,7 +200,7 @@ export class DocumentPdfService {
       const titleY = Math.max(ly, ry) + 2;
       doc.fontSize(12).text(spec.documentTypeLabel, 50, titleY, { width: 495, align: 'center' });
       const ruleY = titleY + 17;
-      doc.moveTo(50, ruleY).lineTo(545, ruleY).strokeColor('#000').lineWidth(1.5).stroke();
+      doc.moveTo(50, ruleY).lineTo(545, ruleY).strokeColor(pdfAccent()).lineWidth(1.5).stroke();
       doc.strokeColor('#000').lineWidth(1);
       doc.fontSize(9);
       doc.x = 50;

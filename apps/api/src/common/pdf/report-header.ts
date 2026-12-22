@@ -1,3 +1,4 @@
+import { pdfAccent } from './pdf-accent';
 import { fitText } from './fit-text';
 
 /**
@@ -73,7 +74,8 @@ export function drawReportHeader(doc: PDFKit.PDFDocument, spec: ReportHeaderSpec
   const inset = hasLogo ? LOGO_BOX.width + 8 : 0;
   const tx = x + inset;
   const tw = w - inset * 2;
-  doc.fontSize(22).text(spec.businessName, tx, top, { width: tw, align: 'center' });
+  doc.fillColor(pdfAccent()).fontSize(22).text(spec.businessName, tx, top, { width: tw, align: 'center' });
+  doc.fillColor('#000');
   if (spec.businessAddress) doc.fontSize(11).text(spec.businessAddress, tx, doc.y + 2, { width: tw, align: 'center' });
   doc.fontSize(16).text(spec.title, tx, doc.y + 4, { width: tw, align: 'center' });
 
@@ -93,7 +95,7 @@ export function drawReportHeader(doc: PDFKit.PDFDocument, spec: ReportHeaderSpec
   if (spec.rightLine) doc.text(fitText(doc, spec.rightLine, half), x + w / 2 + 6, blockTop + LINE, { width: half, align: 'right', lineBreak: false });
 
   const ruleY = blockTop + Math.max(2, leftLines.length) * LINE + 2;
-  doc.moveTo(x, ruleY).lineTo(x + w, ruleY).strokeColor('#000').lineWidth(2).stroke();
+  doc.moveTo(x, ruleY).lineTo(x + w, ruleY).strokeColor(pdfAccent()).lineWidth(2).stroke();
   doc.fillColor('#000').strokeColor('#000').lineWidth(1);
   doc.x = x;
   doc.y = ruleY + 6;
