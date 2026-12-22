@@ -30,8 +30,12 @@ import { InvoiceType, PartyType } from '@medicore/shared-types';
 import type { Payment } from '@medicore/shared-types';
 import { PaymentDialog } from './payment-dialog';
 import { PaymentDetailDialog } from './payment-detail-dialog';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 /** Sale Receipts (money in from customers) and Payments (money out to vendors) share this view; each has its own 1, 2, 3 ... ids. */
+// Table headings that the report names differently, so hiding the column drops it from the report too.
+const REPORT_COLUMN_ALIASES: Record<string, string> = { Description: 'Notes' };
+
 export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
   const isReceipts = partyType === PartyType.CUSTOMER;
   const router = useRouter();
@@ -80,6 +84,7 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
 
   // What is on screen (the date range applied), voided entries marked.
   const shown = useShownRows(payments);
+  const reportColumns = useHiddenColumns(REPORT_COLUMN_ALIASES);
   const reportRows = shown.rows.map((p) => ({
     [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '',
     Date: new Date(p.paymentDate).toLocaleDateString('en-CA'),
@@ -207,6 +212,7 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
         actions={
           <>
             <ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
               title={isReceipts ? 'Sale Receipts' : 'Payments'}
               subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'}
               summary={[
@@ -293,6 +299,7 @@ export function PartyPaymentsView({ partyType }: { partyType: PartyType }) {
         </div>
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           hideSearch
           hideClearFilters
           defaultHiddenColumns={['status']}

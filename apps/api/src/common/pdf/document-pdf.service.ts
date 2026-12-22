@@ -119,6 +119,46 @@ const WHOLE = moneyAmount;
 const URDU_FONT_PATH = join(__dirname, '..', '..', 'assets', 'fonts', 'NotoNaskhArabic-Regular.ttf');
 const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
+/**
+ * pdfkit has no bidi support: it shapes a line word by word and places the words left to right, which jumbles Urdu word
+ * order and puts the full stop on the wrong side. So Urdu is wrapped here and each word drawn on its own (a single word
+ * is shaped right-to-left correctly), placed from the right edge leftwards. Returns the lines, each a list of words.
+ */
+function wrapRtl(doc: PDFKit.PDFDocument, text: string, width: number): string[][] {
+  const space = doc.widthOfString(' ');
+  const lines: string[][] = [];
+  let line: string[] = [];
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const w = doc.widthOfString(word);
+    if (line.length && used + space + w > width) {
+      lines.push(line);
+      line = [];
+      used = 0;
+    }
+    used += (line.length ? space : 0) + w;
+    line.push(word);
+  }
+  if (line.length) lines.push(line);
+  return lines;
+}
+
+/** Draws right-aligned, right-to-left text (see wrapRtl) with its right edge at x + width; returns the height used. */
+function drawRtl(doc: PDFKit.PDFDocument, text: string, x: number, y: number, width: number): number {
+  const space = doc.widthOfString(' ');
+  const lineHeight = doc.currentLineHeight(true);
+  const lines = wrapRtl(doc, text, width);
+  lines.forEach((words, i) => {
+    let right = x + width;
+    for (const word of words) {
+      const w = doc.widthOfString(word);
+      doc.text(word, right - w, y + i * lineHeight, { lineBreak: false });
+      right -= w + space;
+    }
+  });
+  return lines.length * lineHeight;
+}
+
 // A4 is 841.89 pt high. The footer sits at the very bottom, ~20 pt from the edge (inside what printers can reach); the
 // body and the footer note stop above it.
 const FOOTER_RULE_Y = 841.89 - FOOTER_RULE_FROM_BOTTOM;
@@ -517,15 +557,17 @@ export class DocumentPdfService {
     if (spec.invoiceRemarks) {
       const ir = spec.invoiceRemarks;
       const textW = 330;
-      const stampX = 405;
-      const stampW = 140;
+      const fullW = 495;
+      const stampX = 415;
+      const stampW = 130;
       // Paragraphs (Note 1, "Remarks:" and its lines, Note 2). A paragraph with Urdu letters is set right-to-left in the Urdu font.
-      const paragraphs: Array<{ text: string; urdu: boolean; bold?: boolean; size: number }> = [];
-      const push = (text: string, size: number, bold = false) => {
-        for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) paragraphs.push({ text: line, urdu: ARABIC_SCRIPT.test(line), size, bold });
+      // Note 1 runs the full width above the stamp; the rest sits beside it.
+      const paragraphs: Array<{ text: string; urdu: boolean; bold?: boolean; size: number; wide?: boolean }> = [];
+      const push = (text: string, size: number, bold = false, wide = false) => {
+        for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) paragraphs.push({ text: line, urdu: ARABIC_SCRIPT.test(line), size, bold, wide });
       };
       // Same order as the paper invoice: Note 1, Remarks, Note 2.
-      if (ir.notes?.trim()) push(ir.notes, 6.5);
+      if (ir.notes?.trim()) push(ir.notes, 6.5, false, true);
       const remarkLines = (ir.remarks ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       paragraphs.push({ text: 'Remarks:', urdu: false, size: 7.5, bold: true });
       for (const line of remarkLines) push(line, 7);
@@ -533,11 +575,15 @@ export class DocumentPdfService {
       const setFont = (p: { urdu: boolean; bold?: boolean; size: number }) => doc.font(p.urdu ? 'Urdu' : p.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(p.urdu ? p.size + 1.5 : p.size);
       const heightOf = (p: (typeof paragraphs)[number]) => {
         setFont(p);
-        return Math.ceil(doc.heightOfString(p.text, { width: textW, align: p.urdu ? 'right' : 'left' })) + 2;
+        const width = p.wide ? fullW : textW;
+        return Math.ceil(p.urdu ? wrapRtl(doc, p.text, width).length * doc.currentLineHeight(true) : doc.heightOfString(p.text, { width })) + 2;
       };
-      const textHeight = paragraphs.reduce((h, p) => h + heightOf(p), 0);
-      const stampHeight = ir.stampTitle || ir.stampName || ir.stampImage ? 18 + (ir.stampImage ? 52 : 0) + 14 : 0;
-      const blockHeight = Math.max(textHeight, stampHeight) + 6;
+      const wideHeight = paragraphs.filter((p) => p.wide).reduce((h, p) => h + heightOf(p), 0);
+      const textHeight = paragraphs.filter((p) => !p.wide).reduce((h, p) => h + heightOf(p), 0);
+      // The stamp starts a little below Note 1 so it sits lower than the text beside it.
+      const stampGap = 24;
+      const stampHeight = ir.stampTitle || ir.stampName || ir.stampImage ? stampGap + 12 + (ir.stampImage ? 30 : 0) + 10 : 0;
+      const blockHeight = wideHeight + Math.max(textHeight, stampHeight) + 6;
       // Pinned to the bottom of the last page, just above the page footer; a body that runs into it moves the block to a new page.
       const blockTop = FOOTER_RULE_Y - 8 - blockHeight;
       if (y + 6 > blockTop) {
@@ -549,24 +595,25 @@ export class DocumentPdfService {
       doc.fillColor('#000000');
       for (const p of paragraphs) {
         setFont(p);
-        doc.text(p.text, 50, ty, { width: textW, align: p.urdu ? 'right' : 'left' });
+        if (p.urdu) drawRtl(doc, p.text, 50, ty, p.wide ? fullW : textW);
+        else doc.text(p.text, 50, ty, { width: p.wide ? fullW : textW });
         ty += heightOf(p);
       }
-      let sy = blockTop;
+      let sy = blockTop + wideHeight + stampGap;
       if (ir.stampTitle) {
-        doc.font('Helvetica-Bold').fontSize(8.5).text(ir.stampTitle.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
-        sy += 14;
+        doc.font('Helvetica-Bold').fontSize(7.5).text(ir.stampTitle.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
+        sy += 12;
       }
       if (ir.stampImage) {
         try {
-          doc.image(ir.stampImage, stampX + 10, sy, { fit: [stampW - 20, 48], align: 'center', valign: 'center' });
+          doc.image(ir.stampImage, stampX + 30, sy, { fit: [stampW - 60, 26], align: 'center', valign: 'center' });
         } catch {
           // an unreadable scan is skipped rather than failing the whole invoice
         }
-        sy += 52;
+        sy += 30;
       }
       if (ir.stampName) {
-        doc.font('Helvetica-Bold').fontSize(8.5).text(ir.stampName.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
+        doc.font('Helvetica-Bold').fontSize(7.5).text(ir.stampName.toUpperCase(), stampX, sy, { width: stampW, align: 'center', lineBreak: false });
       }
       doc.strokeColor('#000000').lineWidth(1).fillColor('#000000');
     }

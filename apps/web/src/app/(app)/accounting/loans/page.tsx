@@ -45,6 +45,7 @@ import { useBranches } from '@/hooks/use-branches';
 import { useLenders } from '@/hooks/use-lenders';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { FundsAccount, Lender } from '@medicore/shared-types';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const todayISO = () => karachiToday();
 const money = (n: number) => moneyAmount(n);
@@ -515,6 +516,9 @@ function PayDialog({ lender, onClose }: { lender: Lender | null; onClose: () => 
   );
 }
 
+// Table headings that the report names differently, so hiding the column drops it from the report too.
+const REPORT_COLUMN_ALIASES: Record<string, string> = { 'Total borrowed': 'Borrowed', 'Interest paid': 'Interest', Remaining: 'Balance' };
+
 export default function LoansPage() {
   const { has } = usePermissions();
   const { branchId } = useBranchFilter();
@@ -522,6 +526,7 @@ export default function LoansPage() {
   const { branches } = useBranches();
   const branchName = useCallback((id: string) => branches.find((b) => b.id === id)?.name ?? '', [branches]);
   const shown = useShownRows(lenders);
+  const reportColumns = useHiddenColumns(REPORT_COLUMN_ALIASES);
   const [newOpen, setNewOpen] = useState(false);
   const [paying, setPaying] = useState<Lender | null>(null);
   const [viewingKey, setViewingKey] = useState<string | null>(null);
@@ -579,6 +584,7 @@ export default function LoansPage() {
         back={{ href: '/accounting', label: 'Back to Accounting' }}
         report={
           <ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
             title="Loans"
             subtitle="By date"
             summary={[
@@ -627,6 +633,7 @@ export default function LoansPage() {
         </div>
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={lenders}

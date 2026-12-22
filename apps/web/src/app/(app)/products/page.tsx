@@ -31,6 +31,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { ProductStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Product } from '@medicore/shared-types';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const ProductDialog = dynamic(() => import('./components/product-dialog').then((m) => m.ProductDialog));
 const BarcodeLabelDialog = dynamic(() => import('./components/barcode-label-dialog').then((m) => m.BarcodeLabelDialog));
@@ -53,6 +54,7 @@ export default function ProductsPage() {
     return q ? products.filter((p) => p.genericName?.toLowerCase().includes(q)) : products;
   }, [products, genericSearch]);
   const shown = useShownRows(visibleProducts);
+  const reportColumns = useHiddenColumns();
 
   const selected = selectedId ? products.find((p) => p.id === selectedId) : undefined;
   const labelProduct = labelProductId ? (products.find((p) => p.id === labelProductId) ?? null) : null;
@@ -178,6 +180,7 @@ export default function ProductsPage() {
     <PageAccessGuard requires="products:read">
       <PageHeader
         report={<ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
           title="Products"
           rows={shown.rows.map((p) => ({
             Name: p.name,
@@ -235,6 +238,7 @@ export default function ProductsPage() {
         <EmptyState icon={Pill} title="No products yet" description="Add your first product to the catalog" />
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           defaultHiddenColumns={['category', 'barcode', 'minStock']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}

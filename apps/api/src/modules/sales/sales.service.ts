@@ -344,6 +344,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       printedBy,
       summary,
       rows,
+      columns: query.columns,
       truncatedNote:
         total > rows.length
           ? `Showing the latest ${rows.length} of ${total} sales. Totals above cover all ${total}.`

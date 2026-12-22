@@ -33,7 +33,16 @@ const purchaseLink = (r: PurchaseReturn) =>
   );
 
 /** Recorded purchase returns, laid out like the sale returns list: id, date, party, amount, settlement, purchase. Row click or `?open=<id>` shows the lines. */
-export function PurchaseReturnsTable({ returns, onFilteredRowsChange }: { returns: PurchaseReturn[]; onFilteredRowsChange?: (rows: PurchaseReturn[]) => void }) {
+export function PurchaseReturnsTable({
+  returns,
+  onFilteredRowsChange,
+  onHiddenColumnsChange,
+}: {
+  returns: PurchaseReturn[];
+  onFilteredRowsChange?: (rows: PurchaseReturn[]) => void;
+  /** Headings of the columns switched off in the Columns menu, for the page's report. */
+  onHiddenColumnsChange?: (ids: string[], headers: string[]) => void;
+}) {
   const [detail, setDetail] = useState<PurchaseReturn | null>(null);
 
   const columns = useMemo<ColumnDef<PurchaseReturn>[]>(
@@ -59,7 +68,7 @@ export function PurchaseReturnsTable({ returns, onFilteredRowsChange }: { return
 
   return (
     <>
-      <DataTable defaultHiddenColumns={['type']} columns={columns} data={returns} onFilteredRowsChange={onFilteredRowsChange} searchPlaceholder="Search returns..." onRowClick={(row) => setDetail(row)} />
+      <DataTable defaultHiddenColumns={['type']} columns={columns} data={returns} onFilteredRowsChange={onFilteredRowsChange} onHiddenColumnsChange={onHiddenColumnsChange} searchPlaceholder="Search returns..." onRowClick={(row) => setDetail(row)} />
       <Suspense fallback={null}>
         <OpenFromUrl onOpen={(id) => setDetail(returns.find((r) => r.id === id) ?? null)} />
       </Suspense>

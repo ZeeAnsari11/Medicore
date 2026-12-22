@@ -12,14 +12,19 @@ import { Button, Alert, Dialog, DialogContent, DialogHeader, DialogTitle, Dialog
 import { useUsers } from '@/hooks/use-users';
 import { usePermissions } from '@/hooks/use-permissions';
 import { UsersTable } from './components/users-table';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const UserDialog = dynamic(() => import('./components/user-dialog').then((m) => m.UserDialog));
 
 type DialogMode = 'create' | 'edit' | null;
 
+// Table headings that the report names differently, so hiding the column drops it from the report too.
+const REPORT_COLUMN_ALIASES: Record<string, string> = { 'Assigned Role': 'Role' };
+
 export default function UsersPage() {
   const { users, isLoading, error } = useUsers();
   const shown = useShownRows(users);
+  const reportColumns = useHiddenColumns(REPORT_COLUMN_ALIASES);
   const { has } = usePermissions();
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -63,6 +68,7 @@ export default function UsersPage() {
     <PageAccessGuard requires="users:read">
       <PageHeader
         report={<ReportButton
+          hiddenColumns={reportColumns.hiddenColumns}
           title="Users"
           rows={shown.rows.map((u) => ({
             Name: u.fullName,
@@ -102,7 +108,7 @@ export default function UsersPage() {
           description="Create your first user to get started"
         />
       ) : (
-        <UsersTable users={users} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
+        <UsersTable onHiddenColumnsChange={reportColumns.onHiddenColumnsChange} users={users} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
       )}
 
       <UserDialog

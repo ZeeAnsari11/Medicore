@@ -35,6 +35,7 @@ import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { PaymentStatus, PurchaseStatus, ReturnStatus } from '@medicore/shared-types';
 import type { Purchase } from '@medicore/shared-types';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const PurchaseDetailDialog = dynamic(() => import('./components/purchase-detail-dialog').then((m) => m.PurchaseDetailDialog));
 
@@ -59,6 +60,7 @@ export default function PurchasesPage() {
   const branchFilter = useBranchFilter();
   const selectedBranchId = branchFilter.branchId;
   const [detailPurchase, setDetailPurchase] = useState<Purchase | null>(null);
+  const reportColumns = useHiddenColumns();
   // Opened from a link elsewhere (?open=<id>), e.g. a ledger row.
   const [openId, setOpenId] = useState<string | null>(null);
   const { purchase: linkedPurchase } = usePurchase(openId, selectedBranchId);
@@ -226,6 +228,7 @@ export default function PurchasesPage() {
     <PageAccessGuard requires="purchases:read">
       <PageHeader
         report={<ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
           title="Purchases"
           // Worked out from the printed rows, so the boxes always agree with the table (Outstanding = Total - Returns - Paid).
           summary={(printed) => {
@@ -408,6 +411,7 @@ export default function PurchasesPage() {
         <EmptyState icon={Receipt} title="No purchases yet" description="Receive your first purchase from a vendor" />
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           columns={columns}
           data={purchases}
           searchPlaceholder="Search by PO #"

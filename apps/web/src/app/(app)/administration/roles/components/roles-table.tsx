@@ -13,6 +13,8 @@ interface RolesTableProps {
   onEdit: (id: string) => void;
   /** The rows left after the table's search, for a report. */
   onFilteredRowsChange?: (rows: Role[]) => void;
+  /** Headings of the columns switched off in the Columns menu, for the page's report. */
+  onHiddenColumnsChange?: (ids: string[], headers: string[]) => void;
 }
 
 function RowActions({ children }: { children: React.ReactNode }) {
@@ -30,7 +32,7 @@ function RowActions({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function RolesTable({ roles, onEdit, onFilteredRowsChange }: RolesTableProps) {
+export function RolesTable({ roles, onEdit, onFilteredRowsChange, onHiddenColumnsChange }: RolesTableProps) {
   const { has } = usePermissions();
   const { setStatus, delete: deleteRole, isDeleting } = useRoles();
   const canEdit = has('roles:update');
@@ -97,6 +99,7 @@ export function RolesTable({ roles, onEdit, onFilteredRowsChange }: RolesTablePr
       searchPlaceholder="Search roles..."
       onRowClick={(r) => canEdit && onEdit(r.id)}
       onFilteredRowsChange={onFilteredRowsChange}
+      onHiddenColumnsChange={onHiddenColumnsChange}
     />
   );
 }

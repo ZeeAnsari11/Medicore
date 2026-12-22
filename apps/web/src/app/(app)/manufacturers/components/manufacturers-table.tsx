@@ -13,6 +13,8 @@ interface ManufacturersTableProps {
   onEdit: (id: string) => void;
   /** The rows left after the table's search, for a report. */
   onFilteredRowsChange?: (rows: Manufacturer[]) => void;
+  /** Headings of the columns switched off in the Columns menu, for the page's report. */
+  onHiddenColumnsChange?: (ids: string[], headers: string[]) => void;
 }
 
 function RowActions({ children }: { children: React.ReactNode }) {
@@ -30,7 +32,7 @@ function RowActions({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange }: ManufacturersTableProps) {
+export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange, onHiddenColumnsChange }: ManufacturersTableProps) {
   const { has } = usePermissions();
   const { setStatus } = useManufacturers();
   const { branches } = useBranches();
@@ -90,6 +92,7 @@ export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange
       searchPlaceholder="Search manufacturers..."
       onRowClick={(m) => canEdit && onEdit(m.id)}
       onFilteredRowsChange={onFilteredRowsChange}
+      onHiddenColumnsChange={onHiddenColumnsChange}
     />
   );
 }

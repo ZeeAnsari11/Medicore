@@ -13,10 +13,14 @@ import { useManufacturers } from '@/hooks/use-manufacturers';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { ManufacturersTable } from './components/manufacturers-table';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const ManufacturerDialog = dynamic(() => import('./components/manufacturer-dialog').then((m) => m.ManufacturerDialog));
 
 type DialogMode = 'create' | 'edit' | null;
+
+// Table headings that the report names differently, so hiding the column drops it from the report too.
+const REPORT_COLUMN_ALIASES: Record<string, string> = { Contact: 'Phone' };
 
 export default function ManufacturersPage() {
   const { manufacturers, isLoading, error } = useManufacturers();
@@ -31,6 +35,7 @@ export default function ManufacturersPage() {
     [manufacturers, branchFilter.branchId],
   );
   const shown = useShownRows(visible);
+  const reportColumns = useHiddenColumns(REPORT_COLUMN_ALIASES);
 
   const selected = selectedId ? manufacturers.find((m) => m.id === selectedId) : undefined;
 
@@ -53,6 +58,7 @@ export default function ManufacturersPage() {
     <PageAccessGuard requires="manufacturers:read">
       <PageHeader
         report={<ReportButton
+          hiddenColumns={reportColumns.hiddenColumns}
           title="Manufacturers"
           rows={shown.rows.map((m) => ({
             Name: m.name,
@@ -92,7 +98,7 @@ export default function ManufacturersPage() {
       ) : visible.length === 0 ? (
         <EmptyState icon={Factory} title="No manufacturers in this branch" description="Try another branch" />
       ) : (
-        <ManufacturersTable manufacturers={visible} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
+        <ManufacturersTable onHiddenColumnsChange={reportColumns.onHiddenColumnsChange} manufacturers={visible} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
       )}
 
       <ManufacturerDialog

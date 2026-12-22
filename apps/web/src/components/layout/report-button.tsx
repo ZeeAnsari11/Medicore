@@ -39,6 +39,8 @@ interface ReportButtonProps {
   getRows?: () => Promise<Array<Record<string, Cell>>>;
   /** Printout only: column headings to group the rows by, outer first (e.g. City then Territory), with a heading and a subtotal per group (those columns are not printed). */
   groupBy?: string[];
+  /** Headings of the columns switched off in the list's Columns menu (see useHiddenColumns): left out of the file and the printout. */
+  hiddenColumns?: string[];
 }
 
 const esc = (v: Cell) =>
@@ -156,13 +158,19 @@ function printReport(
 }
 
 /** "Download Report": the rows as an Excel/CSV file or a printable PDF. */
-export function ReportButton({ title, rows, subtitle, info, summary, disabled, getRows, totalColumns, groupBy, split }: ReportButtonProps) {
+export function ReportButton({ title, rows, subtitle, info, summary, disabled, getRows, totalColumns, groupBy, split, hiddenColumns }: ReportButtonProps) {
   const { user } = useAuth();
   const { branches } = useBranches();
   const { branchId } = useBranchFilter();
   const load = async () => (getRows ? getRows() : rows);
+  // Hidden columns are matched by heading, ignoring case; grouping columns stay (the printout uses them for its group headings).
+  const hidden = new Set((hiddenColumns ?? []).map((h) => h.trim().toLowerCase()));
+  const visible = (data: Array<Record<string, Cell>>) =>
+    hidden.size === 0
+      ? data
+      : data.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !hidden.has(k.trim().toLowerCase()) || groupBy?.includes(k))));
   const toCsv = async () => {
-    const data = await load();
+    const data = visible(await load());
     const total = totalsRow(data, totalColumns);
     exportToCsv(
       `${slug(title)}.csv`,
@@ -173,8 +181,9 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
     // Opened first, while the click still counts, because fetching the rows and the logo below can take a moment.
     const win = window.open('', '_blank');
     if (!win) return;
-    const data = await load().catch((e) => { win.close(); throw e; });
-    if (!data.length) { win.close(); return; }
+    const all = await load().catch((e) => { win.close(); throw e; });
+    if (!all.length) { win.close(); return; }
+    const data = visible(all);
     // The company logo; a report prints without one if it cannot be fetched.
     const logo = await apiFetch<{ dataUrl: string | null }>('/company-logo').then((r) => r.dataUrl, () => null);
     const header = {
@@ -185,7 +194,8 @@ export function ReportButton({ title, rows, subtitle, info, summary, disabled, g
       info: info ?? [],
       preparedBy: user?.username ?? '',
     };
-    printReport(win, title, header, typeof summary === 'function' ? summary(data) : summary, data, totalsRow(data, totalColumns), groupBy, totalColumns);
+    // The summary boxes see every column, so totals of a hidden column still print above the table.
+    printReport(win, title, header, typeof summary === 'function' ? summary(all) : summary, data, totalsRow(data, totalColumns), groupBy, totalColumns);
   };
   if (split) {
     return (

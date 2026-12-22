@@ -13,6 +13,8 @@ interface BranchesTableProps {
   onEdit: (id: string) => void;
   /** The rows left after the table's search, for a report. */
   onFilteredRowsChange?: (rows: Branch[]) => void;
+  /** Headings of the columns switched off in the Columns menu, for the page's report. */
+  onHiddenColumnsChange?: (ids: string[], headers: string[]) => void;
 }
 
 function RowActions({ children }: { children: React.ReactNode }) {
@@ -30,7 +32,7 @@ function RowActions({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function BranchesTable({ branches, onEdit, onFilteredRowsChange }: BranchesTableProps) {
+export function BranchesTable({ branches, onEdit, onFilteredRowsChange, onHiddenColumnsChange }: BranchesTableProps) {
   const { has } = usePermissions();
   const { setStatus, delete: deleteBranch, isDeleting } = useBranches();
   const canEdit = has('branches:update');
@@ -117,6 +119,7 @@ export function BranchesTable({ branches, onEdit, onFilteredRowsChange }: Branch
       searchPlaceholder="Search branches..."
       onRowClick={(b) => canEdit && onEdit(b.id)}
       onFilteredRowsChange={onFilteredRowsChange}
+      onHiddenColumnsChange={onHiddenColumnsChange}
     />
   );
 }

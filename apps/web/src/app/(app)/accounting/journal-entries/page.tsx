@@ -28,6 +28,7 @@ import { JournalEntryStatus } from '@medicore/shared-types';
 import type { JournalEntry } from '@medicore/shared-types';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { moneyAmount, roundMoney } from '@/lib/whole-amount';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const JournalEntryDialog = dynamic(() => import('./components/journal-entry-dialog').then((m) => m.JournalEntryDialog));
 const JournalEntryDetailDialog = dynamic(() => import('./components/journal-entry-detail-dialog').then((m) => m.JournalEntryDetailDialog));
@@ -64,6 +65,7 @@ export default function JournalEntriesPage() {
     [receipts, from, to, kind, cashId],
   );
   const shown = useShownRows(visible);
+  const reportColumns = useHiddenColumns();
   const reportEntries = shown.rows;
   const ranged = !!(from || to);
 
@@ -103,6 +105,7 @@ export default function JournalEntriesPage() {
 
       <PageHeader
         report={<ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
           title="General Receipts"
           subtitle={ranged ? `${from || 'start'} to ${to || 'today'}` : 'All dates'}
           info={kind === 'ALL' ? undefined : [`Type: ${kind === 'CREDIT' ? 'Credit (Cash In)' : 'Debit (Cash Out)'}`]}
@@ -142,6 +145,7 @@ export default function JournalEntriesPage() {
         </div>
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={visible}

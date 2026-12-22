@@ -12,6 +12,7 @@ import { Button, Alert } from '@medicore/ui';
 import { useRoles } from '@/hooks/use-roles';
 import { usePermissions } from '@/hooks/use-permissions';
 import { RolesTable } from './components/roles-table';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const RoleDialog = dynamic(() => import('./components/role-dialog').then((m) => m.RoleDialog));
 
@@ -20,6 +21,7 @@ type DialogMode = 'create' | 'edit' | null;
 export default function RolesPage() {
   const { roles, isLoading, error } = useRoles();
   const shown = useShownRows(roles);
+  const reportColumns = useHiddenColumns();
   const { has } = usePermissions();
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export default function RolesPage() {
     <PageAccessGuard requires="roles:read">
       <PageHeader
         report={<ReportButton
+          hiddenColumns={reportColumns.hiddenColumns}
           title="Roles"
           rows={shown.rows.map((r) => ({
             Name: r.name,
@@ -81,7 +84,7 @@ export default function RolesPage() {
           description="Create your first role to assign permissions to users"
         />
       ) : (
-        <RolesTable roles={roles} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
+        <RolesTable onHiddenColumnsChange={reportColumns.onHiddenColumnsChange} roles={roles} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
       )}
 
       <RoleDialog

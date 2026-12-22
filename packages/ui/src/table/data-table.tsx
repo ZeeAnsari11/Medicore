@@ -82,6 +82,8 @@ export interface DataTableProps<TData, TValue> {
    * `accessorKey`). Lets a table offer every field its report has without crowding the default view.
    */
   defaultHiddenColumns?: string[];
+  /** Called with the ids and the headings of the columns switched off in the Columns menu, so a page's report can leave them out too. */
+  onHiddenColumnsChange?: (ids: string[], headers: string[]) => void;
   /** Accepted for pages that ask for it; every list uses the same card table. */
   rowCards?: boolean;
 }
@@ -108,6 +110,7 @@ export function DataTable<TData, TValue>({
   hideSearch,
   onFilteredRowsChange,
   defaultHiddenColumns,
+  onHiddenColumnsChange,
   rowCards: _rowCards,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -143,6 +146,13 @@ export function DataTable<TData, TValue>({
 
   // Columns with a text heading can be switched off from the Columns menu; the actions column (no heading) stays.
   const hideableColumns = table.getAllLeafColumns().filter((c) => typeof c.columnDef.header === 'string' && c.columnDef.header.trim() !== '');
+
+  React.useEffect(() => {
+    const ids = Object.keys(columnVisibility).filter((id) => columnVisibility[id] === false);
+    const headers = ids.map((id) => table.getAllLeafColumns().find((c) => c.id === id)?.columnDef.header).filter((h): h is string => typeof h === 'string');
+    onHiddenColumnsChange?.(ids, headers);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columnVisibility, onHiddenColumnsChange]);
 
   const filteredRows = table.getFilteredRowModel().rows;
   React.useEffect(() => {

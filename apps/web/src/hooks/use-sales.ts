@@ -78,8 +78,12 @@ async function fetchSalesPage(p: SaleListParams): Promise<PaginatedSales> {
   return apiFetch<PaginatedSales>(`/sales?${params}`);
 }
 
-/** PDF of every sale matching the filters (paging is ignored). */
-export const salesReportPath = (p: SaleListParams) => `/sales/report/pdf?${salesFilterParams(p, new URLSearchParams())}`;
+/** PDF of every sale matching the filters (paging is ignored), with only the given columns (absent: all). */
+export const salesReportPath = (p: SaleListParams, columns?: string[]) => {
+  const params = salesFilterParams(p, new URLSearchParams());
+  if (columns) params.set('columns', columns.join(','));
+  return `/sales/report/pdf?${params}`;
+};
 
 /** Server-side filtered and paginated list for the Sales page. */
 export function useSalesPage(params: SaleListParams) {

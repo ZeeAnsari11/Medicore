@@ -13,6 +13,7 @@ import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { RECEIPT_KIND, useCashTransactionsPage, type CashTransactionSummary, type ReceiptKind } from '@/hooks/use-cash-receipts';
 import { moneyAmount, roundMoney, wholeAmount } from '@/lib/whole-amount';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 // Marks a filter that is currently narrowing the list.
@@ -27,6 +28,7 @@ export default function CashReceiptTransactionsPage() {
   const { has } = usePermissions();
   // Sales cash receipts (T-) or purchase receipts (PT-).
   const [kind, setKind] = useState<ReceiptKind>('sale');
+  const reportColumns = useHiddenColumns();
   const purchase = kind === 'purchase';
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -100,6 +102,7 @@ export default function CashReceiptTransactionsPage() {
     <PageAccessGuard requires={['cash_receipt:read', 'cash_payment:read']}>
       <PageHeader
         report={<ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
           title={purchase ? 'Vendor Payments Logs' : 'Cash Receipts Logs'}
           subtitle={`Page ${pageIndex + 1}${hasFilters ? ' · filtered' : ''}`}
           rows={transactions.map((t) => ({
@@ -194,6 +197,7 @@ export default function CashReceiptTransactionsPage() {
         <EmptyState icon={ListChecks} title="No transactions yet" description={`Every saved ${purchase ? 'purchase receipt' : 'cash receipt'} gets a number like ${RECEIPT_KIND[kind].prefix}0001`} />
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           columns={columns}
           data={transactions}
           searchPlaceholder={`Search by ${RECEIPT_KIND[kind].prefix}0001, ${purchase ? 'vendor' : 'customer'} or invoice #...`}

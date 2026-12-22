@@ -36,12 +36,16 @@ import { SaleReturnsTable } from './components/sale-returns-table';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { PurchaseReturnsTable } from './components/purchase-returns-table';
 import type { CreateSaleReturnItemRequest, CreatePurchaseReturnItemRequest, SaleReturn, PurchaseReturn } from '@medicore/shared-types';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 function todayISO() {
   return karachiToday();
 }
 
 type Mode = 'sale' | 'purchase';
+
+// Table headings that the report names differently, so hiding the column drops it from the report too.
+const REPORT_COLUMN_ALIASES: Record<string, string> = { 'S-Return ID': 'Return #', 'P-Return ID': 'Return #', Purchase: 'Invoice', Amount: 'Total' };
 
 export default function ReturnsPage() {
   const { has } = usePermissions();
@@ -57,6 +61,7 @@ export default function ReturnsPage() {
   const [range, setRange] = useState({ from: '', to: '' });
   const history = useMemo(() => allHistory.filter((r) => inDateRange(r.returnDate, range.from, range.to)), [allHistory, range]);
   const shown = useShownRows(history);
+  const reportColumns = useHiddenColumns(REPORT_COLUMN_ALIASES);
 
   // An unfinished return is kept when you leave for another menu, and comes back when you return.
   const draft = useDialogDraft(
@@ -158,6 +163,7 @@ export default function ReturnsPage() {
 
       <PageHeader
         report={<ReportButton
+          hiddenColumns={reportColumns.hiddenColumns}
           split
           title={mode === 'sale' ? 'Sale Returns' : 'Purchase Returns'}
           summary={[
@@ -331,9 +337,9 @@ export default function ReturnsPage() {
         />
         <h2 className="text-sm font-medium">Recorded {mode === 'sale' ? 'sale' : 'purchase'} returns</h2>
         {mode === 'sale' ? (
-          <SaleReturnsTable returns={history as SaleReturn[]} onFilteredRowsChange={shown.onFilteredRowsChange as (rows: SaleReturn[]) => void} />
+          <SaleReturnsTable onHiddenColumnsChange={reportColumns.onHiddenColumnsChange} returns={history as SaleReturn[]} onFilteredRowsChange={shown.onFilteredRowsChange as (rows: SaleReturn[]) => void} />
         ) : (
-          <PurchaseReturnsTable returns={history as PurchaseReturn[]} onFilteredRowsChange={shown.onFilteredRowsChange as (rows: PurchaseReturn[]) => void} />
+          <PurchaseReturnsTable onHiddenColumnsChange={reportColumns.onHiddenColumnsChange} returns={history as PurchaseReturn[]} onFilteredRowsChange={shown.onFilteredRowsChange as (rows: PurchaseReturn[]) => void} />
         )}
       </div>
     </PageAccessGuard>

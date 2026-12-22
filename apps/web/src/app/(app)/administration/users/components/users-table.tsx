@@ -13,6 +13,8 @@ interface UsersTableProps {
   onEdit: (id: string) => void;
   /** The rows left after the table's search, for a report. */
   onFilteredRowsChange?: (rows: User[]) => void;
+  /** Headings of the columns switched off in the Columns menu, for the page's report. */
+  onHiddenColumnsChange?: (ids: string[], headers: string[]) => void;
 }
 
 const statusVariants: Record<UserStatus, 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning'> = {
@@ -36,7 +38,7 @@ function RowActions({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function UsersTable({ users, onEdit, onFilteredRowsChange }: UsersTableProps) {
+export function UsersTable({ users, onEdit, onFilteredRowsChange, onHiddenColumnsChange }: UsersTableProps) {
   const { has } = usePermissions();
   const { setStatus } = useUsers();
   const canEdit = has('users:update');
@@ -91,6 +93,7 @@ export function UsersTable({ users, onEdit, onFilteredRowsChange }: UsersTablePr
       searchPlaceholder="Search users..."
       onRowClick={(u) => canEdit && onEdit(u.id)}
       onFilteredRowsChange={onFilteredRowsChange}
+      onHiddenColumnsChange={onHiddenColumnsChange}
     />
   );
 }

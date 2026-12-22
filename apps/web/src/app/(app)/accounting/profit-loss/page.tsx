@@ -31,6 +31,7 @@ import { ProfitStatementView } from './profit-statement-view';
 import { wholeAmount } from '@/lib/whole-amount';
 import { ReportButton } from '@/components/layout/report-button';
 import { useShownRows } from '@/hooks/use-shown-rows';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const GROUPS: Array<{ value: ProfitGroupBy; label: string; column: string }> = [
   { value: 'customer', label: 'Customer', column: 'Customer' },
@@ -78,6 +79,7 @@ export default function ProfitLossPage() {
 
   // The rows the table is showing after its search, so the report and the totals match what was searched for.
   const shown = useShownRows(breakdown?.rows ?? NO_ROWS);
+  const reportColumns = useHiddenColumns();
   const breakdownColumns = useMemo<ColumnDef<ProfitBreakdownRow>[]>(() => {
     const num = (header: string, value: (r: ProfitBreakdownRow) => number, format: (n: number) => string = wholeAmount): ColumnDef<ProfitBreakdownRow> => ({
       id: header,
@@ -118,6 +120,7 @@ export default function ProfitLossPage() {
         report={
           group && breakdown && breakdownTotals ? (
             <ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
           split
               title={`Gross profit by ${group.label.toLowerCase()}`}
               subtitle={`${startDate} to ${endDate}`}
@@ -232,6 +235,7 @@ export default function ProfitLossPage() {
               </CardHeader>
               <CardContent>
                 <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
                   columns={breakdownColumns}
                   data={breakdown.rows}
                   onFilteredRowsChange={shown.onFilteredRowsChange}

@@ -31,6 +31,7 @@ import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { expiryBadge } from './components/batch-detail-dialog';
 import type { InventoryRollup } from '@medicore/shared-types';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const BatchDetailDialog = dynamic(() => import('./components/batch-detail-dialog').then((m) => m.BatchDetailDialog));
 const AdjustmentDialog = dynamic(() => import('./components/adjustment-dialog').then((m) => m.AdjustmentDialog));
@@ -110,6 +111,7 @@ export default function InventoryPage() {
   );
   const filteredRollup = useMemo(() => rollup.filter((r) => matchesStockFilter(r, activeFilter, expiryDays)), [rollup, activeFilter, expiryDays]);
   const shown = useShownRows(filteredRollup);
+  const reportColumns = useHiddenColumns();
 
 
   const columns = useMemo<ColumnDef<InventoryRollup>[]>(
@@ -173,6 +175,7 @@ export default function InventoryPage() {
     <PageAccessGuard requires="inventory:read">
       <PageHeader
         report={<ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
           title="Inventory"
           summary={
             range.from
@@ -331,6 +334,7 @@ export default function InventoryPage() {
         <EmptyState icon={Boxes} title="No stock yet" description="Receive a purchase or adjust stock to get started" />
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           defaultHiddenColumns={['barcode', 'minStock', 'lowStock', 'expiredUnits']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}

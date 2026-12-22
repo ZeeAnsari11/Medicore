@@ -12,6 +12,7 @@ import { Button, Alert } from '@medicore/ui';
 import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
 import { BranchesTable } from './components/branches-table';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const BranchDialog = dynamic(() => import('./components/branch-dialog').then((m) => m.BranchDialog));
 
@@ -20,6 +21,7 @@ type DialogMode = 'create' | 'edit' | null;
 export default function BranchesPage() {
   const { branches, isLoading, error } = useBranches();
   const shown = useShownRows(branches);
+  const reportColumns = useHiddenColumns();
   const { has } = usePermissions();
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export default function BranchesPage() {
     <PageAccessGuard requires="branches:read">
       <PageHeader
         report={<ReportButton
+          hiddenColumns={reportColumns.hiddenColumns}
           title="Branches"
           rows={shown.rows.map((b) => ({
             Name: b.name,
@@ -83,7 +86,7 @@ export default function BranchesPage() {
           description="Create your first branch to start tracking branch-level inventory"
         />
       ) : (
-        <BranchesTable branches={branches} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
+        <BranchesTable onHiddenColumnsChange={reportColumns.onHiddenColumnsChange} branches={branches} onEdit={handleOpenEdit} onFilteredRowsChange={shown.onFilteredRowsChange} />
       )}
 
       <BranchDialog

@@ -1,6 +1,7 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsMongoId, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { PaymentStatus, ReturnStatus } from '@medicore/shared-types';
+import { SALES_REPORT_COLUMN_KEYS } from '../sales-report-pdf';
 
 export class ListSalesQueryDto {
   @IsOptional()
@@ -49,6 +50,14 @@ export class ListSalesQueryDto {
   @IsOptional()
   @IsDateString()
   endDate?: string;
+
+  /** Report PDF only: the columns to print (comma-separated Sales list column ids); absent = all. List-only ids (e.g. advance) are dropped. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.split(',').map((s) => s.trim()).filter((k) => SALES_REPORT_COLUMN_KEYS.includes(k)) : value,
+  )
+  @IsIn(SALES_REPORT_COLUMN_KEYS, { each: true })
+  columns?: string[];
 
   /** Matches invoiceNumber. */
   @IsOptional()

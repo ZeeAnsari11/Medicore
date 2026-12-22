@@ -103,7 +103,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <TopbarSlotProvider>
       {/* The Dashboard runs its own stream (for its Live indicator), so a second one is not opened there. */}
       {!pathname.startsWith('/dashboard') && <LiveSync />}
-      <div className="flex h-screen overflow-hidden bg-background">
+      {/* Printing (the page Print buttons) drops the sidebar and top bar and lets the page run over as many sheets as it needs. */}
+      <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible print:bg-white">
         {sidebarOpen && (
           <div
             aria-hidden
@@ -111,11 +112,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 z-40 bg-black/50 md:hidden"
           />
         )}
-        <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <LicenseBanner />
-          <Topbar sidebarOpen={sidebarOpen} onShowSidebar={() => setSidebarOpen(true)} />
-          <main className="flex-1 overflow-y-auto p-3 sm:p-6">
+        <div className="contents print:hidden">
+          <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col print:block">
+          <div className="contents print:hidden">
+            <LicenseBanner />
+            <Topbar sidebarOpen={sidebarOpen} onShowSidebar={() => setSidebarOpen(true)} />
+          </div>
+          <main className="flex-1 overflow-y-auto p-3 sm:p-6 print:overflow-visible print:p-0">
             {hasAnyModule ? (
               <AdminLayout>{children}</AdminLayout>
             ) : (

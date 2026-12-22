@@ -24,6 +24,8 @@ export interface SalesReportSpec {
   rows: Sale[];
   /** Set when more sales matched than are listed. */
   truncatedNote?: string;
+  /** Keys of the columns to print (those still ticked in the list's Columns menu), in table order; absent = all. */
+  columns?: string[];
 }
 
 // Whole amounts, like the invoices and the lists.
@@ -42,6 +44,8 @@ const paymentStatusOf = (s: Sale) =>
 const returnStatusOf = (s: Sale) => (s.returnStatus === 'FULL' ? 'Full return' : s.returnStatus === 'PARTIAL' ? 'Partial return' : '');
 
 interface Column {
+  /** The Sales list's column id, which the report request names to pick columns. */
+  key: string;
   header: string;
   width: number;
   align: 'left' | 'right';
@@ -53,28 +57,40 @@ interface Column {
 }
 
 // Landscape A4 with 40pt margins leaves 762pt.
+const PAGE_TABLE_WIDTH = 762;
 const COLUMNS: Column[] = [
-  { header: 'Inv #', width: 44, align: 'left', value: (s) => s.invoiceNumber },
-  { header: 'Date', width: 52, align: 'left', value: (s) => day(s.saleDate) },
-  { header: 'Customer', width: 76, align: 'left', wrap: true, value: (s) => s.customerName ?? 'Walk-in' },
-  { header: 'Order Booker', width: 66, align: 'left', wrap: true, value: (s) => s.orderBookerName ?? '' },
-  { header: 'Gross Sale', width: 52, align: 'right', value: (s) => money(s.grandTotal) },
-  { header: 'Sale Return', width: 56, align: 'right', value: (s) => money(s.returnedTotal ?? 0) },
+  { key: 'invoiceNumber', header: 'Inv #', width: 44, align: 'left', value: (s) => s.invoiceNumber },
+  { key: 'saleDate', header: 'Date', width: 52, align: 'left', value: (s) => day(s.saleDate) },
+  { key: 'customer', header: 'Customer', width: 76, align: 'left', wrap: true, value: (s) => s.customerName ?? 'Walk-in' },
+  { key: 'orderBooker', header: 'Order Booker', width: 66, align: 'left', wrap: true, value: (s) => s.orderBookerName ?? '' },
+  { key: 'grandTotal', header: 'Gross Sale', width: 52, align: 'right', value: (s) => money(s.grandTotal) },
+  { key: 'saleReturn', header: 'Sale Return', width: 56, align: 'right', value: (s) => money(s.returnedTotal ?? 0) },
   {
+    key: 'netSale',
     header: 'Net Sale / Payable',
     width: 80,
     align: 'right',
     value: (s) => money(roundMoney(s.grandTotal - (s.returnedTotal ?? 0))),
   },
-  { header: 'Paid', width: 52, align: 'right', value: (s) => money(s.amountPaid) },
-  { header: 'Remaining Bal', width: 64, align: 'right', value: (s) => money(remainingOf(s)) },
-  { header: 'Payment Status', width: 80, align: 'left', pad: 8, value: (s) => paymentStatusOf(s) },
-  { header: 'Return Status', width: 62, align: 'left', value: (s) => returnStatusOf(s) },
-  { header: 'Remarks', width: 78, align: 'left', wrap: true, value: (s) => s.notes ?? '' },
+  { key: 'paid', header: 'Paid', width: 52, align: 'right', value: (s) => money(s.amountPaid) },
+  { key: 'remaining', header: 'Remaining Bal', width: 64, align: 'right', value: (s) => money(remainingOf(s)) },
+  { key: 'paymentStatus', header: 'Payment Status', width: 80, align: 'left', pad: 8, value: (s) => paymentStatusOf(s) },
+  { key: 'returnStatus', header: 'Return Status', width: 62, align: 'left', value: (s) => returnStatusOf(s) },
+  { key: 'remarks', header: 'Remarks', width: 78, align: 'left', wrap: true, value: (s) => s.notes ?? '' },
 ];
-const TABLE_WIDTH = COLUMNS.reduce((w, c) => w + c.width, 0);
+export const SALES_REPORT_COLUMN_KEYS = COLUMNS.map((c) => c.key);
+
+/** The ticked columns, widened in proportion so they still fill the page width. */
+function pickColumns(keys?: string[]): Column[] {
+  const picked = keys?.length ? COLUMNS.filter((c) => keys.includes(c.key)) : COLUMNS;
+  const cols = picked.length ? picked : COLUMNS;
+  const scale = PAGE_TABLE_WIDTH / cols.reduce((w, c) => w + c.width, 0);
+  return cols.map((c) => ({ ...c, width: c.width * scale }));
+}
 
 export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
+  const COLUMNS = pickColumns(spec.columns);
+  const TABLE_WIDTH = PAGE_TABLE_WIDTH;
   const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 40, bufferPages: true });
   const left = doc.page.margins.left;
   const bottom = doc.page.height - doc.page.margins.bottom - 20;
@@ -187,22 +203,16 @@ export function buildSalesReportPdf(spec: SalesReportSpec): PDFKit.PDFDocument {
   }
   for (const s of spec.rows) drawRow(COLUMNS.map((c) => c.value(s)));
   if (spec.rows.length > 0) {
+    const totals: Record<string, string> = {
+      grandTotal: money(summary.gross),
+      saleReturn: money(summary.returned),
+      netSale: money(summary.net),
+      paid: money(summary.paid),
+      remaining: money(summary.remaining),
+    };
+    // "Totals" goes in the first column, unless that column is itself an amount.
     drawRow(
-      COLUMNS.map((c) =>
-        c.header === 'Inv #'
-          ? 'Totals'
-          : c.header === 'Gross Sale'
-            ? money(summary.gross)
-            : c.header === 'Sale Return'
-              ? money(summary.returned)
-              : c.header === 'Net Sale / Payable'
-                ? money(summary.net)
-                : c.header === 'Paid'
-                  ? money(summary.paid)
-                  : c.header === 'Remaining Bal'
-                    ? money(summary.remaining)
-                    : '',
-      ),
+      COLUMNS.map((c, i) => totals[c.key] ?? (i === 0 ? 'Totals' : '')),
       true,
     );
   }

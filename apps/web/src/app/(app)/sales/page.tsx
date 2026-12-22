@@ -77,6 +77,8 @@ export default function SalesPage() {
   const branchFilter = useBranchFilter();
   const selectedBranchId = branchFilter.branchId;
   const [detailSale, setDetailSale] = useState<Sale | null>(null);
+  // Columns switched off in the Columns menu; the report PDF leaves them out too.
+  const [hiddenCols, setHiddenCols] = useState<string[]>(['remarks']);
   const [previewId, setPreviewId] = useState<string | null>(null);
   // Opened from a link elsewhere (?open=<id>), e.g. a ledger row.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -265,6 +267,9 @@ export default function SalesPage() {
     ],
     [canSeeAll],
   );
+  const reportColumns = columns
+    .map((c) => c.id ?? ('accessorKey' in c ? String(c.accessorKey) : ''))
+    .filter((id) => id && !hiddenCols.includes(id));
 
   return (
     <PageAccessGuard requires="sales:read">
@@ -281,7 +286,7 @@ export default function SalesPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
                   disabled={isOpening || total === 0}
-                  onClick={() => void openPdf(salesReportPath({ ...filterParams, page: 1, limit: 1 }))}
+                  onClick={() => void openPdf(salesReportPath({ ...filterParams, page: 1, limit: 1 }, reportColumns))}
                 >
                   <FileText className="mr-2 h-4 w-4" />
                   Sales report (PDF)
@@ -463,6 +468,7 @@ export default function SalesPage() {
           searchClassName="w-48 max-w-48"
           leading={<PaymentTabs value={paymentStatus} onChange={setPaymentStatus} counts={statusCounts} />}
           defaultHiddenColumns={['remarks']}
+          onHiddenColumnsChange={setHiddenCols}
           columns={columns}
           data={sales}
           searchPlaceholder="Search by Invoice #..."

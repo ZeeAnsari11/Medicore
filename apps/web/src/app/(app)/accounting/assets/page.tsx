@@ -36,6 +36,7 @@ import { useFixedAssets } from '@/hooks/use-fixed-assets';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { AssetSource, FixedAsset, FundsAccount } from '@medicore/shared-types';
 import { moneyAmount } from '@/lib/whole-amount';
+import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const todayISO = () => karachiToday();
 const money = (n: number) => moneyAmount(n);
@@ -259,6 +260,7 @@ export default function FixedAssetsPage() {
   const { branchId } = useBranchFilter();
   const { assets, isLoading, error } = useFixedAssets(branchId);
   const shown = useShownRows(assets);
+  const reportColumns = useHiddenColumns();
   const [newOpen, setNewOpen] = useState(false);
   const [disposing, setDisposing] = useState<FixedAsset | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -311,6 +313,7 @@ export default function FixedAssetsPage() {
         back={{ href: '/accounting', label: 'Back to Accounting' }}
         report={
           <ReportButton
+            hiddenColumns={reportColumns.hiddenColumns}
             title="Fixed Assets"
             summary={[
               ['Assets', shown.rows.filter((a) => a.status === 'ACTIVE').length],
@@ -360,6 +363,7 @@ export default function FixedAssetsPage() {
         </div>
       ) : (
         <DataTable
+          onHiddenColumnsChange={reportColumns.onHiddenColumnsChange}
           defaultHiddenColumns={['gainLoss']}
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}

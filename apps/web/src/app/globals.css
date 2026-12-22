@@ -39,6 +39,23 @@ pre {
   }
 }
 
+/* Printing a page: its buttons (Print, Export, + New ...) stay off the sheet, cards print with their colours, and a card is not split across sheets. */
+@media print {
+  [data-page-actions] {
+    display: none !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  section,
+  .rounded-xl {
+    break-inside: avoid;
+  }
+}
+
 /* The shortcut hint under a page's "+ New ..." button (set by the app shell). */
 [data-page-actions] button[data-new-shortcut] {
   position: relative;
