@@ -2,3 +2,7 @@
 .next-pharmax
 **/.next
 **/.next-pharmax
+.turbo
+**/.turbo
+apps/desktop/src-tauri/target
+.playwright-mcp
