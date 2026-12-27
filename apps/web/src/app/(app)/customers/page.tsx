@@ -8,7 +8,7 @@ import { ReportButton } from '@/components/layout/report-button';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import { Alert, Button, Input, Switch, toast } from '@medicore/ui';
+import { Alert, Button, Input, Switch } from '@medicore/ui';
 import { DateRangeFilter, StatBox } from '@/components/layout/stat-cards';
 import { LedgerTable } from '@/components/ledger/ledger-table';
 import { defaultRange } from '@/components/ledger/ledger-filters';
@@ -18,7 +18,6 @@ import { useLocations } from '@/hooks/use-locations';
 import { usePartyBalances, usePartyLedger, useLedgerExport } from '@/hooks/use-ledgers';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
-import { ApiError } from '@/lib/api-client';
 import { avatarColor } from '@/lib/avatar-color';
 import { wholeAmount } from '@/lib/whole-amount';
 import type { Customer } from '@medicore/shared-types';
@@ -43,7 +42,7 @@ export default function CustomersPage() {
   const [hasBalance, setHasBalance] = useState(false);
   const [cities, setCities] = useState<string[]>([]);
   const [territories, setTerritories] = useState<string[]>([]);
-  const { customers, isLoading, error, delete: deleteCustomer, isDeleting } = useCustomers(undefined, undefined, range.to || undefined);
+  const { customers, isLoading, error, setStatus, isSettingStatus } = useCustomers(undefined, undefined, range.to || undefined);
   const locations = useLocations();
   const { balances } = usePartyBalances(
     'customers',
@@ -106,13 +105,13 @@ export default function CustomersPage() {
     : '';
   const canExport = has('acc_customer_ledger:export');
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this customer?')) return;
+  const handleStatus = async (c: Customer) => {
+    const deactivate = c.isActive !== false;
+    if (deactivate && !confirm('Deactivate this customer? Their ledger stays, but no new sales can be made to them.')) return;
     try {
-      await deleteCustomer(id);
-      setPickedId(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) toast.error(err.message);
+      await setStatus(c.id, !deactivate);
+    } catch {
+      // Error is already handled by the hook
     }
   };
 
@@ -235,7 +234,9 @@ export default function CustomersPage() {
                 <section id="party-detail" className="scroll-mt-16 rounded-xl border bg-card p-5 shadow-[var(--shadow-sm)]">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <h2 className="truncate text-[1.75rem] font-bold leading-tight tracking-tight">{selected.name}</h2>
+                      <h2 className="truncate text-[1.75rem] font-bold leading-tight tracking-tight">{selected.name}
+                        {selected.isActive === false && <span className="ml-3 align-middle text-xs font-semibold uppercase tracking-wide text-muted-foreground">Inactive</span>}
+                      </h2>
                       <p className="text-sm text-muted-foreground">
                         {[place(selected), selected.phone, selected.address].filter(Boolean).join(' · ') || 'No contact details'}
                       </p>
@@ -261,11 +262,11 @@ export default function CustomersPage() {
                     )}
                     <Button
                       variant="outline"
-                      className="text-[#B42318]"
-                      disabled={!has('customers:delete') || isDeleting || selected.isWalkIn}
-                      onClick={() => handleDelete(selected.id)}
+                      className={selected.isActive === false ? undefined : 'text-[#B42318]'}
+                      disabled={!has('customers:update') || isSettingStatus || selected.isWalkIn}
+                      onClick={() => handleStatus(selected)}
                     >
-                      Delete
+                      {selected.isActive === false ? 'Activate' : 'Deactivate'}
                     </Button>
                   </div>
                 </section>

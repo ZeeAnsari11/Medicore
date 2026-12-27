@@ -1,11 +1,10 @@
 'use client';
 
 import { useMemo } from 'react';
-import { MoreHorizontal, Trash2 } from 'lucide-react';
-import { Badge, DataTable, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Switch, toast, type ColumnDef } from '@medicore/ui';
+import { MoreHorizontal } from 'lucide-react';
+import { Badge, DataTable, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Switch, type ColumnDef } from '@medicore/ui';
 import { useBranches } from '@/hooks/use-branches';
 import { usePermissions } from '@/hooks/use-permissions';
-import { ApiError } from '@/lib/api-client';
 import type { Branch } from '@medicore/shared-types';
 
 interface BranchesTableProps {
@@ -34,7 +33,7 @@ function RowActions({ children }: { children: React.ReactNode }) {
 
 export function BranchesTable({ branches, onEdit, onFilteredRowsChange, onHiddenColumnsChange }: BranchesTableProps) {
   const { has } = usePermissions();
-  const { setStatus, delete: deleteBranch, isDeleting } = useBranches();
+  const { setStatus } = useBranches();
   const canEdit = has('branches:update');
 
   const columns = useMemo<ColumnDef<Branch>[]>(() => {
@@ -43,14 +42,6 @@ export function BranchesTable({ branches, onEdit, onFilteredRowsChange, onHidden
         await setStatus(b.id, !b.isActive);
       } catch {
         // Error is already handled by the hook
-      }
-    };
-    const remove = async (id: string) => {
-      if (!confirm('Are you sure you want to delete this branch?')) return;
-      try {
-        await deleteBranch(id);
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 409) toast.error(err.message);
       }
     };
     return [
@@ -97,19 +88,11 @@ export function BranchesTable({ branches, onEdit, onFilteredRowsChange, onHidden
             <DropdownMenuItem onClick={() => onEdit(row.original.id)} disabled={!canEdit}>
               Edit
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => remove(row.original.id)}
-              disabled={!has('branches:delete') || isDeleting || row.original.isMain}
-              className="text-destructive"
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </DropdownMenuItem>
           </RowActions>
         ),
       },
     ];
-  }, [canEdit, deleteBranch, has, isDeleting, onEdit, setStatus]);
+  }, [canEdit, onEdit, setStatus]);
 
   return (
     <DataTable

@@ -70,6 +70,10 @@ export class Customer {
   @Prop({ required: true, default: false })
   isWalkIn: boolean;
 
+  /** A customer is never deleted, only deactivated: readable and ledger intact, but no new sales. Absent = active. */
+  @Prop({ default: true })
+  isActive?: boolean;
+
   @Prop({ required: true, default: 0 })
   totalDue: number;
 

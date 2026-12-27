@@ -21,6 +21,8 @@ export interface Customer extends TenantOwnedEntity {
   territory?: string;
   city?: string;
   isDealer: boolean;
+  /** Customers are never deleted, only deactivated (no new sales). */
+  isActive?: boolean;
   /** Print the customer's total outstanding balance on their sale invoices. Off unless switched on per customer. */
   showOutstandingOnInvoice: boolean;
   /** Print the sale's Remarks, the branch's Notes and the pharmacist stamp on this customer's sale invoices. On unless switched off. */
@@ -84,4 +86,8 @@ export interface UpdateCustomerRequest {
   isDealer?: boolean;
   showOutstandingOnInvoice?: boolean;
   showRemarksOnInvoice?: boolean;
+}
+
+export interface UpdateCustomerStatusRequest {
+  isActive: boolean;
 }

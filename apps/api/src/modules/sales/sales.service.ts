@@ -752,6 +752,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
             })
             .session(session);
           if (!customer) throw new NotFoundException('Customer not found');
+          if (customer.isActive === false) throw new ConflictException('This customer is inactive. Activate it to make a new sale');
         }
 
         // Lines of delivery challans come with their stock already out: they are added to the sale as they are, and only

@@ -143,11 +143,4 @@ export class BranchesController {
     const branch = await this.branchesService.setStatus(user.tenantId, id, dto.isActive);
     return this.branchesService.toBranchResponse(branch);
   }
-
-  @RequirePermission('branches:delete')
-  @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    await this.branchesService.deleteBranch(user.tenantId, id);
-  }
 }

@@ -464,7 +464,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
               <ComboboxWithCreate
                 value={value}
                 onChange={onChange}
-                options={customers.map(customerOption)}
+                options={customers.filter((c) => c.isActive !== false || c.id === customerId).map(customerOption)}
                 placeholder={branchId ? 'Select a customer' : 'Select a branch first'}
                 disabled={!branchId}
                 onCreateNew={() => setCustomerDialogOpen(true)}

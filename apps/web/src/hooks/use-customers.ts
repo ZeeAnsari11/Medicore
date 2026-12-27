@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import type { Customer, CreateCustomerRequest, UpdateCustomerRequest } from '@medicore/shared-types';
+import type { Customer, CreateCustomerRequest, UpdateCustomerRequest, UpdateCustomerStatusRequest } from '@medicore/shared-types';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
@@ -27,8 +27,8 @@ async function updateCustomer(id: string, dto: UpdateCustomerRequest): Promise<C
   return apiFetch<Customer>(`/customers/${id}`, { method: 'PATCH', body: dto });
 }
 
-async function deleteCustomer(id: string): Promise<void> {
-  await apiFetch(`/customers/${id}`, { method: 'DELETE' });
+async function setCustomerStatus(id: string, dto: UpdateCustomerStatusRequest): Promise<Customer> {
+  return apiFetch<Customer>(`/customers/${id}/status`, { method: 'PATCH', body: dto });
 }
 
 /** `branchId` lists that branch's customers (create forms with their own Branch field); default follows the top bar. */
@@ -63,13 +63,13 @@ export function useCustomers(search?: string, branchId?: string | null, asOf?: s
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update customer'),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: deleteCustomer,
-    onSuccess: () => {
+  const setStatusMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => setCustomerStatus(id, { isActive }),
+    onSuccess: (data) => {
       invalidate();
-      toast.success('Customer deleted successfully');
+      toast.success(`Customer ${data.isActive === false ? 'deactivated' : 'activated'}`);
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to delete customer'),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update customer status'),
   });
 
   return {
@@ -81,7 +81,7 @@ export function useCustomers(search?: string, branchId?: string | null, asOf?: s
     createError: createMutation.error,
     update: (id: string, dto: UpdateCustomerRequest) => updateMutation.mutateAsync({ id, dto }),
     isUpdating: updateMutation.isPending,
-    delete: deleteMutation.mutateAsync,
-    isDeleting: deleteMutation.isPending,
+    setStatus: (id: string, isActive: boolean) => setStatusMutation.mutateAsync({ id, isActive }),
+    isSettingStatus: setStatusMutation.isPending,
   };
 }

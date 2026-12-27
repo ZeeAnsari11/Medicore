@@ -5,23 +5,15 @@ import { Branch, BranchDocument } from './schemas/branch.schema';
 import { Customer, CustomerDocument } from '../customers/schemas/customer.schema';
 import { ensureWalkInCustomer } from '../customers/walk-in-customer';
 import { TenantScopedRepository } from '../../common/database/tenant-scoped.repository';
-import { UsersService } from '../users/users.service';
 import { CreateBranchDto } from './dto/create-branch.dto';
 import { UpdateBranchDto } from './dto/update-branch.dto';
 import type { Branch as BranchType } from '@medicore/shared-types';
-
-/** Collections that hold branch-owned data; a branch with rows in any of them cannot be deleted. */
-const BRANCH_DATA_COLLECTIONS = [
-  'sales', 'purchases', 'batches', 'stock_movements', 'customers', 'vendors', 'payments', 'expenses',
-  'journal_entries', 'sale_returns', 'purchase_returns', 'cash_receipts', 'cash_payments', 'stock_transfers',
-];
 
 @Injectable()
 export class BranchesService extends TenantScopedRepository<BranchDocument> {
   constructor(
     @InjectModel(Branch.name) private readonly branchModel: Model<BranchDocument>,
     @InjectModel(Customer.name) private readonly customerModel: Model<CustomerDocument>,
-    private readonly usersService: UsersService,
   ) {
     super(branchModel);
   }
@@ -175,41 +167,6 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
 
     branch.isActive = isActive;
     return branch.save();
-  }
-
-  async deleteBranch(tenantId: string, id: string) {
-    const branch = await this.findById(tenantId, id);
-
-    if (!branch) {
-      throw new NotFoundException('Branch not found');
-    }
-
-    if (branch.isMain) {
-      throw new ConflictException('The main branch cannot be deleted');
-    }
-
-    const usageCount = await this.usersService.countByBranchId(tenantId, id);
-
-    if (usageCount > 0) {
-      throw new ConflictException(
-        `This branch is assigned to ${usageCount} user(s). Please reassign them first.`,
-      );
-    }
-
-    // A branch with any data keeps it: deactivate it instead (readable, no new documents).
-    const [tenant, branchOid] = [new Types.ObjectId(tenantId), new Types.ObjectId(id)];
-    for (const collection of BRANCH_DATA_COLLECTIONS) {
-      // The branch's own walk-in customer does not count as data: it goes with the branch.
-      const count = await this.branchModel.db
-        .collection(collection)
-        .countDocuments({ tenantId: tenant, branchId: branchOid, ...(collection === 'customers' ? { isWalkIn: { $ne: true } } : {}) });
-      if (count > 0) {
-        throw new ConflictException(`This branch has ${collection.replace('_', ' ')} on record. Deactivate it instead of deleting.`);
-      }
-    }
-
-    await this.customerModel.deleteMany({ tenantId: tenant, branchId: branchOid, isWalkIn: true });
-    await this.deleteById(tenantId, id);
   }
 
   private async unsetExistingMain(tenantId: string, excludeId?: string) {

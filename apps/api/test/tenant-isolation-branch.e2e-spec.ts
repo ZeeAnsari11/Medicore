@@ -94,9 +94,9 @@ describe('branch separation (e2e)', () => {
     expect(custK).not.toBe(custL);
   });
 
-  it('another branch\'s record by id is 404 for a branch user (get, patch, delete)', async () => {
+  it('another branch\'s record by id is 404 for a branch user (get, patch, status)', async () => {
     await api().patch(`/api/customers/${custL}`).set(authAs(userK)).send({ name: 'Hacked' }).expect(404);
-    await api().delete(`/api/customers/${custL}`).set(authAs(userK)).expect(404);
+    await api().patch(`/api/customers/${custL}/status`).set(authAs(userK)).send({ isActive: false }).expect(404);
   });
 
   it('a branch user cannot name another branch (403), nor create into it', async () => {
@@ -211,8 +211,8 @@ describe('branch separation (e2e)', () => {
     expect(pdf.headers['content-type']).toMatch(/pdf/);
   });
 
-  it('a branch with data cannot be deleted; an inactive branch is readable but takes no new documents', async () => {
-    await api().delete(`/api/branches/${K}`).set(as(A)).expect(409);
+  it('a branch cannot be deleted at all; an inactive branch is readable but takes no new documents', async () => {
+    await api().delete(`/api/branches/${K}`).set(as(A)).expect(404);
     const extra = (await post(as(A), 'branches', { name: 'Okara', code: 'OKR' })).id;
     await post(as(A, extra), 'customers', { ...CUSTOMER_LOCATION, name: 'Okara Customer', branchId: extra });
     await api().patch(`/api/branches/${extra}/status`).set(as(A)).send({ isActive: false }).expect(200);

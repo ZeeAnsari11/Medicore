@@ -2,10 +2,7 @@ import { CachedGet } from '../../common/cache/cached-get.decorator';
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
-  HttpStatus,
   Param,
   Patch,
   Post,
@@ -14,6 +11,7 @@ import {
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { UpdateCustomerStatusDto } from './dto/update-customer-status.dto';
 import { InvoiceBalanceConfigDto } from './dto/invoice-balance-config.dto';
 import { InvoiceRemarksConfigDto } from './dto/invoice-remarks-config.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -87,10 +85,10 @@ export class CustomersController {
     return this.customersService.toCustomerResponse(customer);
   }
 
-  @RequirePermission('customers:delete')
-  @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    await this.customersService.deleteCustomer(user.tenantId, id);
+  @RequirePermission('customers:update')
+  @Patch(':id/status')
+  async setStatus(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateCustomerStatusDto) {
+    const customer = await this.customersService.setStatus(user.tenantId, id, dto.isActive);
+    return this.customersService.toCustomerResponse(customer);
   }
 }

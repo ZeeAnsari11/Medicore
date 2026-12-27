@@ -189,7 +189,8 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
     }
   }
 
-  async deleteCustomer(tenantId: string, id: string) {
+  /** Customers are never deleted: deactivating keeps the record and its ledger but blocks new sales to it. */
+  async setStatus(tenantId: string, id: string, isActive: boolean) {
     const customer = await this.customerModel.findOne({
       _id: id,
       tenantId: new Types.ObjectId(tenantId),
@@ -200,16 +201,10 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
       throw new NotFoundException('Customer not found');
     }
 
-    if (customer.isWalkIn) throw new ConflictException('The walk-in customer cannot be removed');
+    if (customer.isWalkIn && !isActive) throw new ConflictException('The walk-in customer cannot be deactivated');
 
-    // Ledger-derived — never customer.totalDue (deprecated, not a source of truth).
-    const balance = await this.partyBalanceService.getCustomerBalance(tenantId, id);
-    if (balance > 0.01) {
-      throw new ConflictException('This customer has an outstanding balance and cannot be removed');
-    }
-
-    customer.deletedAt = new Date();
-    await customer.save();
+    customer.isActive = isActive;
+    return customer.save();
   }
 
   toCustomerResponse(
@@ -233,6 +228,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
       territory: obj.territory,
       city: obj.city,
       isDealer: obj.isDealer,
+      isActive: obj.isActive !== false,
       showOutstandingOnInvoice: obj.showOutstandingOnInvoice ?? false,
       showRemarksOnInvoice: obj.showRemarksOnInvoice ?? true,
       totalDue: obj.totalDue,

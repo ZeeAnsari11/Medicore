@@ -29,10 +29,6 @@ async function setBranchStatus(id: string, dto: UpdateBranchStatusRequest): Prom
   return apiFetch<Branch>(`/branches/${id}/status`, { method: 'PATCH', body: dto });
 }
 
-async function deleteBranch(id: string): Promise<void> {
-  await apiFetch(`/branches/${id}`, { method: 'DELETE' });
-}
-
 export function useBranches() {
   const queryClient = useTenantQueryClient();
 
@@ -73,17 +69,6 @@ export function useBranches() {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update branch status'),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: deleteBranch,
-    onSuccess: (_data, id) => {
-      queryClient.setQueryData(BRANCHES_QUERY_KEY, (old: Branch[] | undefined) =>
-        old ? old.filter((b) => b.id !== id) : [],
-      );
-      toast.success('Branch deleted successfully');
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to delete branch'),
-  });
-
   return {
     branches: branchesQuery.data ?? [],
     isLoading: branchesQuery.isLoading,
@@ -96,7 +81,5 @@ export function useBranches() {
     updateError: updateMutation.error,
     setStatus: (id: string, isActive: boolean) => setStatusMutation.mutateAsync({ id, isActive }),
     isSettingStatus: setStatusMutation.isPending,
-    delete: deleteMutation.mutateAsync,
-    isDeleting: deleteMutation.isPending,
   };
 }
