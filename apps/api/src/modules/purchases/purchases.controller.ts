@@ -4,6 +4,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -22,7 +23,7 @@ import { UpdatePurchasePaymentDto } from './dto/update-purchase-payment.dto';
 import { CreatePurchaseReturnDto } from '../accounting/dto/create-purchase-return.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
-import { resolveBranchScope, resolveCreateBranch } from '../../common/branch/branch-scope.util';
+import { isAdminUser, resolveBranchScope, resolveCreateBranch } from '../../common/branch/branch-scope.util';
 import type { AuthenticatedUser, VendorAdvanceResponse } from '@medicore/shared-types';
 
 @Controller('purchases')
@@ -183,6 +184,7 @@ export class PurchasesController {
     @Body() dto: UpdatePurchasePaymentDto,
     @Query('branchId') branchId?: string,
   ) {
+    if (!isAdminUser(user)) throw new ForbiddenException('Only an admin can record a payment');
     const scope = resolveBranchScope(user, branchId);
     const purchase = await this.purchasesService.updatePayment(
       user.tenantId,

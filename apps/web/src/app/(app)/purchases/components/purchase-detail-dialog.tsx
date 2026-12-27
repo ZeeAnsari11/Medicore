@@ -87,7 +87,7 @@ export function PurchaseDetailDialog({
   const { purchase: livePurchase } = usePurchase(initialPurchase?.id ?? null, branchId);
   const purchase = livePurchase ?? initialPurchase;
   const { payments } = usePurchasePayments(initialPurchase?.id ?? null, branchId);
-  const { has } = usePermissions();
+  const { has, isAdmin } = usePermissions();
   const { updatePayment, isUpdatingPayment } = usePurchases(branchId);
   const { openPdf, isOpening } = useDocumentPdf();
   // What the user typed, tied to the balance it was typed against, so a payment or return elsewhere clears a stale amount.
@@ -312,7 +312,7 @@ export function PurchaseDetailDialog({
               </div>
               {outstanding <= 0.01 ? (
                 <p className="text-sm text-muted-foreground">This purchase is fully paid.</p>
-              ) : (
+              ) : !isAdmin ? null : (
                 <div className="space-y-1.5">
                   <Label>Record a payment</Label>
                   <div className="flex gap-2">
@@ -405,7 +405,7 @@ export function PurchaseDetailDialog({
           </div>
           <div className="flex items-center justify-end gap-2 sm:ml-auto">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-            {purchase.status !== PurchaseStatus.CANCELLED && has('purchases:record_payment') && outstanding > 0.01 && (
+            {purchase.status !== PurchaseStatus.CANCELLED && isAdmin && outstanding > 0.01 && (
               <Button onClick={handleSavePayment} disabled={isUpdatingPayment || invalidAmount || !paymentDay}>
                 {isUpdatingPayment ? 'Saving...' : 'Record payment'}
               </Button>
