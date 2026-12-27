@@ -50,7 +50,7 @@ export type {
   VendorAdvanceResponse,
   PaginatedPurchases,
 } from './purchase';
-export type { Customer, CreateCustomerRequest, UpdateCustomerRequest } from './customer';
+export type { Customer, CreateCustomerRequest, UpdateCustomerRequest, UpdateCustomerStatusRequest } from './customer';
 export type {
   Sale,
   SaleItem,
