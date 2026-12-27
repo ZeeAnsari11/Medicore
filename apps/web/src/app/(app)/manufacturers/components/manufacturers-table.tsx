@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { Badge, DataTable, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Switch, type ColumnDef } from '@medicore/ui';
 import { useManufacturers } from '@/hooks/use-manufacturers';
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/layout/status-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranches } from '@/hooks/use-branches';
 import type { Manufacturer } from '@medicore/shared-types';
@@ -35,6 +36,8 @@ function RowActions({ children }: { children: React.ReactNode }) {
 export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange, onHiddenColumnsChange }: ManufacturersTableProps) {
   const { has } = usePermissions();
   const { setStatus } = useManufacturers();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const shown = useMemo(() => manufacturers.filter((m) => matchesStatus(statusFilter, m.isActive)), [manufacturers, statusFilter]);
   const { branches } = useBranches();
   const canEdit = has('manufacturers:update');
 
@@ -88,7 +91,8 @@ export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange
     <DataTable
       defaultHiddenColumns={['website']}
       columns={columns}
-      data={manufacturers}
+      data={shown}
+      toolbar={<StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All manufacturers" />}
       searchPlaceholder="Search manufacturers..."
       onRowClick={(m) => canEdit && onEdit(m.id)}
       onFilteredRowsChange={onFilteredRowsChange}

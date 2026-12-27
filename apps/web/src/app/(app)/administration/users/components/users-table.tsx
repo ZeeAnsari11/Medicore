@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { Badge, DataTable, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Switch, type ColumnDef } from '@medicore/ui';
 import { useUsers } from '@/hooks/use-users';
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/layout/status-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { User } from '@medicore/shared-types';
 import { UserStatus } from '@medicore/shared-types';
@@ -41,6 +42,8 @@ function RowActions({ children }: { children: React.ReactNode }) {
 export function UsersTable({ users, onEdit, onFilteredRowsChange, onHiddenColumnsChange }: UsersTableProps) {
   const { has } = usePermissions();
   const { setStatus } = useUsers();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const shown = useMemo(() => users.filter((u) => matchesStatus(statusFilter, u.status === UserStatus.ACTIVE)), [users, statusFilter]);
   const canEdit = has('users:update');
 
   const columns = useMemo<ColumnDef<User>[]>(() => {
@@ -89,7 +92,8 @@ export function UsersTable({ users, onEdit, onFilteredRowsChange, onHiddenColumn
     <DataTable
       defaultHiddenColumns={['territory', 'city']}
       columns={columns}
-      data={users}
+      data={shown}
+      toolbar={<StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All users" />}
       searchPlaceholder="Search users..."
       onRowClick={(u) => canEdit && onEdit(u.id)}
       onFilteredRowsChange={onFilteredRowsChange}

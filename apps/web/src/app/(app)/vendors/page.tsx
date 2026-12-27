@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { Alert, Button, Input, Switch } from '@medicore/ui';
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/layout/status-filter';
 import { DateRangeFilter, StatBox } from '@/components/layout/stat-cards';
 import { LedgerTable } from '@/components/ledger/ledger-table';
 import { defaultRange } from '@/components/ledger/ledger-filters';
@@ -37,6 +38,7 @@ export default function VendorsPage() {
   const [search, setSearch] = useState('');
   const [range, setRange] = useState({ from: '', to: '' });
   const [hasBalance, setHasBalance] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const { vendors, isLoading, error, setStatus } = useVendors(undefined, undefined, range.to || undefined);
   const { balances } = usePartyBalances(
     'vendors',
@@ -48,10 +50,11 @@ export default function VendorsPage() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return vendors
+      .filter((v) => matchesStatus(statusFilter, v.isActive))
       .filter((v) => !q || [v.company, v.distributorType, v.contactName, v.contactPhone, v.address].some((x) => x && String(x).toLowerCase().includes(q)))
       .filter((v) => !hasBalance || Math.abs(balanceById.get(v.id)?.balance ?? v.outstandingBalance ?? 0) >= 0.5)
       .sort((a, b) => (balanceById.get(b.id)?.balance ?? b.outstandingBalance ?? 0) - (balanceById.get(a.id)?.balance ?? a.outstandingBalance ?? 0));
-  }, [vendors, search, hasBalance, balanceById]);
+  }, [vendors, search, statusFilter, hasBalance, balanceById]);
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const selected = visible.find((v) => v.id === pickedId) ?? visible[0];
@@ -126,6 +129,7 @@ export default function VendorsPage() {
               <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input placeholder="Search by name" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 pl-9" />
             </div>
+            <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All vendors" />
             <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
             <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
               <Switch checked={hasBalance} onCheckedChange={setHasBalance} />

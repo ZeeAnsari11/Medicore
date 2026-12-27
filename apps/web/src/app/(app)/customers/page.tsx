@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import { Alert, Button, Input, Switch } from '@medicore/ui';
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/layout/status-filter';
 import { DateRangeFilter, StatBox } from '@/components/layout/stat-cards';
 import { LedgerTable } from '@/components/ledger/ledger-table';
 import { defaultRange } from '@/components/ledger/ledger-filters';
@@ -40,6 +41,7 @@ export default function CustomersPage() {
   const [search, setSearch] = useState('');
   const [range, setRange] = useState({ from: '', to: '' });
   const [hasBalance, setHasBalance] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [cities, setCities] = useState<string[]>([]);
   const [territories, setTerritories] = useState<string[]>([]);
   const { customers, isLoading, error, setStatus, isSettingStatus } = useCustomers(undefined, undefined, range.to || undefined);
@@ -73,6 +75,7 @@ export default function CustomersPage() {
         (c) =>
           (cities.length === 0 || cities.includes(c.city?.trim() ?? '')) &&
           (territories.length === 0 || territories.includes(c.territory?.trim() ?? '')) &&
+          matchesStatus(statusFilter, c.isActive !== false) &&
           (!q ||
             [c.name, c.code, c.phone, c.address, c.city, c.territory, c.customerNumber].some(
               (v) => v !== undefined && v !== null && String(v).toLowerCase().includes(q),
@@ -80,7 +83,7 @@ export default function CustomersPage() {
       )
       .filter((c) => !hasBalance || Math.abs(balanceOf(c)) >= 0.5)
       .sort((a, b) => balanceOf(b) - balanceOf(a));
-  }, [customers, cities, territories, search, hasBalance, balanceOf]);
+  }, [customers, cities, territories, statusFilter, search, hasBalance, balanceOf]);
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const selected = visible.find((c) => c.id === pickedId) ?? visible[0];
@@ -173,6 +176,7 @@ export default function CustomersPage() {
             </div>
             <MultiSelect label="City" allLabel="All cities" options={cityOptions} value={cities} onChange={setCities} />
             <MultiSelect label="Territory" allLabel="All territories" options={territoryOptions} value={territories} onChange={setTerritories} />
+            <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All customers" />
             <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
             <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
               <Switch checked={hasBalance} onCheckedChange={setHasBalance} />

@@ -28,6 +28,7 @@ import { useBranches } from '@/hooks/use-branches';
 import { useVendorSummary } from '@/hooks/use-vendor-products';
 import { VendorPriceList } from '@/components/vendor-price-list';
 import { usePermissions } from '@/hooks/use-permissions';
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/layout/status-filter';
 import { ProductStatus, dealerPriceFromCp } from '@medicore/shared-types';
 import type { Product } from '@medicore/shared-types';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
@@ -49,10 +50,11 @@ export default function ProductsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [labelProductId, setLabelProductId] = useState<string | null>(null);
   const [genericSearch, setGenericSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const visibleProducts = useMemo(() => {
     const q = genericSearch.trim().toLowerCase();
-    return q ? products.filter((p) => p.genericName?.toLowerCase().includes(q)) : products;
-  }, [products, genericSearch]);
+    return products.filter((p) => matchesStatus(statusFilter, p.status === ProductStatus.ACTIVE) && (!q || p.genericName?.toLowerCase().includes(q)));
+  }, [products, genericSearch, statusFilter]);
   const shown = useShownRows(visibleProducts);
   const reportColumns = useHiddenColumns();
 
@@ -245,12 +247,15 @@ export default function ProductsPage() {
           data={visibleProducts}
           searchPlaceholder="Search products..."
           toolbar={
-            <Input
-              placeholder="Search by generic name..."
-              value={genericSearch}
-              onChange={(e) => setGenericSearch(e.target.value)}
-              className="max-w-sm"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                placeholder="Search by generic name..."
+                value={genericSearch}
+                onChange={(e) => setGenericSearch(e.target.value)}
+                className="max-w-sm"
+              />
+              <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All products" />
+            </div>
           }
           onRowClick={(row) => has('products:update') && handleOpenEdit(row.id)}
         />
