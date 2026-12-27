@@ -66,7 +66,7 @@ export class CustomersController {
     return customers.map((c) => this.customersService.toCustomerResponse(c, balances[c.id] ?? 0, totals[c.id] ?? { sold: 0, received: 0 }));
   }
 
-  @RequirePermission('customers:create')
+  @RequirePermission('customers:create', 'sales:create')
   @Post()
   async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateCustomerDto) {
     const branchId = resolveCreateBranch(user, dto.branchId);
