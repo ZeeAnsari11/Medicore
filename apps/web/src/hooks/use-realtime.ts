@@ -14,7 +14,7 @@ const TOPIC_KEYS: Record<string, QueryKey[]> = {
   inventory: [['reports', 'inventory'], ['inventory']],
 };
 
-const POLL_WHILE_DISCONNECTED_MS = 15_000;
+const POLL_WHILE_DISCONNECTED_MS = 30_000;
 const MAX_BACKOFF_MS = 15_000;
 
 /**
@@ -104,6 +104,7 @@ export function useRealtimeInvalidation(branchId: string | null) {
   useEffect(() => {
     if (connected) return;
     const id = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       for (const keys of Object.values(TOPIC_KEYS)) {
         for (const key of keys) queryClient.invalidateQueries({ queryKey: key });
       }

@@ -1,6 +1,6 @@
 'use client';
 
-import { keepPreviousData, useMutation } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   Sale,
   PaginatedSales,
@@ -21,7 +21,7 @@ import type {
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
 import type { LastPrice } from '@/components/last-price-hint';
-import { usePrefetchNextPage, useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
+import { tenantKey, usePrefetchNextPage, useTenantId, useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
 
 export const SALES_QUERY_KEY = ['sales'];
 
@@ -291,7 +291,7 @@ export function usePendingOrderCount(enabled: boolean) {
     queryKey: [...PENDING_ORDERS_KEY, 'count'],
     queryFn: () => apiFetch<PendingOrderCount>('/sales/orders/count'),
     enabled,
-    refetchInterval: 30_000,
+    refetchInterval: 10_000,
   });
   return query.data?.count ?? 0;
 }
@@ -305,6 +305,9 @@ export function usePendingOrderSummary(date: string, branchId: string | null) {
       if (branchId) params.set('branchId', branchId);
       return apiFetch<PendingOrderBookerSummary[]>(`/sales/orders/summary?${params}`);
     },
+    // New orders from the Order Bookers show up without a refresh.
+    staleTime: 0,
+    refetchInterval: 10_000,
   });
   return { bookers: query.data ?? [], isLoading: query.isLoading, error: query.error };
 }
@@ -319,6 +322,8 @@ export function usePendingOrders(date: string, orderBookerId: string, branchId: 
       return apiFetch<PendingOrderRow[]>(`/sales/orders?${params}`);
     },
     enabled: !!orderBookerId,
+    staleTime: 0,
+    refetchInterval: 10_000,
   });
   return { orders: query.data ?? [], isLoading: query.isLoading, error: query.error };
 }
@@ -387,6 +392,8 @@ export function useUpdateOrderPrices(branchId: string | null) {
 
 export function useProcessOrders(branchId: string | null) {
   const queryClient = useTenantQueryClient();
+  const rawClient = useQueryClient();
+  const tenantId = useTenantId();
   const run = (action: 'confirm' | 'reject') => (saleIds: string[], noAdvanceSaleIds?: string[]) =>
     apiFetch<ProcessOrdersResult>(`/sales/orders/${action}`, {
       method: 'POST',
@@ -396,24 +403,57 @@ export function useProcessOrders(branchId: string | null) {
         ...(action === 'confirm' && noAdvanceSaleIds?.length ? { noAdvanceSaleIds } : {}),
       } satisfies ProcessOrdersRequest,
     });
+
+  /** The processed orders leave every cached Process Orders list, and each booker's count drops with them, before the refetch lands. */
+  const removeFromPending = (saleIds: string[]) => {
+    const gone = new Set(saleIds);
+    const base = tenantKey(tenantId, PENDING_ORDERS_KEY);
+    const removed = new Map<string, number>(); // `${date}|${orderBookerId}` -> how many left that list
+    for (const [key, rows] of rawClient.getQueriesData<PendingOrderRow[]>({ queryKey: [...base, 'list'] })) {
+      if (!rows) continue;
+      const left = rows.filter((r) => !gone.has(r.id));
+      if (left.length === rows.length) continue;
+      const [date, bookerId] = key.slice(base.length + 1);
+      removed.set(`${date}|${bookerId}`, rows.length - left.length);
+      rawClient.setQueryData(key, left);
+    }
+    for (const [key, rows] of rawClient.getQueriesData<PendingOrderBookerSummary[]>({ queryKey: [...base, 'summary'] })) {
+      if (!rows) continue;
+      const date = key[base.length + 1];
+      rawClient.setQueryData(
+        key,
+        rows
+          .map((b) => ({ ...b, count: b.count - (removed.get(`${date}|${b.orderBookerId}`) ?? 0) }))
+          .filter((b) => b.count > 0),
+      );
+    }
+  };
+
   const onSettled = () => {
-    queryClient.invalidateQueries({ queryKey: SALES_QUERY_KEY });
     queryClient.invalidateQueries({ queryKey: ['inventory'] });
     queryClient.invalidateQueries({ queryKey: ['accounting'] });
     queryClient.invalidateQueries({ queryKey: ['reports'] });
     queryClient.invalidateQueries({ queryKey: ['customers'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    // Returned so the confirm dialog stays up until the lists on screen are the server's current answer.
+    return queryClient.invalidateQueries({ queryKey: SALES_QUERY_KEY });
   };
   const confirm = useMutation({
     mutationFn: ({ saleIds, noAdvanceSaleIds }: { saleIds: string[]; noAdvanceSaleIds?: string[] }) =>
       run('confirm')(saleIds, noAdvanceSaleIds),
-    onSuccess: (r) => toast.success(`${r.processed} ${r.processed === 1 ? 'order' : 'orders'} confirmed`),
+    onSuccess: (r, { saleIds }) => {
+      removeFromPending(saleIds);
+      toast.success(`${r.processed} ${r.processed === 1 ? 'order' : 'orders'} confirmed`);
+    },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to confirm orders'),
     onSettled,
   });
   const reject = useMutation({
     mutationFn: (saleIds: string[]) => run('reject')(saleIds),
-    onSuccess: (r) => toast.success(`${r.processed} ${r.processed === 1 ? 'order' : 'orders'} rejected`),
+    onSuccess: (r, saleIds) => {
+      removeFromPending(saleIds);
+      toast.success(`${r.processed} ${r.processed === 1 ? 'order' : 'orders'} rejected`);
+    },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to reject orders'),
     onSettled,
   });

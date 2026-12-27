@@ -15,6 +15,7 @@ const VERSION_TTL_SECONDS = 24 * 60 * 60;
  * tenant's users bumps that version before the response goes back, which makes all of that tenant's cached answers
  * unreachable straight away: the next read recomputes from the database. The key also holds the user and the
  * selected branch (answers differ by permission and scope) and the full URL with its query.
+ * That only holds when the cache is shared by every instance, so on Vercel it is used only with Redis.
  */
 @Injectable()
 export class ResponseCacheInterceptor implements NestInterceptor {
@@ -42,6 +43,10 @@ export class ResponseCacheInterceptor implements NestInterceptor {
 
     const ttl = this.reflector.get<number | undefined>(CACHED_GET_KEY, context.getHandler());
     if (!ttl) return next.handle();
+    // On serverless without a shared Redis every instance has its own memory: a write handled by one instance
+    // cannot make another instance's cached answer stale, so users would read old data (e.g. orders already
+    // processed) for the whole TTL. Without Redis there, read straight from the database.
+    if (process.env.VERCEL && this.cache.mode !== 'redis') return next.handle();
 
     const branch = String(req.headers['x-branch-id'] ?? '');
     return from(this.cache.version(versionKey)).pipe(

@@ -57,4 +57,18 @@ describe('ResponseCacheInterceptor', () => {
     await lastValueFrom(interceptor.intercept(ctx('GET'), { handle: handler }));
     expect(handler).toHaveBeenCalledTimes(2);
   });
+
+  it('does not cache on serverless without a shared Redis (another instance could not see the write)', async () => {
+    process.env.VERCEL = '1';
+    try {
+      const { interceptor, ctx } = setup(30);
+      const handler = jest.fn(() => of({ rows: [1] }));
+      const read = () => lastValueFrom(interceptor.intercept(ctx('GET'), { handle: handler }));
+      await read();
+      await read();
+      expect(handler).toHaveBeenCalledTimes(2);
+    } finally {
+      delete process.env.VERCEL;
+    }
+  });
 });
