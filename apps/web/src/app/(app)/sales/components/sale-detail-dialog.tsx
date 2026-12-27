@@ -478,7 +478,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
               </div>
               {outstanding <= 0.01 ? (
                 <p className="text-sm text-muted-foreground">This invoice is fully paid.</p>
-              ) : readOnly ? null : (
+              ) : readOnly || !isAdmin ? null : (
                 <div className="space-y-1">
                   <Label className="text-xs">Record a payment</Label>
                   <div className="flex gap-2">
@@ -571,7 +571,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
           </div>
           <div className="flex items-center justify-end gap-2 sm:ml-auto">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-            {!readOnly && has('sales:record_payment') && outstanding > 0.01 && (
+            {!readOnly && isAdmin && outstanding > 0.01 && (
               <Button onClick={handleSavePayment} disabled={isUpdatingPayment || invalidAmount || !paymentDay}>
                 {isUpdatingPayment ? 'Saving...' : 'Record payment'}
               </Button>

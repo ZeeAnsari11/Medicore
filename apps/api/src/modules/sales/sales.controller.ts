@@ -517,6 +517,7 @@ export class SalesController {
     @Body() dto: UpdateSalePaymentDto,
     @Query('branchId') branchId?: string,
   ) {
+    if (!isAdminUser(user)) throw new ForbiddenException('Only an admin can record a payment');
     const scope = resolveBranchScope(user, branchId);
     await this.assertVisible(user, scope, id);
     const sale = await this.salesService.updatePayment(user.tenantId, scope, user.userId, id, dto);
