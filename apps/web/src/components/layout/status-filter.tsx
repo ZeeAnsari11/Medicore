@@ -10,7 +10,7 @@ export const matchesStatus = (filter: StatusFilter, active: boolean) => filter =
 export function StatusFilterSelect({ value, onChange, allLabel = 'All' }: { value: StatusFilter; onChange: (v: StatusFilter) => void; allLabel?: string }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as StatusFilter)}>
-      <SelectTrigger className="w-44" aria-label="Status">
+      <SelectTrigger className="h-9 w-44" aria-label="Status">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

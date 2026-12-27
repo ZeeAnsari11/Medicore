@@ -51,3 +51,29 @@ export class CreateLoanRepaymentDto {
   @IsOptional()
   notes?: string;
 }
+
+/** Only the fields sent change. */
+export class UpdateLoanDto {
+  @IsString()
+  @MinLength(1)
+  @IsOptional()
+  lender?: string;
+
+  @IsNumber()
+  @IsPositive()
+  @IsOptional()
+  @Transform(toMoney)
+  principal?: number;
+
+  @IsDateString()
+  @IsOptional()
+  loanDate?: string;
+
+  @IsIn(['CASH', 'BANK'])
+  @IsOptional()
+  method?: 'CASH' | 'BANK';
+
+  @IsString()
+  @IsOptional()
+  notes?: string;
+}

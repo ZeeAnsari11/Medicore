@@ -37,6 +37,15 @@ export interface CreateLoanRequest {
   notes?: string;
 }
 
+/** Edits a loan in place; only the fields sent change. */
+export interface UpdateLoanRequest {
+  lender?: string;
+  principal?: number;
+  loanDate?: string;
+  method?: FundsAccount;
+  notes?: string;
+}
+
 export interface CreateLoanRepaymentRequest {
   date?: string;
   /** Part that reduces the loan; at most what is outstanding. */
@@ -80,6 +89,15 @@ export interface Lender {
 export interface CreateLenderRequest {
   name: string;
   branchId?: string;
+}
+
+/** Edits a payment to a lender in place; only the fields sent change. */
+export interface UpdateLenderPaymentRequest {
+  date?: string;
+  principal?: number;
+  interest?: number;
+  method?: FundsAccount;
+  notes?: string;
 }
 
 /** A payment to a lender; it clears their oldest loans first. */

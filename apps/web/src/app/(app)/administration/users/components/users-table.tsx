@@ -93,6 +93,9 @@ export function UsersTable({ users, onEdit, onFilteredRowsChange, onHiddenColumn
       defaultHiddenColumns={['territory', 'city']}
       columns={columns}
       data={shown}
+      rowsPerPageInline
+      filtersActive={statusFilter !== 'all'}
+      onClearFilters={() => setStatusFilter('all')}
       toolbar={<StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All users" />}
       searchPlaceholder="Search users..."
       onRowClick={(u) => canEdit && onEdit(u.id)}

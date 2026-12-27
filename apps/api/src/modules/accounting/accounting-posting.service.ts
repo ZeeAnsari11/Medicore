@@ -1048,6 +1048,82 @@ export class AccountingPostingService {
   }
 
   /**
+   * A loan edit: its own two-line entry (Dr Cash/Bank, Cr Loans Payable) is rewritten in place, same entry and number, so the
+   * ledgers and reports show the new figures and no reversal pair appears. Refused when the entry was reversed or removed.
+   */
+  async editLoanEntryInPlace(
+    tenantId: string,
+    journalEntryId: string,
+    change: { method: 'CASH' | 'BANK'; principal: number; description: string; entryDate: Date },
+    session: ClientSession,
+  ): Promise<void> {
+    const entry = await this.journalEntryModel
+      .findOne({
+        _id: journalEntryId,
+        tenantId: new Types.ObjectId(tenantId),
+        sourceType: JournalEntrySourceType.LOAN,
+        status: JournalEntryStatus.POSTED,
+        deletedAt: null,
+      })
+      .session(session);
+    if (!entry) throw new ConflictException("This loan's ledger posting was already reversed or removed");
+    const debitLine = entry.lines.find((l) => l.debit > 0);
+    const creditLine = entry.lines.find((l) => l.credit > 0);
+    if (entry.lines.length !== 2 || !debitLine || !creditLine) {
+      throw new ConflictException("This loan's ledger posting cannot be edited in place");
+    }
+    const acc = await this.resolveSystemAccounts(tenantId, [change.method, 'LOANS_PAYABLE'] as const, session);
+    debitLine.accountId = acc[change.method].id;
+    debitLine.debit = change.principal;
+    debitLine.description = change.description;
+    creditLine.accountId = acc.LOANS_PAYABLE.id;
+    creditLine.credit = change.principal;
+    creditLine.description = change.description;
+    entry.totalDebit = change.principal;
+    entry.totalCredit = change.principal;
+    entry.entryDate = change.entryDate;
+    entry.description = change.description;
+    entry.markModified('lines');
+    await entry.save({ session });
+  }
+
+  /**
+   * A loan repayment edit: its entry (Dr Loans Payable and/or Interest Expense, Cr Cash/Bank) is rewritten in place, same entry and
+   * number, for the new principal, interest and funds account. Refused when the entry was reversed or removed.
+   */
+  async editLoanRepaymentEntryInPlace(
+    tenantId: string,
+    journalEntryId: string,
+    change: { method: 'CASH' | 'BANK'; principal: number; interest: number; description: string; entryDate: Date },
+    session: ClientSession,
+  ): Promise<void> {
+    const entry = await this.journalEntryModel
+      .findOne({
+        _id: journalEntryId,
+        tenantId: new Types.ObjectId(tenantId),
+        sourceType: JournalEntrySourceType.LOAN_REPAYMENT,
+        status: JournalEntryStatus.POSTED,
+        deletedAt: null,
+      })
+      .session(session);
+    if (!entry) throw new ConflictException("This payment's ledger posting was already reversed or removed");
+    if (change.principal + change.interest <= 0) throw new BadRequestException('Enter the principal or the interest paid');
+    const acc = await this.resolveSystemAccounts(tenantId, [change.method, 'LOANS_PAYABLE', 'INTEREST_EXPENSE'] as const, session);
+    const lines: PostLineInput[] = [];
+    if (change.principal > 0) lines.push({ accountId: acc.LOANS_PAYABLE.id, debit: change.principal, credit: 0, description: change.description });
+    if (change.interest > 0) lines.push({ accountId: acc.INTEREST_EXPENSE.id, debit: change.interest, credit: 0, description: change.description });
+    const total = roundMoney(change.principal + change.interest);
+    lines.push({ accountId: acc[change.method].id, debit: 0, credit: total, description: change.description });
+    entry.set('lines', lines);
+    entry.totalDebit = total;
+    entry.totalCredit = total;
+    entry.entryDate = change.entryDate;
+    entry.description = change.description;
+    entry.markModified('lines');
+    await entry.save({ session });
+  }
+
+  /**
    * In-place edit of a lump-sum vendor payment's entry: the same entry and number, with the payable (bills paid) and advance
    * (any excess) lines rewritten for the new amount and the cash line set to it.
    */

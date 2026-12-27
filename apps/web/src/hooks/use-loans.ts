@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import type { Loan, CreateLoanRequest, CreateLoanRepaymentRequest } from '@medicore/shared-types';
+import type { Loan, CreateLoanRequest, CreateLoanRepaymentRequest, UpdateLoanRequest } from '@medicore/shared-types';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
@@ -30,6 +30,14 @@ export function useLoans(branchId: string | null) {
     },
     onError,
   });
+  const update = useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: UpdateLoanRequest }) => apiFetch<Loan>(`/accounting/loans/${id}`, { method: 'PATCH', body: dto }),
+    onSuccess: () => {
+      invalidate();
+      toast.success('Loan updated');
+    },
+    onError,
+  });
   const repay = useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: CreateLoanRepaymentRequest }) =>
       apiFetch<Loan>(`/accounting/loans/${id}/repayments`, { method: 'POST', body: dto }),
@@ -40,5 +48,5 @@ export function useLoans(branchId: string | null) {
     onError,
   });
 
-  return { loans: query.data ?? [], isLoading: query.isLoading, error: query.error, create, repay };
+  return { loans: query.data ?? [], isLoading: query.isLoading, error: query.error, create, update, repay };
 }

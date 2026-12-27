@@ -17,7 +17,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DataTable,
-  Input,
+  Checkbox,
   type ColumnDef,
 } from '@medicore/ui';
 import { useProducts } from '@/hooks/use-products';
@@ -49,12 +49,18 @@ export default function ProductsPage() {
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [labelProductId, setLabelProductId] = useState<string | null>(null);
-  const [genericSearch, setGenericSearch] = useState('');
+  const [search, setSearch] = useState('');
+  const [byGeneric, setByGeneric] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const visibleProducts = useMemo(() => {
-    const q = genericSearch.trim().toLowerCase();
-    return products.filter((p) => matchesStatus(statusFilter, p.status === ProductStatus.ACTIVE) && (!q || p.genericName?.toLowerCase().includes(q)));
-  }, [products, genericSearch, statusFilter]);
+    // The search box matches the product name, or the generic name when "Generic name" is ticked.
+    const q = search.trim().toLowerCase();
+    return products.filter(
+      (p) =>
+        matchesStatus(statusFilter, p.status === ProductStatus.ACTIVE) &&
+        (!q || (byGeneric ? p.genericName : p.name)?.toLowerCase().includes(q)),
+    );
+  }, [products, search, byGeneric, statusFilter]);
   const shown = useShownRows(visibleProducts);
   const reportColumns = useHiddenColumns();
 
@@ -245,18 +251,24 @@ export default function ProductsPage() {
           onFilteredRowsChange={shown.onFilteredRowsChange}
           columns={columns}
           data={visibleProducts}
-          searchPlaceholder="Search products..."
+          search={{ value: search, onChange: setSearch }}
+          searchPlaceholder={byGeneric ? 'Search by generic name...' : 'Search products...'}
+          rowsPerPageInline
           toolbar={
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                placeholder="Search by generic name..."
-                value={genericSearch}
-                onChange={(e) => setGenericSearch(e.target.value)}
-                className="max-w-sm"
-              />
+            <>
+              <label className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+                <Checkbox checked={byGeneric} onCheckedChange={(v) => setByGeneric(v === true)} />
+                Generic name
+              </label>
               <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All products" />
-            </div>
+            </>
           }
+          filtersActive={search !== '' || byGeneric || statusFilter !== 'all'}
+          onClearFilters={() => {
+            setSearch('');
+            setByGeneric(false);
+            setStatusFilter('all');
+          }}
           onRowClick={(row) => has('products:update') && handleOpenEdit(row.id)}
         />
       )}

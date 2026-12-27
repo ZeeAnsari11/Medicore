@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import type { CreateLenderPaymentRequest, CreateLenderRequest, Lender } from '@medicore/shared-types';
+import type { CreateLenderPaymentRequest, CreateLenderRequest, Lender, UpdateLenderPaymentRequest } from '@medicore/shared-types';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toast } from '@medicore/ui';
 import { useTenantQuery, useTenantQueryClient } from '@/lib/tenant-query';
@@ -36,5 +36,15 @@ export function useLenders(branchId: string | null) {
     onError,
   });
 
-  return { lenders: query.data ?? [], isLoading: query.isLoading, error: query.error, createLender, pay };
+  const updatePayment = useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: UpdateLenderPaymentRequest }) =>
+      apiFetch<{ ok: true }>(`/accounting/lenders/payments/${encodeURIComponent(id)}`, { method: 'PATCH', body: dto }),
+    onSuccess: () => {
+      invalidate();
+      toast.success('Payment updated');
+    },
+    onError,
+  });
+
+  return { lenders: query.data ?? [], isLoading: query.isLoading, error: query.error, createLender, pay, updatePayment };
 }

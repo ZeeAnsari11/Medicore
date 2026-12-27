@@ -92,6 +92,9 @@ export function ManufacturersTable({ manufacturers, onEdit, onFilteredRowsChange
       defaultHiddenColumns={['website']}
       columns={columns}
       data={shown}
+      rowsPerPageInline
+      filtersActive={statusFilter !== 'all'}
+      onClearFilters={() => setStatusFilter('all')}
       toolbar={<StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All manufacturers" />}
       searchPlaceholder="Search manufacturers..."
       onRowClick={(m) => canEdit && onEdit(m.id)}

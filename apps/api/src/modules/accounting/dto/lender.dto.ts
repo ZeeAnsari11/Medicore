@@ -44,3 +44,30 @@ export class CreateLenderPaymentDto {
   @IsOptional()
   notes?: string;
 }
+
+/** Edits a payment to a lender in place; only the fields sent change. */
+export class UpdateLenderPaymentDto {
+  @IsDateString()
+  @IsOptional()
+  date?: string;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  @Transform(toMoney)
+  principal?: number;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  @Transform(toMoney)
+  interest?: number;
+
+  @IsIn(['CASH', 'BANK'])
+  @IsOptional()
+  method?: 'CASH' | 'BANK';
+
+  @IsString()
+  @IsOptional()
+  notes?: string;
+}

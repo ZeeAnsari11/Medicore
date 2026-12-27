@@ -205,6 +205,8 @@ export type {
   LoanRepayment,
   CreateLoanRequest,
   CreateLoanRepaymentRequest,
+  UpdateLoanRequest,
+  UpdateLenderPaymentRequest,
   Lender,
   LenderPayment,
   CreateLenderRequest,

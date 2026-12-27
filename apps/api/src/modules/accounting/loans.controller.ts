@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { LoansService } from './loans.service';
 import { LendersService } from './lenders.service';
-import { CreateLoanDto, CreateLoanRepaymentDto } from './dto/loan.dto';
+import { CreateLoanDto, CreateLoanRepaymentDto, UpdateLoanDto } from './dto/loan.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { resolveBranchScope, resolveCreateBranch } from '../../common/branch/branch-scope.util';
@@ -29,6 +29,16 @@ export class LoansController {
     const branchId = resolveCreateBranch(user, dto.branchId);
     const lender = await this.lendersService.ensure(user.tenantId, branchId, dto.lender);
     const loan = await this.loansService.create(user.tenantId, branchId, user.userId, { ...dto, lender });
+    return this.loansService.toResponse(loan);
+  }
+
+  /** Edits a loan in place: the record and its ledger entry take the new figures. */
+  @RequirePermission('acc_loans:update')
+  @Patch(':id')
+  async update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateLoanDto) {
+    const loan = await this.loansService.update(user.tenantId, resolveBranchScope(user), id, dto, (branchId, name) =>
+      this.lendersService.ensure(user.tenantId, branchId, name),
+    );
     return this.loansService.toResponse(loan);
   }
 

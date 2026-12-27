@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -7,7 +7,7 @@ import { Loan, LoanDocument } from './schemas/loan.schema';
 import { Lender, LenderDocument } from './schemas/lender.schema';
 import { LoansService } from './loans.service';
 import { explainUnexpected } from './unexpected-error';
-import { CreateLenderPaymentDto } from './dto/lender.dto';
+import { CreateLenderPaymentDto, UpdateLenderPaymentDto } from './dto/lender.dto';
 import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
 
 /** "  Ali  KHAN " and "ali khan" are the same lender. */
@@ -157,6 +157,67 @@ export class LendersService {
       });
     } catch (error) {
       return explainUnexpected(this.logger, 'Recording the payment', error);
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Edits a payment to a lender in place: each repayment it made (one per loan it cleared) and its ledger entry take the new
+   * figures, with no reversal entries. A changed principal is spread oldest loan first over the loans the payment already covered;
+   * the interest stays with the first of them.
+   */
+  async updatePayment(tenantId: string, branchId: string | null, paymentId: string, dto: UpdateLenderPaymentDto) {
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const all = await this.loanModel
+          .find(this.loanFilter(tenantId, branchId))
+          .sort({ loanDate: 1, createdAt: 1 })
+          .session(session);
+        const pairs = all.flatMap((loan) =>
+          loan.repayments.filter((r) => r.paymentId === paymentId || `${loan.id}:${r.id}` === paymentId).map((r) => ({ loan, r })),
+        );
+        if (pairs.length === 0) throw new NotFoundException('Payment not found');
+
+        const curPrincipal = roundMoney(pairs.reduce((n, p) => n + p.r.principal, 0));
+        const curInterest = roundMoney(pairs.reduce((n, p) => n + p.r.interest, 0));
+        const principal = dto.principal ?? curPrincipal;
+        const interest = dto.interest ?? curInterest;
+        if (principal + interest <= 0) throw new BadRequestException('Enter the principal or the interest paid');
+
+        // What each loan can take: its amount minus the principal repaid by other payments.
+        let left = principal;
+        const parts = pairs.map(({ loan, r }) => {
+          const others = roundMoney(loan.repayments.filter((x) => x.id !== r.id).reduce((n, x) => n + x.principal, 0));
+          const capacity = Math.max(0, roundMoney(loan.principal - others));
+          const part = roundMoney(Math.min(left, capacity));
+          left = roundMoney(left - part);
+          return part;
+        });
+        if (left > 0.005) {
+          throw new BadRequestException(`Only ${moneyAmount(roundMoney(principal - left))} can be applied to the loans this payment covered`);
+        }
+        if (pairs.length > 1 && parts.some((part, i) => part <= 0.005 && (i > 0 || interest <= 0))) {
+          throw new ConflictException('This payment was spread over several loans, so its amount cannot be lowered until a loan receives nothing');
+        }
+
+        const first = pairs[0].r;
+        const date = dto.date ? new Date(dto.date) : first.date;
+        const method = dto.method ?? first.method;
+        const notes = dto.notes !== undefined ? dto.notes : first.notes;
+        for (let i = 0; i < pairs.length; i++) {
+          await this.loansService.editRepayment(
+            tenantId,
+            pairs[i].loan,
+            pairs[i].r.id,
+            { date, principal: parts[i], interest: i === 0 ? interest : 0, method, notes },
+            session,
+          );
+        }
+      });
+    } catch (error) {
+      return explainUnexpected(this.logger, 'Editing the payment', error);
     } finally {
       await session.endSession();
     }

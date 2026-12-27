@@ -133,7 +133,7 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
   // Main and sub expense categories; viewing the list itself needs only Expenses > View.
   { key: 'acc_expense_categories', label: 'Expense Categories', group: FINANCE, actions: [VIEW, CREATE, EDIT, DELETE] },
   { key: 'acc_general_ledger', label: 'Journal Ledger', group: FINANCE, actions: [VIEW, EXPORT] },
-  { key: 'acc_loans', label: 'Loans', group: FINANCE, actions: [VIEW, CREATE, EXPORT] },
+  { key: 'acc_loans', label: 'Loans', group: FINANCE, actions: [VIEW, CREATE, EDIT, EXPORT] },
   { key: 'acc_assets', label: 'Fixed Assets', group: FINANCE, actions: [VIEW, CREATE, EXPORT] },
   { key: 'acc_profit_loss', label: 'Profit & Loss', group: FINANCE, actions: [VIEW, EXPORT] },
   { key: 'acc_balance_sheet', label: 'Balance Sheet', group: FINANCE, actions: [VIEW, EXPORT] },
@@ -331,6 +331,7 @@ export function expandLegacyPermissions(keys: string[]): string[] {
   }
   if (has('accounting:update')) {
     out.add('acc_expenses:update');
+    out.add('acc_loans:update');
     out.add('acc_expense_categories:update');
   }
   if (has('accounting:post')) out.add('acc_journal_entries:create');

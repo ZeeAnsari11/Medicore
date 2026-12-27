@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { JournalEntrySourceType } from '@medicore/shared-types';
@@ -7,7 +7,7 @@ import { Loan, LoanDocument } from './schemas/loan.schema';
 import { AccountingPostingService, PostLineInput } from './accounting-posting.service';
 import { SequenceService } from '../../common/sequence/sequence.service';
 import { explainUnexpected } from './unexpected-error';
-import { CreateLoanDto, CreateLoanRepaymentDto } from './dto/loan.dto';
+import { CreateLoanDto, CreateLoanRepaymentDto, UpdateLoanDto } from './dto/loan.dto';
 import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
 
 @Injectable()
@@ -149,6 +149,90 @@ export class LoansService {
     }
     const loan = await this.loanModel.findOne({ _id: loanId, tenantId: new Types.ObjectId(tenantId) });
     return loan!;
+  }
+
+  /**
+   * Edits a loan in place: the record and its ledger entry take the new figures. The amount cannot go below what was already
+   * repaid, and the lender cannot change once a repayment exists (the repayments belong to that lender).
+   */
+  async update(
+    tenantId: string,
+    branchId: string | null,
+    id: string,
+    dto: UpdateLoanDto,
+    resolveLender: (branchId: string, name: string) => Promise<string>,
+  ): Promise<LoanDocument> {
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const loan = await this.loanModel
+          .findOne({
+            _id: id,
+            tenantId: new Types.ObjectId(tenantId),
+            deletedAt: null,
+            ...(branchId ? { branchId: new Types.ObjectId(branchId) } : {}),
+          })
+          .session(session);
+        if (!loan) throw new NotFoundException('Loan not found');
+        const repaid = roundMoney(loan.repayments.reduce((n, r) => n + r.principal, 0));
+        const principal = dto.principal ?? loan.principal;
+        if (principal < repaid - 0.005) {
+          throw new BadRequestException(`${moneyAmount(repaid)} of this loan was already repaid, so the amount cannot be lower`);
+        }
+        let lender = loan.lender;
+        if (dto.lender !== undefined) {
+          const next = await resolveLender(String(loan.branchId), dto.lender);
+          if (next !== loan.lender) {
+            if (loan.repayments.length > 0) throw new ConflictException('This loan already has repayments, so its lender cannot be changed');
+            lender = next;
+          }
+        }
+        const method = dto.method ?? loan.method;
+        const loanDate = dto.loanDate ? new Date(dto.loanDate) : loan.loanDate;
+        await this.postingService.editLoanEntryInPlace(
+          tenantId,
+          loan.journalEntryId,
+          { method, principal, description: `Loan from ${lender}`, entryDate: loanDate },
+          session,
+        );
+        loan.lender = lender;
+        loan.principal = principal;
+        loan.method = method;
+        loan.loanDate = loanDate;
+        if (dto.notes !== undefined) loan.notes = dto.notes || undefined;
+        await loan.save({ session });
+      });
+    } catch (error) {
+      return explainUnexpected(this.logger, 'Editing the loan', error);
+    } finally {
+      await session.endSession();
+    }
+    return (await this.loanModel.findOne({ _id: id, tenantId: new Types.ObjectId(tenantId) }))!;
+  }
+
+  /** Rewrites one repayment and its ledger entry in place (the caller saves the loan). */
+  async editRepayment(
+    tenantId: string,
+    loan: LoanDocument,
+    repaymentId: string,
+    next: { date: Date; principal: number; interest: number; method: 'CASH' | 'BANK'; notes?: string },
+    session: ClientSession,
+  ) {
+    const repayment = loan.repayments.find((r) => r.id === repaymentId);
+    if (!repayment) throw new NotFoundException('Payment not found');
+    await this.postingService.editLoanRepaymentEntryInPlace(
+      tenantId,
+      repayment.journalEntryId,
+      { method: next.method, principal: next.principal, interest: next.interest, description: `Repayment of loan from ${loan.lender}`, entryDate: next.date },
+      session,
+    );
+    repayment.date = next.date;
+    repayment.principal = next.principal;
+    repayment.interest = next.interest;
+    repayment.method = next.method;
+    repayment.notes = next.notes || undefined;
+    loan.markModified('repayments');
+    await loan.save({ session });
   }
 
   toResponse(loan: LoanDocument): LoanResponse {

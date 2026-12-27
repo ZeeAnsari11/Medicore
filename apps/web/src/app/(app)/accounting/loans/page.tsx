@@ -44,7 +44,7 @@ import { useLoans } from '@/hooks/use-loans';
 import { useBranches } from '@/hooks/use-branches';
 import { useLenders } from '@/hooks/use-lenders';
 import { usePermissions } from '@/hooks/use-permissions';
-import type { FundsAccount, Lender } from '@medicore/shared-types';
+import type { FundsAccount, Lender, LenderPayment, Loan } from '@medicore/shared-types';
 import { useHiddenColumns } from '@/hooks/use-hidden-columns';
 
 const todayISO = () => karachiToday();
@@ -191,6 +191,139 @@ function NewLoanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 }
 
 /** Quick-create over the Record Loan form. */
+/** Edit a loan in place: the record and its ledger entry take the new figures. */
+function EditLoanDialog({ loan, onClose }: { loan: Loan | null; onClose: () => void }) {
+  const { update } = useLoans(null);
+  const [lender, setLender] = useState('');
+  const [principal, setPrincipal] = useState('');
+  const [loanDate, setLoanDate] = useState('');
+  const [method, setMethod] = useState<FundsAccount>('CASH');
+  const [notes, setNotes] = useState('');
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  if (loan && loan.id !== loadedId) {
+    setLoadedId(loan.id);
+    setLender(loan.lender);
+    setPrincipal(String(loan.principal));
+    setLoanDate(loan.loanDate.slice(0, 10));
+    setMethod(loan.method);
+    setNotes(loan.notes ?? '');
+  }
+  if (!loan && loadedId !== null) setLoadedId(null);
+  const repaid = loan?.principalRepaid ?? 0;
+  const lenderLocked = (loan?.repayments.length ?? 0) > 0;
+  const tooLow = num(principal) > 0 && num(principal) < repaid - 0.005;
+  const canSave = !!loan && lender.trim() !== '' && num(principal) > 0 && !tooLow && loanDate !== '';
+  const save = () =>
+    loan &&
+    update.mutate(
+      { id: loan.id, dto: { lender: lender.trim(), principal: num(principal), loanDate, method, notes: notes.trim() } },
+      { onSuccess: onClose },
+    );
+  return (
+    <Dialog open={!!loan} onOpenChange={(o) => !o && !update.isPending && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Edit Loan{loan?.loanNumber ? ` #${loan.loanNumber}` : ''}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">The loan and its ledger entry are updated in place; no reversal entry is created.</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="editLender">Lender</Label>
+            <Input id="editLender" value={lender} disabled={lenderLocked} onChange={(e) => setLender(e.target.value)} />
+            {lenderLocked && <p className="text-xs text-muted-foreground">Fixed: this loan already has repayments.</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="editPrincipal">Amount borrowed</Label>
+            <Input id="editPrincipal" type="number" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+            {tooLow && <p className="text-xs text-destructive">{money(repaid)} was already repaid, so the amount cannot be lower.</p>}
+          </div>
+          <FundsSelect label="Received in" value={method} onChange={setMethod} />
+          <div className="space-y-1.5">
+            <Label htmlFor="editLoanDate">Date</Label>
+            <Input id="editLoanDate" type="date" value={loanDate} onChange={(e) => setLoanDate(e.target.value)} />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="editLoanNotes">Notes</Label>
+            <Input id="editLoanNotes" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" disabled={update.isPending} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={!canSave || update.isPending} onClick={save}>
+            {update.isPending ? 'Saving...' : 'Save changes'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Edit a payment to a lender in place: its repayments and their ledger entries take the new figures. */
+function EditPaymentDialog({ payment, onClose }: { payment: LenderPayment | null; onClose: () => void }) {
+  const { updatePayment } = useLenders(null);
+  const [principal, setPrincipal] = useState('');
+  const [interest, setInterest] = useState('');
+  const [date, setDate] = useState('');
+  const [method, setMethod] = useState<FundsAccount>('CASH');
+  const [notes, setNotes] = useState('');
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  if (payment && payment.id !== loadedId) {
+    setLoadedId(payment.id);
+    setPrincipal(String(payment.principal));
+    setInterest(String(payment.interest));
+    setDate(payment.date.slice(0, 10));
+    setMethod(payment.method);
+    setNotes(payment.notes ?? '');
+  }
+  if (!payment && loadedId !== null) setLoadedId(null);
+  const canSave = !!payment && num(principal) + num(interest) > 0 && date !== '';
+  const save = () =>
+    payment &&
+    updatePayment.mutate(
+      { id: payment.id, dto: { date, principal: num(principal), interest: num(interest), method, notes: notes.trim() } },
+      { onSuccess: onClose },
+    );
+  return (
+    <Dialog open={!!payment} onOpenChange={(o) => !o && !updatePayment.isPending && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Edit Payment</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">The payment and its ledger entries are updated in place; no reversal entry is created. A changed amount is spread over the loans it already covered.</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="editPayPrincipal">Amount paid</Label>
+            <Input id="editPayPrincipal" type="number" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="editPayInterest">Interest paid</Label>
+            <Input id="editPayInterest" type="number" min="0" step="0.01" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} />
+          </div>
+          <FundsSelect label="Paid from" value={method} onChange={setMethod} />
+          <div className="space-y-1.5">
+            <Label htmlFor="editPayDate">Date</Label>
+            <Input id="editPayDate" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="editPayNotes">Notes</Label>
+            <Input id="editPayNotes" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" disabled={updatePayment.isPending} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={!canSave || updatePayment.isPending} onClick={save}>
+            {updatePayment.isPending ? 'Saving...' : 'Save changes'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function NewLenderDialog({ branchId, initialName, onClose, onCreated }: { branchId: string; initialName: string | null; onClose: () => void; onCreated: (name: string) => void }) {
   const { createLender } = useLenders(null);
   const [name, setName] = useState('');
@@ -280,7 +413,7 @@ function dateWiseRows(lenders: Lender[], branchName: (id: string) => string, fro
 }
 
 /** One lender: every loan taken, every payment made, and what is left. */
-function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { lender: Lender | null; branchName: (id: string) => string; onClose: () => void; onPay: (l: Lender) => void; canPay: boolean }) {
+function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay, onEditLoan, onEditPayment }: { lender: Lender | null; branchName: (id: string) => string; onClose: () => void; onPay: (l: Lender) => void; canPay: boolean; onEditLoan?: (loan: Loan, lender: Lender) => void; onEditPayment?: (payment: LenderPayment, lender: Lender) => void }) {
   // The dates the report covers (empty = everything).
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -325,12 +458,13 @@ function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { le
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead>Received in</TableHead>
                       <TableHead>Notes</TableHead>
+                      {onEditLoan && <TableHead />}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {lender.loans.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={4} className="text-muted-foreground">
+                        <TableCell colSpan={onEditLoan ? 5 : 4} className="text-muted-foreground">
                           No loans yet.
                         </TableCell>
                       </TableRow>
@@ -341,13 +475,20 @@ function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { le
                         <TableCell className="text-right tabular-nums">{money(l.principal)}</TableCell>
                         <TableCell>{fundsLabel[l.method]}</TableCell>
                         <TableCell>{l.notes ?? ''}</TableCell>
+                        {onEditLoan && (
+                          <TableCell className="text-right">
+                            <Button size="sm" variant="outline" onClick={() => onEditLoan(l, lender)}>
+                              Edit
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                     {lender.loans.length > 0 && (
                       <TableRow>
                         <TableCell className="font-medium">Total</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{money(lender.totalBorrowed)}</TableCell>
-                        <TableCell colSpan={2} />
+                        <TableCell colSpan={onEditLoan ? 3 : 2} />
                       </TableRow>
                     )}
                   </TableBody>
@@ -366,12 +507,13 @@ function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { le
                       <TableHead className="text-right">Interest</TableHead>
                       <TableHead>Paid from</TableHead>
                       <TableHead>Notes</TableHead>
+                      {onEditPayment && <TableHead />}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {lender.payments.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-muted-foreground">
+                        <TableCell colSpan={onEditPayment ? 6 : 5} className="text-muted-foreground">
                           No payments yet.
                         </TableCell>
                       </TableRow>
@@ -383,6 +525,13 @@ function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { le
                         <TableCell className="text-right tabular-nums">{money(p.interest)}</TableCell>
                         <TableCell>{fundsLabel[p.method]}</TableCell>
                         <TableCell>{p.notes ?? ''}</TableCell>
+                        {onEditPayment && (
+                          <TableCell className="text-right">
+                            <Button size="sm" variant="outline" onClick={() => onEditPayment(p, lender)}>
+                              Edit
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                     {lender.payments.length > 0 && (
@@ -390,7 +539,7 @@ function LenderDetailDialog({ lender, branchName, onClose, onPay, canPay }: { le
                         <TableCell className="font-medium">Total</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{money(lender.principalRepaid)}</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{money(lender.interestPaid)}</TableCell>
-                        <TableCell colSpan={2} />
+                        <TableCell colSpan={onEditPayment ? 3 : 2} />
                       </TableRow>
                     )}
                   </TableBody>
@@ -531,6 +680,9 @@ export default function LoansPage() {
   const [paying, setPaying] = useState<Lender | null>(null);
   const [viewingKey, setViewingKey] = useState<string | null>(null);
   const canCreate = has('acc_loans:create');
+  const canEditLoan = has('acc_loans:update');
+  const [editing, setEditing] = useState<{ loan: Loan; lenderKey: string } | null>(null);
+  const [editingPayment, setEditingPayment] = useState<{ payment: LenderPayment; lenderKey: string } | null>(null);
 
   const totals = useMemo(
     () => ({
@@ -649,9 +801,25 @@ export default function LoansPage() {
         lender={lenders.find((l) => l.key === viewingKey) ?? null}
         onClose={() => setViewingKey(null)}
         canPay={canCreate}
+        onEditPayment={canEditLoan ? (payment, l) => { setViewingKey(null); setEditingPayment({ payment, lenderKey: l.key }); } : undefined}
+        onEditLoan={canEditLoan ? (loan, l) => { setViewingKey(null); setEditing({ loan, lenderKey: l.key }); } : undefined}
         onPay={(l) => {
           setViewingKey(null);
           setPaying(l);
+        }}
+      />
+      <EditLoanDialog
+        loan={editing?.loan ?? null}
+        onClose={() => {
+          if (editing) setViewingKey(editing.lenderKey);
+          setEditing(null);
+        }}
+      />
+      <EditPaymentDialog
+        payment={editingPayment?.payment ?? null}
+        onClose={() => {
+          if (editingPayment) setViewingKey(editingPayment.lenderKey);
+          setEditingPayment(null);
         }}
       />
       <PayDialog lender={paying} onClose={() => setPaying(null)} />
