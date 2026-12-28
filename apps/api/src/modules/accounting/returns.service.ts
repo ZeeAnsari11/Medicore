@@ -878,7 +878,7 @@ export class ReturnsService {
     };
     if (saleId) filter.saleId = saleId;
     if (ownerId) filter.orderBookerId = new Types.ObjectId(ownerId);
-    return this.saleReturnModel.find(filter).sort({ returnDate: -1 });
+    return this.saleReturnModel.find(filter).sort({ createdAt: -1 });
   }
 
   listPurchaseReturns(tenantId: string, purchaseId?: string) {
@@ -887,7 +887,7 @@ export class ReturnsService {
       deletedAt: null,
     };
     if (purchaseId) filter.purchaseId = purchaseId;
-    return this.purchaseReturnModel.find(filter).sort({ returnDate: -1 });
+    return this.purchaseReturnModel.find(filter).sort({ createdAt: -1 });
   }
 
   toSaleReturnResponse(ret: SaleReturnDocument): SaleReturnType {

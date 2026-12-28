@@ -32,7 +32,7 @@ export class CategoriesService extends TenantScopedRepository<CategoryDocument> 
   }
 
   async listForTenant(tenantId: string) {
-    return this.categoryModel.find({ tenantId: new Types.ObjectId(tenantId) }).sort({ name: 1 });
+    return this.categoryModel.find({ tenantId: new Types.ObjectId(tenantId) }).sort({ createdAt: -1 });
   }
 
   async updateCategory(tenantId: string, id: string, dto: UpdateCategoryDto) {

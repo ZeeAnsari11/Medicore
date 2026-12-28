@@ -68,7 +68,7 @@ export class ExpensesService {
       deletedAt: null,
     };
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
-    return this.expenseModel.find(filter).sort({ expenseDate: -1 });
+    return this.expenseModel.find(filter).sort({ createdAt: -1 });
   }
 
   async createExpense(

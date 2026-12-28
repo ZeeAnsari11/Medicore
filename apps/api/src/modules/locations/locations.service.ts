@@ -30,14 +30,14 @@ export class LocationsService {
   listCities(tenantId: string, branchId: string | null) {
     const filter: Record<string, unknown> = { tenantId: this.tenant(tenantId) };
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
-    return this.cityModel.find(filter).sort({ name: 1 });
+    return this.cityModel.find(filter).sort({ createdAt: -1 });
   }
 
   listTerritories(tenantId: string, branchId: string | null, cityId?: string) {
     const filter: Record<string, unknown> = { tenantId: this.tenant(tenantId) };
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
     if (cityId) filter.cityId = new Types.ObjectId(cityId);
-    return this.territoryModel.find(filter).sort({ name: 1 });
+    return this.territoryModel.find(filter).sort({ createdAt: -1 });
   }
 
   /** `branchId` is the resolved branch of the new city (see resolveCreateBranch). */

@@ -63,7 +63,7 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
    */
   async listForTenant(tenantId: string, manufacturerId?: string) {
     if (!manufacturerId) {
-      return this.vendorModel.find({ tenantId: new Types.ObjectId(tenantId) }).sort({ company: 1 });
+      return this.vendorModel.find({ tenantId: new Types.ObjectId(tenantId) }).sort({ createdAt: -1 });
     }
 
     const productIds = await this.productModel
@@ -79,7 +79,7 @@ export class VendorsService extends TenantScopedRepository<VendorDocument> {
 
     return this.vendorModel
       .find({ tenantId: new Types.ObjectId(tenantId), _id: { $in: vendorIds } })
-      .sort({ company: 1 });
+      .sort({ createdAt: -1 });
   }
 
   async updateVendor(tenantId: string, id: string, dto: UpdateVendorDto) {

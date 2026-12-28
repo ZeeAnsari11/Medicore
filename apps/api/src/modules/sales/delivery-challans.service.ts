@@ -92,7 +92,7 @@ export class DeliveryChallansService extends BranchScopedRepository<DeliveryChal
     if (ownerId) filter.orderBookerId = new Types.ObjectId(ownerId);
     const search = query.search?.trim();
     if (search) filter.challanNumber = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
-    const docs = await this.challanModel.find(filter).sort({ challanDate: -1, createdAt: -1 }).limit(500).populate('customerId', 'name');
+    const docs = await this.challanModel.find(filter).sort({ createdAt: -1 }).limit(500).populate('customerId', 'name');
     return docs.map((d) => this.toResponse(d));
   }
 

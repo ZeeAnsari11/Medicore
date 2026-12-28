@@ -27,7 +27,7 @@ export class JournalEntriesService {
     };
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
     if (sourceType) filter.sourceType = sourceType;
-    return this.journalEntryModel.find(filter).sort({ entryDate: -1, createdAt: -1 });
+    return this.journalEntryModel.find(filter).sort({ createdAt: -1 });
   }
 
   async findOne(tenantId: string, id: string) {

@@ -79,7 +79,7 @@ export class PaymentsService {
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
     if (partyType) filter.partyType = partyType;
     if (partyId) filter.partyId = partyId;
-    return this.paymentModel.find(filter).sort({ paymentDate: -1 });
+    return this.paymentModel.find(filter).sort({ createdAt: -1 });
   }
 
   /** One payment, or 404; same tenant and branch scope as the list. */

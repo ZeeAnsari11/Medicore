@@ -24,7 +24,7 @@ export class LoansService {
   async list(tenantId: string, branchId: string | null) {
     const filter: Record<string, unknown> = { tenantId: new Types.ObjectId(tenantId), deletedAt: null };
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
-    return this.loanModel.find(filter).sort({ loanDate: -1, createdAt: -1 });
+    return this.loanModel.find(filter).sort({ createdAt: -1 });
   }
 
   /** Dr Cash/Bank, Cr Loans Payable. */

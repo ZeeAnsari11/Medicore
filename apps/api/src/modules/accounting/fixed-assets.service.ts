@@ -24,7 +24,7 @@ export class FixedAssetsService {
   async list(tenantId: string, branchId: string | null) {
     const filter: Record<string, unknown> = { tenantId: new Types.ObjectId(tenantId), deletedAt: null };
     if (branchId) filter.branchId = new Types.ObjectId(branchId);
-    return this.assetModel.find(filter).sort({ purchaseDate: -1, createdAt: -1 });
+    return this.assetModel.find(filter).sort({ createdAt: -1 });
   }
 
   /** Dr Fixed Assets, Cr Cash/Bank; an asset already owned is booked against Opening Balance Equity instead. */

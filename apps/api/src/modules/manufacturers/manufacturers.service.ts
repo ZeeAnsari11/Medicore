@@ -98,7 +98,7 @@ export class ManufacturersService extends TenantScopedRepository<ManufacturerDoc
     if (search) {
       filter.name = { $regex: escapeRegex(search), $options: 'i' };
     }
-    return this.manufacturerModel.find(filter).sort({ name: 1 });
+    return this.manufacturerModel.find(filter).sort({ createdAt: -1 });
   }
 
   async updateManufacturer(tenantId: string, id: string, dto: UpdateManufacturerDto) {

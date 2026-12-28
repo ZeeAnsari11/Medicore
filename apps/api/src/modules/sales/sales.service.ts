@@ -222,7 +222,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     return this.saleModel
       .find(filter)
       .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
-      .sort({ saleDate: -1, createdAt: -1 });
+      .sort({ createdAt: -1 });
   }
 
   async listPageForTenant(tenantId: string, branchId: string | null, query: ListSalesQueryDto) {
@@ -234,7 +234,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       this.saleModel
         .find(filter)
         .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
-        .sort({ saleDate: -1, createdAt: -1 })
+        .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
       this.saleModel.countDocuments(filter),
@@ -306,7 +306,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       this.saleModel
         .find(filter)
         .populate('customerId', 'name address city territory phone licenseNumber licenseExpiry')
-        .sort({ saleDate: -1, createdAt: -1 })
+        .sort({ createdAt: -1 })
         .limit(SALES_REPORT_LIMIT),
       this.saleModel.countDocuments(filter),
       this.summarize(filter),

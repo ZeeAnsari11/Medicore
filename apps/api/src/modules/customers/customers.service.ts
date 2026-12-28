@@ -102,7 +102,7 @@ export class CustomersService extends TenantScopedRepository<CustomerDocument> i
         { phone: { $regex: escapeRegex(search), $options: 'i' } },
       ];
     }
-    return this.customerModel.find(filter).sort({ name: 1 });
+    return this.customerModel.find(filter).sort({ createdAt: -1 });
   }
 
   /** Configurations page: is "show outstanding balance on invoice" on for every customer of the branch? */

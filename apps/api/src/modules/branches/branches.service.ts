@@ -49,7 +49,7 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
   }
 
   async listForTenant(tenantId: string) {
-    return this.branchModel.find({ tenantId: new Types.ObjectId(tenantId) }).sort({ name: 1 });
+    return this.branchModel.find({ tenantId: new Types.ObjectId(tenantId) }).sort({ createdAt: -1 });
   }
 
   async updateBranch(tenantId: string, id: string, dto: UpdateBranchDto) {

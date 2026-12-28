@@ -53,7 +53,7 @@ export default function VendorsPage() {
       .filter((v) => matchesStatus(statusFilter, v.isActive))
       .filter((v) => !q || [v.company, v.distributorType, v.contactName, v.contactPhone, v.address].some((x) => x && String(x).toLowerCase().includes(q)))
       .filter((v) => !hasBalance || Math.abs(balanceById.get(v.id)?.balance ?? v.outstandingBalance ?? 0) >= 0.5)
-      .sort((a, b) => (balanceById.get(b.id)?.balance ?? b.outstandingBalance ?? 0) - (balanceById.get(a.id)?.balance ?? a.outstandingBalance ?? 0));
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   }, [vendors, search, statusFilter, hasBalance, balanceById]);
 
   const [pickedId, setPickedId] = useState<string | null>(null);

@@ -159,7 +159,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     return this.purchaseModel
       .find(filter)
       .populate('vendorId', 'company')
-      .sort({ purchaseDate: -1, createdAt: -1 });
+      .sort({ createdAt: -1 });
   }
 
   async listPageForTenant(tenantId: string, branchId: string | null, query: ListPurchasesQueryDto) {
@@ -170,7 +170,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       this.purchaseModel
         .find(filter)
         .populate('vendorId', 'company')
-        .sort({ purchaseDate: -1, createdAt: -1 })
+        .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
       this.purchaseModel.countDocuments(filter),

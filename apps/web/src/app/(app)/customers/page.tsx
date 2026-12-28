@@ -82,7 +82,7 @@ export default function CustomersPage() {
             )),
       )
       .filter((c) => !hasBalance || Math.abs(balanceOf(c)) >= 0.5)
-      .sort((a, b) => balanceOf(b) - balanceOf(a));
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   }, [customers, cities, territories, statusFilter, search, hasBalance, balanceOf]);
 
   const [pickedId, setPickedId] = useState<string | null>(null);

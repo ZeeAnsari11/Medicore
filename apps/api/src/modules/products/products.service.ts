@@ -113,7 +113,7 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       .find(filter)
       .populate('manufacturerId', 'name')
       .populate('categoryId', 'name')
-      .sort({ name: 1 });
+      .sort({ createdAt: -1 });
   }
 
   async findByBarcode(tenantId: string, barcode: string) {
