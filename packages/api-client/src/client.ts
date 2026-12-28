@@ -21,9 +21,11 @@ export interface ApiClient {
 export function createApiClient({ baseUrl, tokenStorage = createInMemoryTokenStorage() }: ApiClientOptions): ApiClient {
   async function rawFetch(path: string, options: ApiRequestOptions = {}): Promise<Response> {
     const { body, auth = true, headers, ...rest } = options;
+    // A file upload goes as it is; the browser sets the multipart Content-Type with its boundary.
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
 
     const finalHeaders: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(headers as Record<string, string>),
     };
 
@@ -37,7 +39,7 @@ export function createApiClient({ baseUrl, tokenStorage = createInMemoryTokenSto
     const response = await fetch(`${baseUrl}${path}`, {
       ...rest,
       headers: finalHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
 
     if (!response.ok) {

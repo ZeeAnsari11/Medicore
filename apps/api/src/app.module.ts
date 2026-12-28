@@ -42,6 +42,8 @@ import { SalesModule } from './modules/sales/sales.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { AccountingModule } from './modules/accounting/accounting.module';
+import { BackupModule } from './modules/backup/backup.module';
+import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
 import { CacheModule } from './common/cache/cache.module';
 import { ResponseCacheInterceptor } from './common/cache/response-cache.interceptor';
 import { RequestLogFilter } from './common/filters/request-log.filter';
@@ -104,6 +106,7 @@ import { RateLimitGuard } from './common/guards/rate-limit.guard';
     ReportsModule,
     RealtimeModule,
     AccountingModule,
+    BackupModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -117,6 +120,8 @@ import { RateLimitGuard } from './common/guards/rate-limit.guard';
     { provide: APP_INTERCEPTOR, useClass: SlowRequestInterceptor },
     { provide: APP_FILTER, useClass: RequestLogFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseCacheInterceptor },
+    // Any write sent with an Idempotency-Key (the offline PWA's queued operations) is done at most once.
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })
 export class AppModule implements NestModule {

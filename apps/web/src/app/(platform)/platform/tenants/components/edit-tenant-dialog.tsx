@@ -15,6 +15,7 @@ import {
   Label,
 } from '@medicore/ui';
 import { usePlatformTenants } from '@/hooks/use-platform-tenants';
+import { TenantBackupSection } from './tenant-backup-section';
 import { ApiError } from '@/lib/api-client';
 import type { Tenant } from '@medicore/shared-types';
 
@@ -92,7 +93,7 @@ export function EditTenantDialog({ open, tenant, onOpenChange }: EditTenantDialo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Tenant</DialogTitle>
         </DialogHeader>
@@ -211,6 +212,8 @@ export function EditTenantDialog({ open, tenant, onOpenChange }: EditTenantDialo
             </div>
           </form>
         )}
+
+        {!isLoading && tenant && <TenantBackupSection tenant={tenant} />}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

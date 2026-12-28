@@ -3,11 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { AppearanceCard } from './appearance-card';
+import { BackupCard } from './backup-card';
+import { usePermissions } from '@/hooks/use-permissions';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle, Button } from '@medicore/ui';
 
 export default function SettingsPage() {
   const { user, logout } = useAuth();
+  const { isAdmin } = usePermissions();
   const router = useRouter();
 
   const handleLogout = () => {
@@ -21,6 +24,8 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:max-w-3xl">
         <AppearanceCard />
+
+        {isAdmin && <BackupCard />}
 
         <Card>
           <CardHeader>
