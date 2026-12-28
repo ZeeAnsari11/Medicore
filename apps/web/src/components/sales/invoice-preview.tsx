@@ -1,8 +1,12 @@
 'use client';
 
 import { Button, Card } from '@medicore/ui';
-import type { Sale } from '@medicore/shared-types';
+import { ReturnStatus, type Sale } from '@medicore/shared-types';
 import { wholeAmount } from '@/lib/whole-amount';
+
+const BADGE = 'rounded-full px-3 py-1 text-xs font-semibold';
+const RETURN_BADGE = 'bg-[#FEF0D4] text-[#8A4B05]';
+const NEUTRAL_BADGE = 'bg-muted text-muted-foreground';
 
 const PAY_TONE: Record<string, string> = {
   PAID: 'bg-blue-100 text-blue-800',
@@ -38,10 +42,15 @@ export function InvoicePreview({ sale, onOpen }: { sale: Sale | null; onOpen: (s
             <span className="font-display text-lg font-bold">Total</span>
             <span className="font-display text-4xl font-bold tabular-nums">{wholeAmount(sale.grandTotal)}</span>
           </div>
-          <div className="mt-4 flex gap-2">
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${PAY_TONE[sale.paymentStatus] ?? 'bg-muted'}`}>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span className={`${BADGE} ${PAY_TONE[sale.paymentStatus] ?? 'bg-muted'}`}>
               {sale.paymentStatus.charAt(0) + sale.paymentStatus.slice(1).toLowerCase()}
             </span>
+            {sale.returnStatus === ReturnStatus.PARTIAL && <span className={`${BADGE} ${RETURN_BADGE}`}>Partial return</span>}
+            {sale.returnStatus === ReturnStatus.FULL && <span className={`${BADGE} ${NEUTRAL_BADGE}`}>Full return</span>}
+            {sale.items.some((i) => i.fromChallan) && (
+              <span className={`${BADGE} ${NEUTRAL_BADGE}`} title="Has delivery challan items">DC</span>
+            )}
           </div>
           <Button variant="outline" className="mt-5 h-11 w-full rounded-xl font-semibold text-primary" onClick={() => onOpen(sale)}>
             Open full invoice
