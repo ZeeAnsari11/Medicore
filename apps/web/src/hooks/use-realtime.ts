@@ -14,7 +14,9 @@ const TOPIC_KEYS: Record<string, QueryKey[]> = {
   inventory: [['reports', 'inventory'], ['inventory']],
 };
 
-const POLL_WHILE_DISCONNECTED_MS = 30_000;
+const POLL_WHILE_DISCONNECTED_MS = 60_000;
+/** A reconnect within this time of the drop has missed nothing worth a full refetch. */
+const RESYNC_AFTER_DOWN_MS = 30_000;
 const MAX_BACKOFF_MS = 15_000;
 
 /**
@@ -23,9 +25,10 @@ const MAX_BACKOFF_MS = 15_000;
  * the normal authenticated, tenant- and branch-scoped APIs.
  *
  * Uses fetch rather than EventSource because the API authenticates with a bearer header.
- * While the stream is down it refetches on a timer, so the page never goes stale.
+ * While the stream is down it refetches on a timer, so the page never goes stale. Pass `fallbackPoll: false`
+ * when another instance (the app shell's) already runs that timer, so it does not run twice.
  */
-export function useRealtimeInvalidation(branchId: string | null) {
+export function useRealtimeInvalidation(branchId: string | null, { fallbackPoll = true }: { fallbackPoll?: boolean } = {}) {
   const queryClient = useTenantQueryClient();
   const [connected, setConnected] = useState(false);
   const [lastEventAt, setLastEventAt] = useState<Date | null>(null);
@@ -33,6 +36,7 @@ export function useRealtimeInvalidation(branchId: string | null) {
   useEffect(() => {
     const controller = new AbortController();
     let backoff = 1000;
+    let downSince: number | null = null;
 
     const invalidate = (topics: string[]) => {
       for (const topic of topics) {
@@ -73,8 +77,9 @@ export function useRealtimeInvalidation(branchId: string | null) {
 
           setConnected(true);
           backoff = 1000;
-          // Anything that changed while we were disconnected.
-          invalidate(Object.keys(TOPIC_KEYS));
+          // Anything that changed while we were disconnected (not on the first connect, nor after a brief blip).
+          if (downSince !== null && Date.now() - downSince > RESYNC_AFTER_DOWN_MS) invalidate(Object.keys(TOPIC_KEYS));
+          downSince = null;
 
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
@@ -91,6 +96,7 @@ export function useRealtimeInvalidation(branchId: string | null) {
           if (controller.signal.aborted) return;
         }
         setConnected(false);
+        downSince ??= Date.now();
         await new Promise((r) => setTimeout(r, backoff));
         backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
       }
@@ -102,7 +108,7 @@ export function useRealtimeInvalidation(branchId: string | null) {
 
   // Safety net: poll while the stream is down.
   useEffect(() => {
-    if (connected) return;
+    if (connected || !fallbackPoll) return;
     const id = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       for (const keys of Object.values(TOPIC_KEYS)) {
@@ -110,7 +116,7 @@ export function useRealtimeInvalidation(branchId: string | null) {
       }
     }, POLL_WHILE_DISCONNECTED_MS);
     return () => clearInterval(id);
-  }, [connected, queryClient]);
+  }, [connected, fallbackPoll, queryClient]);
 
   return { connected, lastEventAt };
 }

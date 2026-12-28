@@ -291,7 +291,7 @@ export function usePendingOrderCount(enabled: boolean) {
     queryKey: [...PENDING_ORDERS_KEY, 'count'],
     queryFn: () => apiFetch<PendingOrderCount>('/sales/orders/count'),
     enabled,
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
   });
   return query.data?.count ?? 0;
 }
@@ -307,7 +307,7 @@ export function usePendingOrderSummary(date: string, branchId: string | null) {
     },
     // New orders from the Order Bookers show up without a refresh.
     staleTime: 0,
-    refetchInterval: 10_000,
+    refetchInterval: 20_000,
   });
   return { bookers: query.data ?? [], isLoading: query.isLoading, error: query.error };
 }
@@ -323,7 +323,7 @@ export function usePendingOrders(date: string, orderBookerId: string, branchId: 
     },
     enabled: !!orderBookerId,
     staleTime: 0,
-    refetchInterval: 10_000,
+    refetchInterval: 20_000,
   });
   return { orders: query.data ?? [], isLoading: query.isLoading, error: query.error };
 }

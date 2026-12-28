@@ -37,7 +37,7 @@ function DashboardContent() {
   const branchFilter = useBranchFilter();
   const branchId = branchFilter.branchId;
 
-  const { connected, lastEventAt } = useRealtimeInvalidation(branchId);
+  const { connected, lastEventAt } = useRealtimeInvalidation(branchId, { fallbackPoll: false });
   const branchName = branchId ? (branchFilter.branches.find((b) => b.id === branchId)?.name ?? 'Branch') : 'All branches';
 
   const canAccounting = has('acc_overview:read');

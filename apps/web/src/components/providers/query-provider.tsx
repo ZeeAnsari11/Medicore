@@ -14,11 +14,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             // and refreshes it quietly, instead of waiting for the server again.
             gcTime: 30 * 60 * 1000,
             // Data changed by other users or devices shows up without a manual refresh: on returning to the tab,
-            // on reconnecting, and every minute while the tab is open and visible.
+            // on reconnecting, and through the live-sync stream. No blanket timer: with many users it multiplied
+            // into thousands of requests a minute; the few screens that need polling set their own interval.
             refetchOnWindowFocus: true,
             refetchOnReconnect: true,
-            refetchInterval: 60 * 1000,
-            refetchIntervalInBackground: false,
           },
         },
       }),
