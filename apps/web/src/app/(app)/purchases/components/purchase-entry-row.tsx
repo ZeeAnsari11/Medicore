@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { Button, ComboboxWithCreate, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from '@medicore/ui';
 import { useLastPurchasePrices } from '@/hooks/use-purchases';
-import { LastPriceHint } from '@/components/last-price-hint';
+import { formatRs } from '@/components/last-price-hint';
+import { cn } from '@/lib/utils';
 import type { Product, VendorProduct } from '@medicore/shared-types';
 import { lineTotal, todayIso, type PurchaseLine } from './purchase-line-utils';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
@@ -121,7 +122,7 @@ export function PurchaseEntryRow({
     if (!draft.expiryDate) e.expiryDate = 'Expiry is required';
     else if (draft.expiryDate < todayIso()) e.expiryDate = 'Expiry cannot be in the past';
     if (!(Number(draft.quantity) > 0)) e.quantity = 'Qty must be greater than 0';
-    if (draft.purchasePrice === '' || !(Number(draft.purchasePrice) >= 0)) e.purchasePrice = 'Rate must be 0 or more';
+    if (!(Number(draft.purchasePrice) > 0)) e.purchasePrice = 'Rate must be greater than 0';
     for (const field of ['discountPercent', 'taxPercent'] as const) {
       const n = Number(draft[field]);
       if (draft[field] !== '' && !(n >= 0 && n <= 100)) {
@@ -305,21 +306,6 @@ export function PurchaseEntryRow({
             onChange={(e) => set({ purchasePrice: e.target.value })}
             onKeyDown={onEnter(IDS.discountPercent)}
           />
-          <LastPriceHint
-            label="Last price"
-            last={lastPrice}
-            current={Number(draft.purchasePrice) || 0}
-            higherIsGood={false}
-            emptyText="First purchase"
-            showNow
-          />
-          {Number(draft.purchasePrice) > 0 && cpPercent > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {rateBasis === 'CP'
-                ? `TP ${priceAmount(roundPrice(Number(draft.purchasePrice) * (1 + cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.purchasePrice))))}`
-                : `CP ${priceAmount(roundPrice(Number(draft.purchasePrice) * (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.purchasePrice) * (1 - cpPercent / 100))))}`}
-            </p>
-          )}
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
@@ -366,6 +352,50 @@ export function PurchaseEntryRow({
           </Button>
         </div>
       </div>
+
+      {/* Under the row, to the right (the Rate box is too narrow for it): last price | how this rate compares | the derived prices. */}
+      {(() => {
+        const rate = Number(draft.purchasePrice) || 0;
+        const last = lastPrice?.price ?? null;
+        const diff = last === null ? 0 : rate - last;
+        const derived =
+          rate > 0 && cpPercent > 0
+            ? rateBasis === 'CP'
+              ? `TP ${priceAmount(roundPrice(rate * (1 + cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate)))}`
+              : `CP ${priceAmount(roundPrice(rate * (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate * (1 - cpPercent / 100))))}`
+            : '';
+        if (!lastPrice && !derived) return null;
+        // A purchase price that is lower than last time is good (green); higher is bad (red).
+        const tone = last === null || diff === 0 ? 'bg-muted text-muted-foreground' : diff < 0 ? 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400' : 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400';
+        return (
+          <div className="mt-1.5 flex justify-end">
+            <p className={cn('inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-2.5 py-1 text-xs', tone)}>
+              {last === null ? (
+                <span>First purchase</span>
+              ) : (
+                <>
+                  <span>
+                    Last price {formatRs(last)}
+                    {lastPrice?.date && ` (${new Date(lastPrice.date).toLocaleDateString()})`}
+                  </span>
+                  <span aria-hidden>|</span>
+                  <span className="inline-flex items-center gap-0.5 font-medium">
+                    {diff > 0 && <ArrowUp className="h-3.5 w-3.5" aria-label="higher" />}
+                    {diff < 0 && <ArrowDown className="h-3.5 w-3.5" aria-label="lower" />}
+                    {diff === 0 ? 'Same' : moneyAmount(Math.abs(diff))}
+                  </span>
+                </>
+              )}
+              {derived && (
+                <>
+                  <span aria-hidden>|</span>
+                  <span>{derived}</span>
+                </>
+              )}
+            </p>
+          </div>
+        );
+      })()}
 
       {attempted && messages.length > 0 && (
         <p role="alert" className="mt-2 text-xs text-destructive">

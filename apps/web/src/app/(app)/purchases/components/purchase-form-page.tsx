@@ -30,7 +30,6 @@ import { useFormDraft } from '@/hooks/use-form-draft';
 import { useVendors } from '@/hooks/use-vendors';
 import { useVendorProductsForVendor } from '@/hooks/use-vendor-products';
 import { useProducts } from '@/hooks/use-products';
-import { formatRs } from '@/components/last-price-hint';
 import { useBranchField } from '@/hooks/use-branch-field';
 import { useBranches } from '@/hooks/use-branches';
 import { ApiError } from '@/lib/api-client';
@@ -379,9 +378,8 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
       return;
     }
     const useAdvance = (applyOverride ?? applyAdvance) && advanceOffered;
-    let created;
     try {
-      created = await create({
+      await create({
         branchId,
         rateBasis,
         vendorId: values.vendorId,
@@ -406,16 +404,6 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     } catch {
       // The mutation already toasted the error and createError shows below; keep the form as entered.
       return;
-    }
-    if (created.priceChanges.length > 0) {
-      toast.success(
-        created.priceChanges
-          .map(
-            (c) =>
-              `${c.productName}: vendor price ${formatRs(c.oldPurchasePrice)} → ${formatRs(c.newPurchasePrice)}`,
-          )
-          .join('\n'),
-      );
     }
     // Stay on the page for the next purchase, at the same branch.
     reset(freshFormValues());
