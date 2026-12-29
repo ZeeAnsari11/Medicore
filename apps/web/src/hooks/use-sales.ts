@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   Sale,
@@ -355,6 +356,21 @@ export function useMyPendingOrders(branchId: string | null) {
     refetchInterval: 30_000,
   });
   return { orders: query.data ?? [], isLoading: query.isLoading, error: query.error };
+}
+
+/** An order found already processed leaves every cached Pending Orders / Process Orders list at once, then the lists refetch. */
+export function useDropPendingOrder() {
+  const queryClient = useTenantQueryClient();
+  const rawClient = useQueryClient();
+  const tenantId = useTenantId();
+  return useCallback((saleId: string) => {
+    const base = tenantKey(tenantId, PENDING_ORDERS_KEY);
+    for (const [key, rows] of rawClient.getQueriesData<PendingOrderRow[]>({ queryKey: base })) {
+      if (!Array.isArray(rows)) continue;
+      rawClient.setQueryData(key, rows.filter((r) => r.id !== saleId));
+    }
+    queryClient.invalidateQueries({ queryKey: PENDING_ORDERS_KEY });
+  }, [queryClient, rawClient, tenantId]);
 }
 
 /** Save the lines of a pending order; Process Orders then shows the order as edited. */
