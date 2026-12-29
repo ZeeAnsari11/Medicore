@@ -21,7 +21,7 @@ import {
 } from '@medicore/ui';
 import { TopbarContent, useTopbarRoom } from '@/components/layout/topbar-slot';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import { useCustomerAdvance, useOrderBookers, useSales, useUpdatePendingOrder } from '@/hooks/use-sales';
+import { useCustomerAdvance, useDropPendingOrder, useOrderBookers, useSales, useUpdatePendingOrder } from '@/hooks/use-sales';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useCustomers } from '@/hooks/use-customers';
@@ -129,6 +129,7 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const { products } = useProducts({ branchId });
   const { create, isCreating, createError, update, isUpdating, updateError } = useSales(branchId);
   const { updateOrder, isUpdatingOrder, updateOrderError } = useUpdatePendingOrder(branchId);
+  const dropPendingOrder = useDropPendingOrder();
   const isEdit = !!editSale;
   // An order still waiting in Process Orders: its Order Booker edits it here, and it is saved as an order, not an invoice.
   const isPendingOrder = editSale?.status === SaleStatus.PENDING;
@@ -371,8 +372,12 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         goToSales();
       } catch (err) {
         // A 409 means a payment/return landed meanwhile; the hook already refreshed the invoice, so
-        // leave this screen for the list where it now shows as locked.
-        if (err instanceof ApiError && err.status === 409) goToSales();
+        // leave this screen for the list where it now shows as locked. A pending order that was confirmed meanwhile
+        // must not linger in Pending Orders, so it leaves the cached lists first.
+        if (err instanceof ApiError && err.status === 409) {
+          if (isPendingOrder) dropPendingOrder(editSale.id);
+          goToSales();
+        }
       }
       return;
     }
