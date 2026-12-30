@@ -28,7 +28,7 @@ import { useCustomers } from '@/hooks/use-customers';
 import { useLocations } from '@/hooks/use-locations';
 import { usePermissions } from '@/hooks/use-permissions';
 import { CityQuickCreateDialog, TerritoryQuickCreateDialog } from '../../customers/components/location-quick-create-dialogs';
-import { SUPPLY_MAX_DAYS, supplyLedgerPath, supplySummaryPath, useSupplyFilters } from '@/hooks/use-supply-reports';
+import { SUPPLY_MAX_DAYS, supplyLedgerPath, supplyProductSummaryPath, supplySummaryPath, useSupplyFilters } from '@/hooks/use-supply-reports';
 import { NO_CITY_FILTER, NO_TERRITORY_FILTER, territoriesOfCities } from '@medicore/shared-types';
 import type { SupplyReportQuery } from '@medicore/shared-types';
 
@@ -67,7 +67,7 @@ interface SupplyReportsDialogProps {
   canPickBookers: boolean;
 }
 
-/** Filters for the Supply Ledger and Supply Summary PDFs. */
+/** Filters for the Supply Ledger, Supply Summary and Product Summary PDFs. */
 export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId, canPickBranch, canPickBookers }: SupplyReportsDialogProps) {
   const { openPdf, isOpening } = useDocumentPdf();
   const [preset, setPreset] = useState<Preset>('today');
@@ -186,7 +186,7 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>Supply reports</DialogTitle>
           <DialogDescription>Printable sheets for the supply run: invoices with their lines, and a summary to collect against.</DialogDescription>
@@ -275,7 +275,11 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
           <Button variant="ghost" onClick={clear}>
             Clear filters
           </Button>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-nowrap gap-2 [&>button]:whitespace-nowrap">
+            <Button variant="outline" disabled={!!problem || isOpening} onClick={() => void openPdf(supplyProductSummaryPath(query))}>
+              <FileText className="mr-2 h-4 w-4" />
+              Product Summary
+            </Button>
             <Button variant="outline" disabled={!!problem || isOpening} onClick={() => void openPdf(supplySummaryPath(query))}>
               <FileText className="mr-2 h-4 w-4" />
               Supply Summary

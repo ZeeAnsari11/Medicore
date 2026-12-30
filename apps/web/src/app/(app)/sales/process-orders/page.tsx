@@ -37,7 +37,7 @@ import {
   useUpdateOrderPrices,
 } from '@/hooks/use-sales';
 import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/whole-amount';
-import { SaleStatus, dealerPriceFromCp } from '@medicore/shared-types';
+import { SaleStatus, dealerPriceFromCp, formatPacking } from '@medicore/shared-types';
 import type { Sale } from '@medicore/shared-types';
 
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the SSR page. */
@@ -97,7 +97,7 @@ function OrderLinesTable({
             <TableCell className="text-muted-foreground">{i + 1}</TableCell>
             <TableCell className="font-medium">{item.productName}</TableCell>
             {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
-            <TableCell className="whitespace-nowrap">{item.packing ?? '—'}</TableCell>
+            <TableCell className="whitespace-nowrap">{formatPacking(item.packing) || '—'}</TableCell>
             <TableCell className="whitespace-nowrap text-muted-foreground">
               {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
             </TableCell>

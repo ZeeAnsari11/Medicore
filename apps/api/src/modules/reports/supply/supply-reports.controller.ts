@@ -9,6 +9,7 @@ import { PermissionResolverService } from '../../roles/permission-resolver.servi
 import { SupplyReportQueryDto } from './supply-reports.dto';
 import { SupplyReportsService } from './supply-reports.service';
 import { buildSupplyLedgerPdf } from './supply-ledger-pdf';
+import { buildSupplyProductSummaryPdf } from './supply-product-summary-pdf';
 import { buildSupplySummaryPdf } from './supply-summary-pdf';
 
 /**
@@ -63,5 +64,18 @@ export class SupplyReportsController {
   async summaryPdf(@CurrentUser() user: AuthenticatedUser, @Query() q: SupplyReportQueryDto, @Res() res: Response) {
     const report = await this.service.summary(user.tenantId, resolveBranchScope(user, q.branchId), await this.ownBooker(user), q, user.username);
     this.pdf(res, buildSupplySummaryPdf(report, await this.service.logo(user.tenantId)), 'supply-summary.pdf');
+  }
+
+  @RequirePermission('sales:read')
+  @Get('supply-product-summary/preview')
+  async productSummaryPreview(@CurrentUser() user: AuthenticatedUser, @Query() q: SupplyReportQueryDto) {
+    return this.service.productSummary(user.tenantId, resolveBranchScope(user, q.branchId), await this.ownBooker(user), q, user.username);
+  }
+
+  @RequirePermission('sales:read')
+  @Get('supply-product-summary')
+  async productSummaryPdf(@CurrentUser() user: AuthenticatedUser, @Query() q: SupplyReportQueryDto, @Res() res: Response) {
+    const report = await this.service.productSummary(user.tenantId, resolveBranchScope(user, q.branchId), await this.ownBooker(user), q, user.username);
+    this.pdf(res, buildSupplyProductSummaryPdf(report, await this.service.logo(user.tenantId)), 'supply-product-summary.pdf');
   }
 }

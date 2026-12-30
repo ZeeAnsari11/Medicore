@@ -73,3 +73,14 @@ export function useProductBatches(productId: string | null, branchId: string | n
     error: query.error,
   };
 }
+
+/** Sellable units per product for the stock capsules in product pickers; sellers can read it without inventory access. */
+export function useStockCounts(branchId: string | null, enabled = true) {
+  const query = useTenantQuery({
+    queryKey: [...INVENTORY_QUERY_KEY, 'stock-counts', branchId],
+    queryFn: () => apiFetch<Array<{ productId: string; quantity: number }>>(`/inventory/stock-counts${branchId ? `?branchId=${branchId}` : ''}`),
+    staleTime: 60 * 1000,
+    enabled,
+  });
+  return { counts: query.data, isLoading: query.isLoading, error: query.error };
+}

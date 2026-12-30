@@ -8,7 +8,7 @@ import { Category, CategoryDocument } from '../categories/schemas/category.schem
 import { TenantScopedRepository } from '../../common/database/tenant-scoped.repository';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { ProductStatus, dealerPriceFromCp } from '@medicore/shared-types';
+import { ProductStatus, dealerPriceFromCp, formatPacking } from '@medicore/shared-types';
 import type { Product as ProductType } from '@medicore/shared-types';
 
 export interface ProductListFilters {
@@ -217,7 +217,7 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       category,
       barcode: obj.barcode,
       unit: obj.unit,
-      packing: obj.packing,
+      packing: obj.packing ? formatPacking(obj.packing) : obj.packing,
       description: obj.description,
       tp: obj.tp,
       cp: obj.cp,

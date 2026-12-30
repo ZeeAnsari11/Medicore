@@ -25,6 +25,14 @@ export class InventoryController {
     return this.batchesService.listRollup(user.tenantId, scope, search, { from, to });
   }
 
+  /** Sellable units per product (expired batches left out), for the stock capsules in product pickers; open to sellers too. */
+  @RequirePermission('inventory:read', 'sales:create')
+  @Get('stock-counts')
+  async stockCounts(@CurrentUser() user: AuthenticatedUser, @Query('branchId') branchId?: string) {
+    const rollup = await this.batchesService.listRollup(user.tenantId, resolveBranchScope(user, branchId), undefined, {});
+    return rollup.map((r) => ({ productId: r.productId, quantity: r.totalQuantity - (r.expiredQuantity ?? 0) }));
+  }
+
   @RequirePermission('inventory:read')
   @Get('expiring')
   async listExpiring(

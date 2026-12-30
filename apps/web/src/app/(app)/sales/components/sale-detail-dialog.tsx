@@ -30,7 +30,7 @@ import { useSales, useSale, useSalePayments, useOrderBookers, useReassignOrderBo
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
-import { PaymentMethod, PaymentStatus, ReturnStatus } from '@medicore/shared-types';
+import { PaymentMethod, PaymentStatus, ReturnStatus, formatPacking } from '@medicore/shared-types';
 import type { Sale, SaleReturn } from '@medicore/shared-types';
 import { ReturnTable } from '@/components/returns/return-table';
 import { ReturnSummary } from '@/components/returns/return-summary';
@@ -320,7 +320,7 @@ export function SaleDetailDialog({ open, onOpenChange, sale: initialSale, branch
                       {item.fromChallan && <Badge variant="secondary" className="ml-2" title="From a delivery challan">DC</Badge>}
                     </TableCell>
                     {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
-                    {showPacking && <TableCell className="whitespace-nowrap">{item.packing ?? ''}</TableCell>}
+                    {showPacking && <TableCell className="whitespace-nowrap">{formatPacking(item.packing)}</TableCell>}
                     <TableCell className="whitespace-nowrap text-muted-foreground">
                       {item.batchAllocations
                         .map((a) =>

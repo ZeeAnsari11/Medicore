@@ -190,3 +190,38 @@ export interface SupplySummaryReport {
   /** A customer served by two bookers counts once, so this can be less than the sum of the booker totals. */
   grand: { previous: number; net: number; total: number; received?: number };
 }
+
+/** One invoice line of a product on the Product Summary (one row per batch). */
+export interface SupplyProductRow {
+  saleId: string;
+  invoiceNumber: string;
+  /** ISO date of the sale. */
+  saleDate: string;
+  customerName: string;
+  batchNumber?: string;
+  quantity: number;
+  bonus: number;
+  rate: number;
+  gross: number;
+  discount: number;
+  /** Withholding tax (the line's tax percent). */
+  wht: number;
+  /** Net value of the line (after discount and tax). */
+  net: number;
+}
+
+/** One sold product with every invoice line it appears on. */
+export interface SupplyProductSection {
+  productName: string;
+  packing?: string;
+  rows: SupplyProductRow[];
+  totals: { quantity: number; bonus: number; gross: number; discount: number; wht: number; net: number };
+}
+
+/** `GET /reports/supply-product-summary`: every product sold in the period, with its invoices; same filters as the other sheets. */
+export interface SupplyProductSummaryReport {
+  header: SupplyReportHeader;
+  /** Products A-Z. */
+  products: SupplyProductSection[];
+  grand: { quantity: number; bonus: number; gross: number; discount: number; wht: number; net: number };
+}

@@ -1,5 +1,6 @@
 import { IsMongoId, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { formatPacking } from '@medicore/shared-types';
 import { toPrice, toMoney } from '../../../common/money/whole-amount';
 
 export class CreateProductDto {
@@ -32,6 +33,7 @@ export class CreateProductDto {
 
   @IsString()
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? formatPacking(value) : value))
   packing?: string;
 
   @IsString()

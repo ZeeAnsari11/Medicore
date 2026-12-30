@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { JournalEntrySourceType, JournalEntryStatus, NO_CITY_FILTER, NO_TERRITORY_FILTER } from '@medicore/shared-types';
+import { JournalEntrySourceType, JournalEntryStatus, NO_CITY_FILTER, NO_TERRITORY_FILTER, formatPacking } from '@medicore/shared-types';
 import type {
   SupplyLedgerBooker,
   SupplyLedgerCity,
@@ -10,6 +10,8 @@ import type {
   SupplyLedgerReport,
   SupplyReportAppliedFilters,
   SupplyReportFilters,
+  SupplyProductSection,
+  SupplyProductSummaryReport,
   SupplyReportHeader,
   SupplySummaryReport,
 } from '@medicore/shared-types';
@@ -21,6 +23,7 @@ import { Branch, BranchDocument } from '../../branches/schemas/branch.schema';
 import { Manufacturer, ManufacturerDocument } from '../../manufacturers/schemas/manufacturer.schema';
 import { Account, AccountDocument } from '../../accounting/schemas/account.schema';
 import { JournalEntry, JournalEntryDocument, LEDGER_VISIBLE_STATUSES } from '../../accounting/schemas/journal-entry.schema';
+import { roundWhole } from '../../../common/money/whole-amount';
 import { TenantsService } from '../../tenants/tenants.service';
 import { datePeriod, spanOfSales, spanRange } from './supply-range';
 import { placeFilter } from './supply-places';
@@ -40,11 +43,32 @@ const byCityName = (a: string, b: string) => (a === NO_CITY ? 1 : b === NO_CITY 
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/**
+ * Every amount on a line in whole rupees, like the invoice total they belong to (and the Supply Summary): rate, gross,
+ * discount and tax are rounded, each net is rounded too, and the rounding difference goes on the last line that
+ * carries an amount so the nets add up to `total`.
+ */
+function wholeLineNets(lines: SupplyLedgerLine[], total: number): void {
+  let last = -1;
+  lines.forEach((l, i) => {
+    l.rate = roundWhole(l.rate);
+    l.gross = roundWhole(l.gross);
+    l.discount = roundWhole(l.discount);
+    l.saleTax = roundWhole(l.saleTax);
+    l.net = roundWhole(l.net);
+    if (l.net !== 0 || l.gross !== 0) last = i;
+  });
+  if (last < 0) return;
+  const rest = lines.reduce((t, l, i) => (i === last ? t : t + l.net), 0);
+  lines[last].net = total - rest;
+}
+
 /** Everything both sheets are built from; one invoice with its customer, lines and previous balance. */
 interface SupplyInvoice {
   saleId: string;
   invoiceNumber: string;
   invoiceSeq: number;
+  saleDate: string;
   orderBookerId: string;
   orderBookerName: string;
   customerId?: string;
@@ -171,6 +195,58 @@ export class SupplyReportsService {
     return { header, cities, bookers, grand };
   }
 
+  /** Every product sold under the same filters, each with the invoice lines it was sold on. */
+  async productSummary(
+    tenantId: string,
+    branchId: string | null,
+    ownBookerId: string | null,
+    q: SupplyReportQueryDto,
+    printedBy: string,
+  ): Promise<SupplyProductSummaryReport> {
+    const { invoices, header } = await this.collect(tenantId, branchId, ownBookerId, q, printedBy);
+    const byProduct = new Map<string, SupplyProductSection>();
+    for (const inv of invoices) {
+      for (const l of inv.lines) {
+        const key = `${l.productName}\u0000${l.packing ?? ''}`;
+        let section = byProduct.get(key);
+        if (!section) {
+          section = { productName: l.productName, packing: l.packing, rows: [], totals: { quantity: 0, bonus: 0, gross: 0, discount: 0, wht: 0, net: 0 } };
+          byProduct.set(key, section);
+        }
+        section.rows.push({
+          saleId: inv.saleId,
+          invoiceNumber: inv.invoiceNumber,
+          saleDate: inv.saleDate,
+          customerName: inv.customerName,
+          batchNumber: l.batchNumber,
+          quantity: l.quantity,
+          bonus: l.bonus,
+          rate: l.rate,
+          gross: l.gross,
+          discount: l.discount,
+          wht: l.saleTax,
+          net: l.net,
+        });
+        section.totals.quantity += l.quantity;
+        section.totals.bonus += l.bonus;
+        section.totals.gross = round2(section.totals.gross + l.gross);
+        section.totals.discount = round2(section.totals.discount + l.discount);
+        section.totals.wht = round2(section.totals.wht + l.saleTax);
+        section.totals.net = round2(section.totals.net + l.net);
+      }
+    }
+    const products = [...byProduct.values()].sort((a, b) => a.productName.localeCompare(b.productName));
+    const grand = {
+      quantity: products.reduce((t, p) => t + p.totals.quantity, 0),
+      bonus: products.reduce((t, p) => t + p.totals.bonus, 0),
+      gross: round2(products.reduce((t, p) => t + p.totals.gross, 0)),
+      discount: round2(products.reduce((t, p) => t + p.totals.discount, 0)),
+      wht: round2(products.reduce((t, p) => t + p.totals.wht, 0)),
+      net: round2(products.reduce((t, p) => t + p.totals.net, 0)),
+    };
+    return { header, products, grand };
+  }
+
   /** The filters that were set, by name (one small lookup for the picked customers). */
   private async appliedFilters(
     tenantOid: Types.ObjectId,
@@ -267,7 +343,7 @@ export class SupplyReportsService {
         : [],
     ]);
     const customerOf = new Map(customers.map((c): [string, (typeof customers)[number]] => [String(c._id), c]));
-    const packingOf = new Map(products.map((p): [string, string | undefined] => [String(p._id), p.packing]));
+    const packingOf = new Map(products.map((p): [string, string | undefined] => [String(p._id), formatPacking(p.packing) || undefined]));
     // A manufacturer pick keeps just those products' lines; an invoice left with none drops off the sheet.
     const allowedManufacturers = q.manufacturerIds?.length ? new Set(q.manufacturerIds) : undefined;
     const manufacturerOf = new Map(products.map((p): [string, string | undefined] => [String(p._id), p.manufacturerId ? String(p.manufacturerId) : undefined]));
@@ -329,10 +405,15 @@ export class SupplyReportsService {
           bonusLeft.delete(b.batchId);
         }
       }
+      // Whole rupees like the invoice grand total: a manufacturer pick rounds just the lines that are listed.
+      const net = allowedManufacturers ? roundWhole(lines.reduce((t, l) => t + l.net, 0)) : s.grandTotal;
+      const rawNet = lines.reduce((t, l) => t + l.net, 0);
+      wholeLineNets(lines, net);
       return {
         saleId: String(s._id),
         invoiceNumber: s.invoiceNumber!,
         invoiceSeq: Number(s.invoiceNumber),
+        saleDate: new Date(s.saleDate).toISOString(),
         orderBookerId: String(s.orderBookerId),
         orderBookerName: s.orderBookerName,
         customerId: s.customerId,
@@ -343,12 +424,12 @@ export class SupplyReportsService {
         phone: c?.phone || undefined,
         lines,
         // With a manufacturer pick the invoice is only what is listed; otherwise the real invoice total.
-        net: allowedManufacturers ? round2(lines.reduce((t, l) => t + l.net, 0)) : round2(s.grandTotal),
+        net,
         walkIn: c?.isWalkIn || undefined,
         previous: c?.isWalkIn ? 0 : round2(previousOf.get(String(s._id)) ?? 0),
         received: round2(
           (s.advanceApplied ?? 0) *
-            (allowedManufacturers && s.grandTotal > 0 ? lines.reduce((t, l) => t + l.net, 0) / s.grandTotal : 1),
+            (allowedManufacturers && s.grandTotal > 0 ? rawNet / s.grandTotal : 1),
         ),
       };
     })

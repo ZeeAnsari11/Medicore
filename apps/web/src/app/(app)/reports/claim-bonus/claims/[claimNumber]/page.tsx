@@ -1,5 +1,6 @@
 'use client';
 
+import { formatPacking } from '@medicore/shared-types';
 import { useParams } from 'next/navigation';
 import { Download } from 'lucide-react';
 import { ColumnsMenu } from '@/components/layout/columns-menu';
@@ -31,7 +32,7 @@ const COLS: Col[] = [
   { key: 'invoice', label: 'Invoice #', cell: (i) => i.invoiceNumber },
   { key: 'customer', label: 'Customer', cell: (i) => i.customerName ?? 'Walk-in' },
   { key: 'product', label: 'Product', cell: (i) => i.productName, cellClass: 'font-medium' },
-  { key: 'packing', label: 'Packing', cell: (i) => i.packing ?? '—' },
+  { key: 'packing', label: 'Packing', cell: (i) => formatPacking(i.packing) || '—' },
   { key: 'batch', label: 'Batch #', cell: (i) => i.batchNumber, cellClass: 'text-muted-foreground' },
   { key: 'expiry', label: 'Expiry', cell: (i) => (i.expiry ? fmtDate(i.expiry) : '—'), cellClass: 'whitespace-nowrap' },
   { key: 'qty', label: 'Bonus qty', right: true, cell: (i) => i.quantity, cellClass: 'font-medium' },

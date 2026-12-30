@@ -17,6 +17,8 @@ export interface ComboboxOption {
   detail?: string;
   /** Secondary text shown beside the label (e.g. a product's generic name); searchable when `hintSearchLabel` is on. */
   hint?: string;
+  /** A small count capsule after the label (e.g. a product's stock): green when above 0, red at 0 or below. */
+  badge?: number;
 }
 
 export interface ComboboxWithCreateProps {
@@ -206,13 +208,27 @@ export function ComboboxWithCreate({
               onMouseMove={() => index !== activeIndex && setActiveIndex(index)}
               className={cn(
                 'flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none data-[active=true]:bg-accent data-[active=true]:text-accent-foreground',
+                // Rows with a stock capsule are lined up and separated, like the Products list.
+                option.badge !== undefined && 'items-center rounded-none border-b border-border/60 py-0.5',
               )}
             >
               <Check className={cn('mt-0.5 size-4 shrink-0', option.value === value ? 'opacity-100' : 'opacity-0')} />
               <span className={cn('min-w-0 flex-1 break-words', option.place ? 'font-medium' : 'truncate')}>
                 {option.label}
-                {option.detail && <span className="ml-2 text-xs text-muted-foreground">{option.detail}</span>}
+                {option.detail && <span className="ml-2 text-xs font-bold text-muted-foreground">{option.detail}</span>}
               </span>
+              {option.badge !== undefined && (
+                <span
+                  className={cn(
+                    'ml-2 inline-flex min-w-7 shrink-0 items-center justify-center self-center rounded-full px-2.5 py-0 text-xs font-semibold leading-5',
+                    option.badge > 0
+                      ? 'bg-[#ECFDF3] text-[#067647] dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'bg-[#FEF3F2] text-[#B42318] dark:bg-red-500/15 dark:text-red-300',
+                  )}
+                >
+                  {option.badge}
+                </span>
+              )}
               {option.place && <PlaceChip className="ml-2 max-w-[45%] shrink-0 self-start">{option.place}</PlaceChip>}
               {option.hint && <span className="ml-2 max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{option.hint}</span>}
             </button>

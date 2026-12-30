@@ -22,6 +22,7 @@ function params(q: SupplyReportQuery): string {
 
 export const supplyLedgerPath = (q: SupplyReportQuery) => `/reports/supply-ledger?${params(q)}`;
 export const supplySummaryPath = (q: SupplyReportQuery) => `/reports/supply-summary?${params(q)}`;
+export const supplyProductSummaryPath = (q: SupplyReportQuery) => `/reports/supply-product-summary?${params(q)}`;
 
 /** Distinct customer cities and territories for the filter pickers. */
 export function useSupplyFilters(branchId: string | null, enabled = true) {

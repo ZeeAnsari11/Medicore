@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@medicore/ui';
-import { useProductBatches } from '@/hooks/use-inventory';
+import { useProductBatches, useStockCounts } from '@/hooks/use-inventory';
 import { useLastSalePrices } from '@/hooks/use-sales';
 import { usePermissions } from '@/hooks/use-permissions';
 import { LastPriceHint } from '@/components/last-price-hint';
@@ -35,7 +35,7 @@ import {
 } from './sale-line-utils';
 import { useBranches } from '@/hooks/use-branches';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
-import { dealerPriceFromCp } from '@medicore/shared-types';
+import { dealerPriceFromCp, formatPacking } from '@medicore/shared-types';
 
 export interface EntryDraft {
   productId: string;
@@ -119,6 +119,15 @@ export function SaleEntryRow({
   useEffect(() => setSearchSlot(document.getElementById('sale-product-search')), []);
 
   const product = products.find((p) => p.id === draft.productId);
+  // In-stock count beside each product in the list (expired batches left out); products with no batches are at 0.
+  // Without stock access (or while loading) the capsule is simply left off.
+  const { counts, isLoading: stockLoading, error: stockError } = useStockCounts(branchId);
+  const stockOf = useMemo(() => new Map((counts ?? []).map((r) => [r.productId, r.quantity])), [counts]);
+  const stockKnown = !stockLoading && !stockError && counts !== undefined;
+  const productOptions = useMemo(
+    () => products.map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName, badge: stockKnown ? Math.max(stockOf.get(p.id) ?? 0, 0) : undefined })),
+    [products, stockOf, stockKnown],
+  );
   const { has, isAdmin } = usePermissions();
   const canViewPrices = has('sales:view_prices');
   const { batches, isLoading: batchesLoading } = useProductBatches(draft.productId || null, branchId);
@@ -298,7 +307,7 @@ export function SaleEntryRow({
                       // The effect above moves focus on; don't let the popover hand it back to the trigger.
                       if (focusBatchPending.current) e.preventDefault();
                     }}
-                    options={products.map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName }))}
+                    options={productOptions}
                     hintSearchLabel="Search by generic name"
                     placeholder="Search product by name, barcode or generic"
                     onCreateNew={() => setProductDialogOpen(true)}
@@ -313,7 +322,7 @@ export function SaleEntryRow({
                   <div className="min-w-0">
                     <p className="truncate text-[17px] font-bold leading-tight">
                       {product.name}
-                      {product.packing && <span className="text-[13px] font-medium text-muted-foreground"> · {product.packing}</span>}
+                      {product.packing && <span className="text-[13px] font-medium text-muted-foreground"> · {formatPacking(product.packing)}</span>}
                     </p>
                     {product.genericName && <p className="mt-0.5 text-[12.5px] text-muted-foreground">Generic: {product.genericName}</p>}
                     {canViewPrices && (
@@ -352,7 +361,7 @@ export function SaleEntryRow({
               // The effect above moves focus on; don't let the popover hand it back to the trigger.
               if (focusBatchPending.current) e.preventDefault();
             }}
-            options={products.map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName }))}
+            options={productOptions}
             hintSearchLabel="Search by generic name"
             placeholder="Search product"
             onCreateNew={() => setProductDialogOpen(true)}
@@ -375,7 +384,7 @@ export function SaleEntryRow({
             readOnly
             tabIndex={-1}
             className="h-9 cursor-default bg-muted/50 text-sm"
-            value={product?.packing ?? ''}
+            value={formatPacking(product?.packing)}
             placeholder="—"
           />
         </div>

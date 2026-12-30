@@ -1,5 +1,6 @@
 'use client';
 
+import { formatPacking } from '@medicore/shared-types';
 import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/page-header';
@@ -85,7 +86,7 @@ const COLS: Col[] = [
   { key: 'invoice', label: 'Invoice #', cell: (r) => r.invoiceNumber },
   { key: 'customer', label: 'Customer', cell: (r) => r.customerName ?? 'Walk-in' },
   { key: 'product', label: 'Product', cell: (r) => r.productName, cellClass: 'font-medium' },
-  { key: 'packing', label: 'Packing', cell: (r) => r.packing ?? '—' },
+  { key: 'packing', label: 'Packing', cell: (r) => formatPacking(r.packing) || '—' },
   { key: 'batch', label: 'Batch #', cell: (r) => r.batchNumber, cellClass: 'text-muted-foreground' },
   { key: 'expiry', label: 'Expiry', cell: (r) => (r.expiry ? fmtDate(r.expiry) : '—'), cellClass: 'whitespace-nowrap' },
   { key: 'given', label: 'Bonus given', right: true, cell: (r) => r.given },

@@ -198,6 +198,9 @@ export type {
   SupplySummaryBooker,
   SupplySummaryCity,
   SupplySummaryReport,
+  SupplyProductRow,
+  SupplyProductSection,
+  SupplyProductSummaryReport,
 } from './supply-report';
 export type {
   FundsAccount,
@@ -213,6 +216,7 @@ export type {
   CreateLenderPaymentRequest,
 } from './loan';
 export type { AssetSource, FixedAsset, CreateFixedAssetRequest, DisposeFixedAssetRequest } from './fixed-asset';
+export { formatPacking } from './packing';
 export { NO_CITY_FILTER, NO_TERRITORY_FILTER, territoriesOfCities } from './supply-report';
 export type {
   ClaimBonusStatus,

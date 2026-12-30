@@ -29,7 +29,7 @@ import {
 import { usePurchases, usePurchase, usePurchasePayments } from '@/hooks/use-purchases';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
-import { PaymentMethod, PaymentStatus, PurchaseStatus, ReturnStatus } from '@medicore/shared-types';
+import { PaymentMethod, PaymentStatus, PurchaseStatus, ReturnStatus, formatPacking } from '@medicore/shared-types';
 import { ReturnTable } from '@/components/returns/return-table';
 import { ReturnSummary } from '@/components/returns/return-summary';
 import { useReturnMode } from '@/components/returns/use-return-mode';
@@ -210,7 +210,7 @@ export function PurchaseDetailDialog({
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                     <TableCell className="font-medium">{item.productName ?? item.productId}</TableCell>
                     {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
-                    {showPacking && <TableCell className="whitespace-nowrap">{item.packing ?? ''}</TableCell>}
+                    {showPacking && <TableCell className="whitespace-nowrap">{formatPacking(item.packing)}</TableCell>}
                     <TableCell className="whitespace-nowrap text-muted-foreground">{item.batchNumber}</TableCell>
                     <TableCell className="whitespace-nowrap">{new Date(item.expiryDate).toLocaleDateString('en-GB')}</TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>

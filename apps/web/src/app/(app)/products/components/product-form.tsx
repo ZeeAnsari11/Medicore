@@ -13,7 +13,7 @@ import { useVendors } from '@/hooks/use-vendors';
 import { VendorDialog } from '../../vendors/components/vendor-dialog';
 import { ManufacturerDialog } from '../../manufacturers/components/manufacturer-dialog';
 import { CategoryQuickCreateDialog } from './category-quick-create-dialog';
-import { DEALER_PRICE_PERCENT, dealerPriceFromCp } from '@medicore/shared-types';
+import { DEALER_PRICE_PERCENT, dealerPriceFromCp, formatPacking } from '@medicore/shared-types';
 import type { Product } from '@medicore/shared-types';
 import { moneyAmount, priceAmount } from '@/lib/whole-amount';
 import { DraftNotice } from '@/components/layout/draft-notice';
@@ -91,7 +91,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
       manufacturerId: product?.manufacturerId ?? '',
       categoryId: product?.categoryId ?? '',
       barcode: product?.barcode ?? '',
-      unit: product?.unit ?? '',
+      unit: product?.unit ?? '1',
       packing: product?.packing ?? '',
       description: product?.description ?? '',
       tp: product?.tp,
@@ -110,7 +110,7 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
     'product',
     !product,
     watch(),
-    (saved) => reset({ ...saved, branchId: getValues('branchId') }),
+    (saved) => reset({ ...saved, unit: saved.unit || '1', branchId: getValues('branchId') }),
     (v) => !(v.name ?? '').trim() && !(v.genericName ?? '').trim() && !(v.barcode ?? '').trim() && !(v.packing ?? '').trim() && !(v.description ?? '').trim(),
   );
 
@@ -268,7 +268,25 @@ export function ProductForm({ formId, product, showVendor, lockedBranchId, onSub
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="packing">Packing</Label>
-            <Input id="packing" placeholder="12's" {...register('packing')} />
+            <Input
+              id="packing"
+              placeholder="12's"
+              {...register('packing', {
+                // The 's is always there: typing 12 shows 12's with the caret before the 's; "12, 15" becomes 12's 15's.
+                onChange: (e) => {
+                  const el = e.target as HTMLInputElement;
+                  const typed = el.value.replace(/['’]s/gi, '');
+                  const trailingSeparator = /[\s,]$/.test(typed);
+                  const tokens = typed.split(/[\s,]+/).filter(Boolean);
+                  const text = tokens.map((t) => (/^\d+$/.test(t) ? `${t}'s` : t)).join(' ') + (trailingSeparator && tokens.length ? ' ' : '');
+                  el.value = text;
+                  const caret = !trailingSeparator && /^\d+$/.test(tokens[tokens.length - 1] ?? '') ? text.length - 2 : text.length;
+                  el.setSelectionRange(caret, caret);
+                  setValue('packing', text);
+                },
+                onBlur: (e) => setValue('packing', formatPacking(e.target.value)),
+              })}
+            />
           </div>
         </div>
 
