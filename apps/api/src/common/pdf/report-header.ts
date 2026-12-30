@@ -20,6 +20,8 @@ export interface ReportHeaderSpec {
   date?: string;
   /** Third right-hand line, e.g. the party's city. */
   rightLine?: string;
+  /** Closes the header right under its lines instead of leaving room for a second one on the left. */
+  tight?: boolean;
   /** The branch's logo (JPEG/PNG bytes), drawn top-left; the business name and title stay centred between it and the margin. */
   logo?: Buffer;
 }
@@ -94,7 +96,7 @@ export function drawReportHeader(doc: PDFKit.PDFDocument, spec: ReportHeaderSpec
   doc.text(spec.date ? headerDate(spec.date) : dateRangeText(spec.dateRange), x + w / 2 + 6, blockTop, { width: half, align: 'right', lineBreak: false });
   if (spec.rightLine) doc.text(fitText(doc, spec.rightLine, half), x + w / 2 + 6, blockTop + LINE, { width: half, align: 'right', lineBreak: false });
 
-  const ruleY = blockTop + Math.max(2, leftLines.length) * LINE + 2;
+  const ruleY = blockTop + Math.max(spec.tight && !spec.rightLine ? 1 : 2, leftLines.length) * LINE + 2;
   doc.moveTo(x, ruleY).lineTo(x + w, ruleY).strokeColor(pdfAccent()).lineWidth(2).stroke();
   doc.fillColor('#000').strokeColor('#000').lineWidth(1);
   doc.x = x;

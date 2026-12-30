@@ -209,6 +209,9 @@ export class DocumentPdfService {
         ly += 12;
       }
 
+      // The title sits at the very top, centred between the logo and the business name.
+      doc.font('Helvetica').fontSize(12).text(spec.documentTypeLabel, 50, top + 4, { width: 495, align: 'center', lineBreak: false });
+
       // Right: the business, then this document.
       let ry = top;
       doc.fontSize(17).text(fitText(doc, spec.companyName, half), rightX, ry, { width: half, align: 'right', lineBreak: false });
@@ -236,10 +239,8 @@ export class DocumentPdfService {
         ry += 11;
       }
 
-      // The title closes the header, then the rule separates it from the table.
-      const titleY = Math.max(ly, ry) + 2;
-      doc.fontSize(12).text(spec.documentTypeLabel, 50, titleY, { width: 495, align: 'center' });
-      const ruleY = titleY + 17;
+      // The rule separates the header from the table, right under the party and document details.
+      const ruleY = Math.max(ly, ry) + 2;
       doc.moveTo(50, ruleY).lineTo(545, ruleY).strokeColor(pdfAccent()).lineWidth(1.5).stroke();
       doc.strokeColor('#000').lineWidth(1);
       doc.fontSize(9);

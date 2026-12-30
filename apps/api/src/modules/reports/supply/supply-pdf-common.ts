@@ -47,6 +47,7 @@ export function letterhead(doc: PDFKit.PDFDocument, h: SupplyReportHeader, title
     title,
     left: [h.branchName],
     dateRange: { from: h.from, to: h.to },
+    tight: true,
   });
 }
 

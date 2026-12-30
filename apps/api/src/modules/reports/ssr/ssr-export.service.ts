@@ -16,6 +16,7 @@ import { TenantsService } from '../../tenants/tenants.service';
 import type { SsrExportQueryDto, SsrQueryDto } from './ssr.dto';
 import type { SsrResult, SsrRow } from './ssr.service';
 import { moneyAmount } from '../../../common/money/whole-amount';
+import { buildSsrProductSummaryPdf, type ProductSummarySection } from './ssr-product-summary-pdf';
 
 interface Column {
   key: string;
@@ -211,6 +212,28 @@ export class SsrExportService {
   /**
    * "Sale & Stock Report (Regular)": landscape A4, shared report header, one block per manufacturer with a product line each, column heads repeated per page.
    */
+  /** The Product Summary PDF: the picked products, each with the invoices it was sold on. */
+  async sendProductSummaryPdf(res: Response, tenantId: string, branchId: string | null, dto: SsrQueryDto, products: ProductSummarySection[], printedBy?: string) {
+    const [tenant, branch] = await Promise.all([
+      this.tenantsService.findById(tenantId),
+      branchId ? this.branchModel.findOne({ _id: new Types.ObjectId(branchId), tenantId: new Types.ObjectId(tenantId) }).select('name address') : null,
+    ]);
+    const doc = buildSsrProductSummaryPdf({
+      businessName: tenant?.name ?? 'Medicore',
+      businessAddress: branch?.address || undefined,
+      branchName: branch?.name,
+      from: dto.from,
+      to: dto.to,
+      preparedBy: printedBy,
+      logo: tenant?.logoImage ?? undefined,
+      products,
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="product-summary-${dto.from}_${dto.to}.pdf"`);
+    doc.pipe(res);
+    doc.end();
+  }
+
   async sendStockPdf(res: Response, tenantId: string, branchId: string | null, dto: SsrExportQueryDto, result: SsrResult, printedBy?: string) {
     const tenantOid = new Types.ObjectId(tenantId);
     const [tenant, branch, summary] = await Promise.all([

@@ -153,3 +153,19 @@ export function useSsrExport() {
     }
   };
 }
+
+/** The Product Summary PDF of the ticked products (all sold ones when none are); opens in a tab opened before the await. */
+export function useSsrProductSummary() {
+  return async (params: Record<string, string | undefined>) => {
+    const tab = window.open('', '_blank');
+    try {
+      const blob = await apiFetchBlob(`/reports/ssr/product-summary?${ssrQuery(params)}`);
+      const url = URL.createObjectURL(blob);
+      if (tab) tab.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      tab?.close();
+      toast.error(err instanceof ApiError ? err.message : 'Product Summary failed');
+    }
+  };
+}

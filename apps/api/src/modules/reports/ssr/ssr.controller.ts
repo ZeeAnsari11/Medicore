@@ -46,6 +46,25 @@ export class SsrController {
     await this.exportService.send(res, user.tenantId, scope, query, result, query.format);
   }
 
+  /** Product Summary PDF: the ticked products (all sold ones when none are) with the invoices each was sold on. */
+  @RequirePermission('ssr:export')
+  @Get('product-summary')
+  async productSummary(@CurrentUser() user: AuthenticatedUser, @Query() query: SsrQueryDto, @Res() res: Response) {
+    const scope = resolveBranchScope(user, query.branchId);
+    const result = await this.ssrService.report(user.tenantId, scope, { ...query, view: 'product', search: undefined }, await this.canViewCost(user), {
+      unpaged: true,
+    });
+    const rows = result.rows.filter((r) => r.unitsSold > 0 || r.unitsReturned > 0).slice(0, 200);
+    // A few products at a time: each one is its own handful of queries.
+    const products: Array<{ label: string; pack?: string; invoices: Awaited<ReturnType<SsrService['productInvoices']>> }> = [];
+    for (let i = 0; i < rows.length; i += 10) {
+      products.push(
+        ...(await Promise.all(rows.slice(i, i + 10).map(async (r) => ({ label: r.label, pack: r.pack, invoices: await this.ssrService.productInvoices(user.tenantId, scope, r.key, query) })))),
+      );
+    }
+    await this.exportService.sendProductSummaryPdf(res, user.tenantId, scope, query, products, user.username);
+  }
+
   @RequirePermission('ssr:read')
   @Get('product/:id/invoices')
   async productInvoices(

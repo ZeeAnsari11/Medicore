@@ -7,6 +7,7 @@ import { PageAccessGuard } from '@/components/layout/page-access-guard';
 import {
   Alert,
   Button,
+  Checkbox,
   Input,
   FilterPanel,
 } from '@medicore/ui';
@@ -14,7 +15,7 @@ import { useUrlState } from '@/hooks/use-url-state';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
 import { BranchFilter } from '@/components/branch-filter';
-import { useSsr, useSsrExport, type SsrView } from '@/hooks/use-ssr';
+import { useSsr, useSsrExport, useSsrProductSummary, type SsrView } from '@/hooks/use-ssr';
 import { UserFilter } from '@/components/ssr/user-filter';
 import { SsrTable, ssrColumnKeys } from '@/components/ssr/ssr-table';
 import { SsrDrilldown } from '@/components/ssr/ssr-drilldown';
@@ -76,6 +77,7 @@ function SsrContent() {
   const url = useUrlState();
   const { has } = usePermissions();
   const exportSsr = useSsrExport();
+  const downloadProductSummary = useSsrProductSummary();
   const branchFilter = useBranchFilter(url.get('branch'));
 
   const def = PRESETS[4].range();
@@ -108,7 +110,12 @@ function SsrContent() {
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   // Ticked rows of the current view; the export carries only these (none ticked: everything).
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  useEffect(() => setSelected(new Set()), [view]);
+  // Product view only: Download PDF then gives the Product Summary (invoices per product) of the ticked products.
+  const [productSummary, setProductSummary] = useState(false);
+  useEffect(() => {
+    setSelected(new Set());
+    setProductSummary(false);
+  }, [view]);
   const [drill, setDrill] = useState<{ id: string; label: string } | null>(null);
 
   // Exports include only the columns still ticked in the Columns menu.
@@ -133,7 +140,7 @@ function SsrContent() {
           has('ssr:export') && (
             <>
               <Button variant="outline" onClick={() => window.print()}>Print</Button>
-              <Button variant="outline" disabled={!report || rangeInvalid} onClick={() => exportSsr(exportParams, 'pdf', `ssr-${from}-to-${to}`)}>Download PDF</Button>
+              <Button variant="outline" disabled={!report || rangeInvalid} onClick={() => (view === 'product' && productSummary ? downloadProductSummary({ ...filters, rowKeys: exportParams.rowKeys }) : exportSsr(exportParams, 'pdf', `ssr-${from}-to-${to}`))}>{view === 'product' && productSummary ? 'Download Product Summary' : 'Download PDF'}</Button>
               <Button disabled={!report || rangeInvalid} onClick={() => exportSsr(exportParams, 'csv', `ssr-${from}-to-${to}`)}>Export CSV</Button>
             </>
           )
@@ -209,6 +216,16 @@ function SsrContent() {
               </Button>
             ))}
           </div>
+
+          {view === 'product' && has('ssr:export') && (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={productSummary} onCheckedChange={(c) => setProductSummary(c === true)} aria-label="Product Summary" />
+              Product Summary
+              <span className="text-xs text-muted-foreground">
+                {productSummary ? (selected.size > 0 ? `Download PDF gives the invoices of the ${selected.size} ticked product${selected.size === 1 ? '' : 's'}.` : 'Tick products in the list, or download for every product sold.') : 'Tick to get invoices per product instead of the SSR sheet.'}
+              </span>
+            </label>
+          )}
 
           {/* Always rendered, even with no rows, so the search box stays to be edited or cleared. */}
           <SsrTable
