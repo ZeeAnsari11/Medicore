@@ -10,6 +10,7 @@ import {
 } from '../platform/schemas/impersonation-log.schema';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { PinService } from './pin.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { UsersModule } from '../users/users.module';
 import { RolesModule } from '../roles/roles.module';
@@ -37,7 +38,7 @@ import { TenantsModule } from '../tenants/tenants.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, PinService, JwtStrategy],
   exports: [AuthService],
 })
 export class AuthModule {}

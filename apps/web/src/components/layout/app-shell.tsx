@@ -13,6 +13,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { usePrefetchLists } from '@/hooks/use-prefetch-lists';
 import { useRealtimeInvalidation } from '@/hooks/use-realtime';
 import { Lock } from 'lucide-react';
+import { PinLockProvider } from './pin-lock';
 
 /**
  * Alt+N (and Ctrl/Cmd+N where the browser lets a page have it) presses the page's "+ New ..." button: New Sale, New Purchase,
@@ -100,6 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <PinLockProvider>
     <TopbarSlotProvider>
       {/* The Dashboard runs its own stream (for its Live indicator), so a second one is not opened there. */}
       {!pathname.startsWith('/dashboard') && <LiveSync />}
@@ -134,5 +136,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     </TopbarSlotProvider>
+    </PinLockProvider>
   );
 }

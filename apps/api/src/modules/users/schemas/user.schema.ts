@@ -58,6 +58,14 @@ export class User {
   @Prop({ type: Types.ObjectId, ref: 'Branch' })
   branchId?: Types.ObjectId;
 
+  /** The lock PIN (a salted PBKDF2 hash, shared by the web app and the PWA). Never selected unless asked for. */
+  @Prop({
+    type: { salt: String, hash: String, iterations: Number, fails: { type: Number, default: 0 }, lockUntil: { type: Number, default: 0 } },
+    _id: false,
+    select: false,
+  })
+  pin?: { salt: string; hash: string; iterations: number; fails: number; lockUntil: number };
+
   /** Per-user tweaks on top of the role's permissions: effective = role + grant - deny. */
   @Prop({
     type: { grant: { type: [String], default: [] }, deny: { type: [String], default: [] } },

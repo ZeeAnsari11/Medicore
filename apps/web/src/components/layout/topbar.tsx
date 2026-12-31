@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { LogOut, Moon, Sun, Settings, PanelLeft, Bell } from 'lucide-react';
+import { Lock, LogOut, Moon, Sun, Settings, PanelLeft, Bell } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useDarkMode } from '@/hooks/use-dark-mode';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
@@ -10,6 +10,7 @@ import { BranchFilter, hidesBranchFilter } from '@/components/branch-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { usePendingOrderCount } from '@/hooks/use-sales';
 import { GlobalSearch } from './global-search';
+import { usePinLock } from './pin-lock';
 import { navSections } from './nav-config';
 import { TopbarActionsTarget, TopbarSlotTarget } from './topbar-slot';
 import {
@@ -37,6 +38,7 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
   const { isDark, toggleDarkMode } = useDarkMode();
   const branchFilter = useBranchFilter();
   const { has } = usePermissions();
+  const { lock } = usePinLock();
   const pendingOrders = usePendingOrderCount(has('process_orders:read'));
 
   const handleLogout = () => {
@@ -103,6 +105,10 @@ export function Topbar({ sidebarOpen, onShowSidebar }: TopbarProps) {
               )}
             </Link>
           )}
+
+          <button onClick={lock} className="p-2 hover:bg-accent rounded-lg transition-colors" aria-label="Lock screen" title="Lock screen">
+            <Lock className="w-[18px] h-[18px] text-muted-foreground" />
+          </button>
 
           {/* Dark Mode Toggle */}
           <button

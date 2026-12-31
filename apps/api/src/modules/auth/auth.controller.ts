@@ -1,4 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
+import { PinService } from './pin.service';
+import { SetPinDto, VerifyPinDto } from './dto/pin.dto';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { Public } from '../../common/decorators/public.decorator';
@@ -15,6 +17,7 @@ export class AuthController {
     private readonly permissionResolver: PermissionResolverService,
     private readonly usersService: UsersService,
     private readonly tenantsService: TenantsService,
+    private readonly pinService: PinService,
   ) {}
 
   @Public()
@@ -35,6 +38,31 @@ export class AuthController {
       tenantName: tenant?.name,
       permissions: resolved.permissions,
     };
+  }
+
+  /** Whether this user has a lock PIN, and its hash so the PWA can check it offline. */
+  @Get('pin')
+  pin(@CurrentUser() user: AuthenticatedUser) {
+    return this.pinService.record(user.userId);
+  }
+
+  /** Sets or changes the lock PIN (for the web app and the PWA alike). */
+  @Put('pin')
+  setPin(@CurrentUser() user: AuthenticatedUser, @Body() dto: SetPinDto) {
+    return this.pinService.set(user.userId, dto.pin).then((record) => ({ configured: true, record }));
+  }
+
+  @Delete('pin')
+  async clearPin(@CurrentUser() user: AuthenticatedUser) {
+    await this.pinService.clear(user.userId);
+    return { configured: false };
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('pin/verify')
+  async verifyPin(@CurrentUser() user: AuthenticatedUser, @Body() dto: VerifyPinDto) {
+    await this.pinService.verify(user.userId, dto.pin);
+    return { ok: true };
   }
 
   @HttpCode(HttpStatus.OK)
