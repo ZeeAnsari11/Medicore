@@ -633,6 +633,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
               advanceApplied,
               purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : new Date(),
               rateBasis,
+              cpTpEntry: dto.cpTpEntry ?? false,
               notes: dto.notes,
               paymentTerms: dto.paymentTerms,
               createdBy: new Types.ObjectId(userId),
@@ -1020,6 +1021,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         if (dto.vendorInvoiceNumber !== undefined) purchase.vendorInvoiceNumber = dto.vendorInvoiceNumber;
         if (dto.purchaseDate) purchase.purchaseDate = new Date(dto.purchaseDate);
         purchase.rateBasis = editRateBasis;
+        if (dto.cpTpEntry !== undefined) purchase.cpTpEntry = dto.cpTpEntry;
         if (dto.notes !== undefined) purchase.notes = dto.notes;
         if (dto.paymentTerms !== undefined) purchase.paymentTerms = dto.paymentTerms;
         await purchase.save({ session });
@@ -1494,7 +1496,9 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           0,
         ),
         quantity: item.quantity,
-        unitPrice: item.purchasePrice,
+        // A CP/TP purchase prints both: the CP (the rate less its Disc %) as the price and the TP as the sale price.
+        unitPrice: response.cpTpEntry ? lineUnitCost(item) : item.purchasePrice,
+        ...(response.cpTpEntry ? { sellingPrice: item.purchasePrice } : {}),
         discountPercent: item.discountPercent,
         taxPercent: item.taxPercent,
         lineTotal: item.lineTotal,
@@ -1552,6 +1556,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
       vendorInvoiceNumber: obj.vendorInvoiceNumber,
       status: obj.status,
       rateBasis: obj.rateBasis ?? 'TP',
+      ...(obj.cpTpEntry ? { cpTpEntry: true } : {}),
       items: obj.items.map((item: any) => {
         const productId =
           typeof item.productId === 'object'

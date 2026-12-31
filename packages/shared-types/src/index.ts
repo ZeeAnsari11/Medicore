@@ -25,7 +25,7 @@ export type {
   UpdateTerritoryRequest,
 } from './location';
 export type { Product, CreateProductRequest, UpdateProductRequest, UpdateProductStatusRequest } from './product';
-export type { Vendor, CreateVendorRequest, UpdateVendorRequest, UpdateVendorStatusRequest } from './vendor';
+export type { Vendor, VendorRateType, CreateVendorRequest, UpdateVendorRequest, UpdateVendorStatusRequest } from './vendor';
 export type {
   VendorProduct,
   CreateVendorProductRequest,

@@ -77,6 +77,10 @@ export class Purchase {
   @Prop({ enum: ['TP', 'CP'], default: 'TP' })
   rateBasis?: 'TP' | 'CP';
 
+  /** Both the CP and the TP were entered on the lines (the Disc % is worked out from them). */
+  @Prop({ default: false })
+  cpTpEntry?: boolean;
+
   @Prop({ type: [PurchaseItemSchema], required: true })
   items: PurchaseItem[];
 

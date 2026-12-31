@@ -44,6 +44,8 @@ export interface Purchase extends BranchOwnedEntity {
   status: PurchaseStatus;
   /** What the lines' rate is (absent on older purchases: TP). */
   rateBasis?: PurchaseRateBasis;
+  /** Both the CP and the TP were entered on each line: the invoice shows both. */
+  cpTpEntry?: boolean;
   items: PurchaseItem[];
   subtotal: number;
   discountTotal: number;
@@ -103,6 +105,7 @@ export interface CreatePurchaseRequest {
   branchId?: string;
   vendorId: string;
   rateBasis?: PurchaseRateBasis;
+  cpTpEntry?: boolean;
   vendorInvoiceNumber?: string;
   purchaseDate?: string;
   paymentStatus?: PaymentStatus;
@@ -162,6 +165,7 @@ export interface PaginatedPurchases {
 export interface UpdatePurchaseRequest {
   vendorId?: string;
   rateBasis?: PurchaseRateBasis;
+  cpTpEntry?: boolean;
   vendorInvoiceNumber?: string;
   purchaseDate?: string;
   notes?: string;

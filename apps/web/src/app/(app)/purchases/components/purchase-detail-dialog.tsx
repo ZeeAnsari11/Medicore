@@ -37,7 +37,7 @@ import { FullReturnConfirm } from '@/components/returns/full-return-confirm';
 import { ReturnsSection } from '@/components/returns/returns-section';
 import { useDocumentReturns } from '@/hooks/use-returns';
 import type { Purchase, PurchaseReturn } from '@medicore/shared-types';
-import { moneyAmount, signedMoney, priceAmount, wholeAmount } from '@/lib/whole-amount';
+import { moneyAmount, signedMoney, priceAmount, roundPrice, wholeAmount } from '@/lib/whole-amount';
 
 interface PurchaseDetailDialogProps {
   open: boolean;
@@ -196,7 +196,8 @@ export function PurchaseDetailDialog({
                   <TableHead className="text-right">Qty</TableHead>
                   {showBonus && <TableHead className="text-right">Bonus</TableHead>}
                   {showReturn && <TableHead className="text-right">Return</TableHead>}
-                  <TableHead className="text-right">Rate ({purchase.rateBasis ?? 'TP'})</TableHead>
+                  <TableHead className="text-right">{purchase.cpTpEntry ? 'TP Rate' : `Rate (${purchase.rateBasis ?? 'TP'})`}</TableHead>
+                  {purchase.cpTpEntry && <TableHead className="text-right">CP Rate</TableHead>}
                   <TableHead className="text-right">Gross Amount</TableHead>
                   {showDiscount && <TableHead className="text-right">Disc %</TableHead>}
                   {showTax && <TableHead className="text-right">Tax %</TableHead>}
@@ -217,8 +218,9 @@ export function PurchaseDetailDialog({
                     {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
                     {showReturn && <TableCell className="text-right">{returnedQty(item.batchId) || '—'}</TableCell>}
                     <TableCell className="text-right">{priceAmount(item.purchasePrice)}</TableCell>
+                    {purchase.cpTpEntry && <TableCell className="text-right">{priceAmount(roundPrice(item.purchasePrice * (1 - (item.discountPercent ?? 0) / 100)))}</TableCell>}
                     <TableCell className="text-right">{moneyAmount(item.quantity * item.purchasePrice)}</TableCell>
-                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent : '—'}</TableCell>}
+                    {showDiscount && <TableCell className="text-right">{item.discountPercent ? item.discountPercent.toFixed(2) : '—'}</TableCell>}
                     {showTax && <TableCell className="text-right">{item.taxPercent ? item.taxPercent : '—'}</TableCell>}
                     <TableCell className="text-right font-medium">{moneyAmount(item.lineTotal - returnedAmount(item.batchId))}</TableCell>
                   </TableRow>

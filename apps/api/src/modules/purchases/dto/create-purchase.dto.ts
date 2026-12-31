@@ -90,6 +90,11 @@ export class CreatePurchaseDto {
   @IsOptional()
   rateBasis?: 'TP' | 'CP';
 
+  /** Both the CP and the TP were entered on each line (the Disc % is worked out from them): the invoice shows both. */
+  @IsBoolean()
+  @IsOptional()
+  cpTpEntry?: boolean;
+
   @IsString()
   @IsOptional()
   vendorInvoiceNumber?: string;

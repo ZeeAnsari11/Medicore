@@ -21,6 +21,8 @@ export interface PurchaseEntryDraft {
   sellingPrice: string;
   discountPercent: string;
   taxPercent: string;
+  /** CP/TP entry only: the CP typed beside the TP (the rate). */
+  costRate: string;
 }
 
 const EMPTY_DRAFT: PurchaseEntryDraft = {
@@ -33,6 +35,7 @@ const EMPTY_DRAFT: PurchaseEntryDraft = {
   sellingPrice: '',
   discountPercent: '',
   taxPercent: '',
+  costRate: '',
 };
 
 /** A committed line loaded back into the entry row. */
@@ -51,6 +54,7 @@ const IDS = {
   purchasePrice: 'purchase-entry-price',
   sellingPrice: 'purchase-entry-sale',
   discountPercent: 'purchase-entry-disc',
+  costRate: 'purchase-entry-cost',
   taxPercent: 'purchase-entry-tax',
 } as const;
 
@@ -63,6 +67,8 @@ type EntryErrors = Partial<Record<keyof PurchaseEntryDraft, string>>;
 interface PurchaseEntryRowProps {
   /** What the rate is: the trade price (TP) or the cost price (CP). */
   rateBasis?: 'TP' | 'CP';
+  /** Both the CP and the TP are typed (a TP-rate line): the Disc % is worked out from them instead of being entered. */
+  bothRates?: boolean;
   /** The branch's "Calculate CP / TP on %": taken off the rate for the CP of a line with no Disc % (0 when switched off). */
   cpDefaultPercent?: number;
   /** Only the selected vendor's products. */
@@ -84,6 +90,7 @@ export function PurchaseEntryRow({
   vendorId,
   branchId,
   rateBasis = 'TP',
+  bothRates = false,
   cpDefaultPercent = 0,
   serial,
   editing,
@@ -109,8 +116,10 @@ export function PurchaseEntryRow({
     set({
       productId,
       // The one price on a purchase line is the product's TP or CP, by what the purchase's rate is.
-      purchasePrice: String((rateBasis === 'CP' ? product?.cp : product?.tp) ?? 0),
       sellingPrice: String(product?.tp ?? 0),
+      costRate: bothRates && product?.cp ? String(product.cp) : '',
+      // A product with no price yet leaves the box empty (0 shows only as the placeholder).
+      purchasePrice: String((bothRates ? product?.tp : rateBasis === 'CP' ? product?.cp : product?.tp) || ''),
     });
     focusBatchOnClose.current = true;
   };
@@ -122,7 +131,11 @@ export function PurchaseEntryRow({
     if (!draft.expiryDate) e.expiryDate = 'Expiry is required';
     else if (draft.expiryDate < todayIso()) e.expiryDate = 'Expiry cannot be in the past';
     if (!(Number(draft.quantity) > 0)) e.quantity = 'Qty must be greater than 0';
-    if (!(Number(draft.purchasePrice) > 0)) e.purchasePrice = 'Rate must be greater than 0';
+    if (!(Number(draft.purchasePrice) > 0)) e.purchasePrice = bothRates ? 'TP Rate must be greater than 0' : 'Rate must be greater than 0';
+    if (bothRates) {
+      if (!(Number(draft.costRate) > 0)) e.costRate = 'CP Rate must be greater than 0';
+      else if (Number(draft.costRate) >= Number(draft.purchasePrice)) e.costRate = 'CP Rate must be lower than TP Rate';
+    }
     for (const field of ['discountPercent', 'taxPercent'] as const) {
       const n = Number(draft[field]);
       if (draft[field] !== '' && !(n >= 0 && n <= 100)) {
@@ -130,7 +143,7 @@ export function PurchaseEntryRow({
       }
     }
     return e;
-  }, [draft]);
+  }, [draft, bothRates]);
 
   const clear = () => {
     setDraft(EMPTY_DRAFT);
@@ -142,7 +155,7 @@ export function PurchaseEntryRow({
   const commit = (confirmed = false) => {
     setAttempted(true);
     if (Object.keys(errors).length > 0) return;
-    if (!confirmed && cpPercent <= 0) {
+    if (!confirmed && !bothRates && cpPercent <= 0) {
       setConfirmNoCp(true);
       return;
     }
@@ -160,7 +173,7 @@ export function PurchaseEntryRow({
         // There is no separate sale price any more: the batch's selling price is the rate (TP) entered.
         sellingPrice: Number(draft.purchasePrice),
         // A TP-rate line with no Disc % carries the branch's percentage: it comes off the total as well as making the CP.
-        discountPercent: rateBasis === 'TP' ? (cpPercent > 0 ? cpPercent : undefined) : draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
+        discountPercent: bothRates ? derivedPercent : rateBasis === 'TP' ? (cpPercent > 0 ? cpPercent : undefined) : draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
         taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
       },
       editing?.key ?? null,
@@ -180,12 +193,17 @@ export function PurchaseEntryRow({
 
   // Rate is TP: CP follows the line's Disc % when it has one, else the branch's "Calculate CP / TP on %".
   // Rate is CP: the TP follows the branch's percentage only (the Disc % is not involved).
-  const cpPercent = rateBasis === 'CP' ? cpDefaultPercent : Number(draft.discountPercent) > 0 ? Number(draft.discountPercent) : cpDefaultPercent;
+  // CP and TP both typed: the percentage between them is the line's Disc %, so the total is Qty x CP and the product gets exactly that CP and TP.
+  const derivedPercent =
+    bothRates && Number(draft.purchasePrice) > 0 && Number(draft.costRate) > 0 && Number(draft.costRate) < Number(draft.purchasePrice)
+      ? (1 - Number(draft.costRate) / Number(draft.purchasePrice)) * 100
+      : undefined;
+  const cpPercent = bothRates ? (derivedPercent ?? 0) : rateBasis === 'CP' ? cpDefaultPercent : Number(draft.discountPercent) > 0 ? Number(draft.discountPercent) : cpDefaultPercent;
 
   const preview = lineTotal({
     quantity: Number(draft.quantity) || 0,
     purchasePrice: Number(draft.purchasePrice) || 0,
-    discountPercent: rateBasis === 'TP' ? cpPercent : Number(draft.discountPercent) || 0,
+    discountPercent: rateBasis === 'TP' || bothRates ? cpPercent : Number(draft.discountPercent) || 0,
     taxPercent: Number(draft.taxPercent) || 0,
   });
   const messages = Object.values(errors);
@@ -209,7 +227,7 @@ export function PurchaseEntryRow({
           Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.
         </p>
       )}
-      <div className="grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_4.5rem_5.5rem_4rem_4rem_minmax(5.5rem,max-content)_2.25rem]">
+      <div className={bothRates ? "grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_4.5rem_5.5rem_5.5rem_4rem_4rem_minmax(5.5rem,max-content)_2.25rem]" : "grid grid-cols-6 items-start gap-2 @min-[1040px]:grid-cols-[2.5rem_minmax(8rem,2fr)_6rem_10rem_5rem_4.5rem_5.5rem_4rem_4rem_minmax(5.5rem,max-content)_2.25rem]"}>
         <div className="col-span-1 space-y-1 @min-[1040px]:col-span-1">
           <Label className="text-xs text-muted-foreground">Ser #</Label>
           <div className="flex h-9 items-center text-sm tabular-nums text-muted-foreground">
@@ -294,19 +312,38 @@ export function PurchaseEntryRow({
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
-          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">Rate</Label>
+          <Label htmlFor={IDS.purchasePrice} className="text-xs text-muted-foreground">{bothRates ? 'TP Rate' : 'Rate'}</Label>
           <Input
             id={IDS.purchasePrice}
             type="number"
             step="0.01"
             min={0}
             className="h-9 text-sm"
+            placeholder="0"
             aria-invalid={invalid('purchasePrice')}
             value={draft.purchasePrice}
             onChange={(e) => set({ purchasePrice: e.target.value })}
-            onKeyDown={onEnter(IDS.discountPercent)}
+            onKeyDown={onEnter(bothRates ? IDS.costRate : IDS.discountPercent)}
           />
         </div>
+
+        {bothRates && (
+          <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
+            <Label htmlFor={IDS.costRate} className="text-xs text-muted-foreground">CP Rate</Label>
+            <Input
+              id={IDS.costRate}
+              type="number"
+              step="0.01"
+              min={0}
+              className="h-9 text-sm"
+              placeholder="0"
+              aria-invalid={invalid('costRate')}
+              value={draft.costRate}
+              onChange={(e) => set({ costRate: e.target.value })}
+              onKeyDown={onEnter(IDS.taxPercent)}
+            />
+          </div>
+        )}
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
           <Label htmlFor={IDS.discountPercent} className="text-xs text-muted-foreground">Disc %</Label>
@@ -317,11 +354,13 @@ export function PurchaseEntryRow({
             min={0}
             className="h-9 text-sm"
             aria-invalid={invalid('discountPercent')}
-            value={draft.discountPercent}
+            title={bothRates ? 'Worked out from the CP and TP rates' : undefined}
+            readOnly={bothRates}
+            tabIndex={bothRates ? -1 : undefined}
+            value={bothRates ? (derivedPercent === undefined ? '' : String(Math.round(derivedPercent * 100) / 100)) : draft.discountPercent}
             onChange={(e) => set({ discountPercent: e.target.value })}
             onKeyDown={onEnter(IDS.taxPercent)}
           />
-
         </div>
 
         <div className="col-span-2 space-y-1 @min-[1040px]:col-span-1">
@@ -359,7 +398,11 @@ export function PurchaseEntryRow({
         const last = lastPrice?.price ?? null;
         const diff = last === null ? 0 : rate - last;
         const derived =
-          rate > 0 && cpPercent > 0
+          bothRates
+            ? derivedPercent !== undefined
+              ? `Disc ${(Math.round(derivedPercent * 100) / 100).toString()}% · DP ${priceAmount(dealerPriceFromCp(roundPrice(Number(draft.costRate))))}`
+              : ''
+            : rate > 0 && cpPercent > 0
             ? rateBasis === 'CP'
               ? `TP ${priceAmount(roundPrice(rate * (1 + cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate)))}`
               : `CP ${priceAmount(roundPrice(rate * (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate * (1 - cpPercent / 100))))}`

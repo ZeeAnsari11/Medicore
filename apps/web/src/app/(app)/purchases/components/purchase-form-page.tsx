@@ -54,6 +54,7 @@ interface PurchaseDraft {
   lines: PurchaseLine[];
   branch: string;
   rateBasis: PurchaseRateBasis;
+  bothRates?: boolean;
 }
 
 /** Lines of an existing purchase, one per item. */
@@ -88,6 +89,8 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
   const [pickedBranch, setPickedBranch] = useState(editPurchase?.branchId ?? '');
   // What the rate on the lines is: TP (CP worked out from Disc % or the branch percentage) or CP (TP worked out from the branch percentage).
   const [rateBasis, setRateBasis] = useState<PurchaseRateBasis>(editPurchase?.rateBasis ?? 'TP');
+  // CP/TP: both rates are typed on each line and the percentage between them is worked out (sent as a TP-rate line with that Disc %).
+  const [bothRates, setBothRates] = useState(editPurchase?.cpTpEntry ?? false);
   const mainBranchId = (branches.find((b) => b.isMain) ?? branches[0])?.id;
   const branchId = editPurchase?.branchId ?? (pickedBranch || branchField.defaultBranchId || mainBranchId || null);
   // Products are per branch: the picker lists the purchase's own branch, not the top-bar one.
@@ -138,6 +141,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     if (saved && (saved.lines.length > 0 || saved.values.vendorId)) {
       setPickedBranch(saved.branch);
       setRateBasis(saved.rateBasis);
+      setBothRates(saved.bothRates ?? false);
       setLines(saved.lines);
       reset(saved.values);
       setResumed(true);
@@ -156,10 +160,11 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             lines,
             branch: pickedBranch,
             rateBasis,
+            bothRates,
           },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.enabled, draftReady, lines, vendorId, invoiceNo, purchaseDate, paymentStatus, draftAmountPaid, pickedBranch, rateBasis]);
+  }, [draft.enabled, draftReady, lines, vendorId, invoiceNo, purchaseDate, paymentStatus, draftAmountPaid, pickedBranch, rateBasis, bothRates]);
 
   // Throws the draft away and starts the form again from empty.
   const discardDraft = () => {
@@ -168,6 +173,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
     setEditing(null);
     setPickedBranch('');
     setRateBasis('TP');
+    setBothRates(false);
     setResumed(false);
     setResetToken((t) => t + 1);
     draft.clear();
@@ -263,6 +269,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
         sellingPrice: String(line.sellingPrice),
         discountPercent: line.discountPercent === undefined ? '' : String(line.discountPercent),
         taxPercent: line.taxPercent === undefined ? '' : String(line.taxPercent),
+        costRate: bothRates ? String(roundPrice(line.purchasePrice * (1 - (line.discountPercent ?? 0) / 100))) : '',
       },
     });
   };
@@ -345,6 +352,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
       try {
         await update(editPurchase.id, {
           rateBasis,
+          cpTpEntry: bothRates,
           vendorId: values.vendorId,
           vendorInvoiceNumber: values.vendorInvoiceNumber || undefined,
           purchaseDate: values.purchaseDate,
@@ -382,6 +390,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
       await create({
         branchId,
         rateBasis,
+        cpTpEntry: bothRates,
         vendorId: values.vendorId,
         vendorInvoiceNumber: values.vendorInvoiceNumber || undefined,
         purchaseDate: values.purchaseDate,
@@ -568,7 +577,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Label>Line items</Label>
             <div role="radiogroup" aria-label="Rate basis" className="flex items-center gap-4 text-sm">
-              {(['TP', 'CP'] as const).map((basis) => (
+              {(['TP', 'CP', 'BOTH'] as const).map((basis) => (
                 <label
                   key={basis}
                   className={`flex items-center gap-1.5 ${lines.length > 0 ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
@@ -577,11 +586,14 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
                     type="radio"
                     name="rateBasis"
                     className="size-4 accent-primary"
-                    checked={rateBasis === basis}
+                    checked={basis === 'BOTH' ? bothRates : !bothRates && rateBasis === basis}
                     disabled={lines.length > 0}
-                    onChange={() => setRateBasis(basis)}
+                    onChange={() => {
+                      setBothRates(basis === 'BOTH');
+                      setRateBasis(basis === 'CP' ? 'CP' : 'TP');
+                    }}
                   />
-                  Rate ({basis})
+                  {basis === 'BOTH' ? 'CP/TP' : `Rate (${basis})`}
                 </label>
               ))}
               {lines.length > 0 && <span className="text-xs text-muted-foreground">Remove the lines to change it.</span>}
@@ -596,6 +608,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
               vendorId={vendorId}
               branchId={branchId}
               rateBasis={rateBasis}
+              bothRates={bothRates}
               cpDefaultPercent={(() => {
                 const b = branches.find((x) => x.id === branchId);
                 return (b?.cpPercentEnabled ?? true) ? (b?.cpPercent ?? 15) : 0;
@@ -607,6 +620,7 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
             />
             <PurchaseLinesList
               rateBasis={rateBasis}
+              bothRates={bothRates}
               lines={lines}
               editingKey={editing?.key ?? null}
               onEdit={handleEdit}

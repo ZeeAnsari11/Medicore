@@ -4,17 +4,19 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@medicore/ui';
 import { cn } from '@/lib/utils';
 import { lineTotal, type PurchaseLine } from './purchase-line-utils';
-import { moneyAmount, priceAmount } from '@/lib/whole-amount';
+import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
 
 interface PurchaseLinesListProps {
   rateBasis?: 'TP' | 'CP';
+  /** CP/TP entry: shows the TP and the CP (the TP less the Disc %) side by side. */
+  bothRates?: boolean;
   lines: PurchaseLine[];
   editingKey: string | null;
   onEdit: (line: PurchaseLine) => void;
   onRemove: (key: string) => void;
 }
 
-export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit, onRemove }: PurchaseLinesListProps) {
+export function PurchaseLinesList({ rateBasis = 'TP', bothRates = false, lines, editingKey, onEdit, onRemove }: PurchaseLinesListProps) {
   if (lines.length === 0) {
     return (
       <p className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -34,7 +36,8 @@ export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit,
             <TableHead className="h-9 px-2 text-xs">Expiry</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Qty</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Bonus</TableHead>
-            <TableHead className="h-9 px-2 text-right text-xs">Rate ({rateBasis})</TableHead>
+            <TableHead className="h-9 px-2 text-right text-xs">{bothRates ? 'TP Rate' : `Rate (${rateBasis})`}</TableHead>
+            {bothRates && <TableHead className="h-9 px-2 text-right text-xs">CP Rate</TableHead>}
             <TableHead className="h-9 px-2 text-right text-xs">Disc %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Tax %</TableHead>
             <TableHead className="h-9 px-2 text-right text-xs">Total</TableHead>
@@ -60,7 +63,12 @@ export function PurchaseLinesList({ rateBasis = 'TP', lines, editingKey, onEdit,
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.quantity}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.bonusQuantity || ''}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{priceAmount(line.purchasePrice)}</TableCell>
-              <TableCell className="px-2 text-right text-sm tabular-nums">{line.discountPercent ?? 0}</TableCell>
+              {bothRates && (
+                <TableCell className="px-2 text-right text-sm tabular-nums">
+                  {priceAmount(roundPrice(line.purchasePrice * (1 - (line.discountPercent ?? 0) / 100)))}
+                </TableCell>
+              )}
+              <TableCell className="px-2 text-right text-sm tabular-nums">{(line.discountPercent ?? 0).toFixed(2)}</TableCell>
               <TableCell className="px-2 text-right text-sm tabular-nums">{line.taxPercent ?? 0}</TableCell>
               <TableCell className="px-2 text-right text-sm font-medium tabular-nums">
                 {moneyAmount(lineTotal(line))}

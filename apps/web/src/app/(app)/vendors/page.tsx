@@ -4,11 +4,12 @@ import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus, AlertCircle, Truck, Search } from 'lucide-react';
+import type { VendorRateType } from '@medicore/shared-types';
 import { ReportButton } from '@/components/layout/report-button';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageAccessGuard } from '@/components/layout/page-access-guard';
-import { Alert, Button, Input, Switch } from '@medicore/ui';
+import { Alert, Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger, Input, Switch } from '@medicore/ui';
 import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/layout/status-filter';
 import { DateRangeFilter, StatBox } from '@/components/layout/stat-cards';
 import { LedgerTable } from '@/components/ledger/ledger-table';
@@ -32,6 +33,12 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join('');
 
+const RATE_TYPE_OPTIONS: Array<{ value: VendorRateType; label: string; short: string }> = [
+  { value: 'TP', label: 'Bought at Rate (TP)', short: 'TP' },
+  { value: 'CP', label: 'Bought at Rate (CP)', short: 'CP' },
+  { value: 'BOTH', label: 'Bought at CP/TP', short: 'CP/TP' },
+];
+
 export default function VendorsPage() {
   const { has } = usePermissions();
   const branchId = useBranchFilter().branchId;
@@ -39,6 +46,8 @@ export default function VendorsPage() {
   const [range, setRange] = useState({ from: '', to: '' });
   const [hasBalance, setHasBalance] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  // Vendors we buy from at these rates (TP, CP, CP/TP); none ticked means all.
+  const [rateTypes, setRateTypes] = useState<VendorRateType[]>([]);
   const { vendors, isLoading, error, setStatus } = useVendors(undefined, undefined, range.to || undefined);
   const { balances } = usePartyBalances(
     'vendors',
@@ -52,9 +61,10 @@ export default function VendorsPage() {
     return vendors
       .filter((v) => matchesStatus(statusFilter, v.isActive))
       .filter((v) => !q || [v.company, v.distributorType, v.contactName, v.contactPhone, v.address].some((x) => x && String(x).toLowerCase().includes(q)))
+      .filter((v) => rateTypes.length === 0 || rateTypes.some((t) => v.rateTypes?.includes(t)))
       .filter((v) => !hasBalance || Math.abs(balanceById.get(v.id)?.balance ?? v.outstandingBalance ?? 0) >= 0.5)
       .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-  }, [vendors, search, statusFilter, hasBalance, balanceById]);
+  }, [vendors, search, statusFilter, rateTypes, hasBalance, balanceById]);
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const selected = visible.find((v) => v.id === pickedId) ?? visible[0];
@@ -130,6 +140,26 @@ export default function VendorsPage() {
               <Input placeholder="Search by name" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 pl-9" />
             </div>
             <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All vendors" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="h-10 shrink-0 font-normal" aria-label="Rate type">
+                  {rateTypes.length === 0 ? 'All rate types' : RATE_TYPE_OPTIONS.filter((o) => rateTypes.includes(o.value)).map((o) => o.short).join(', ')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {RATE_TYPE_OPTIONS.map((o) => (
+                  <DropdownMenuCheckboxItem
+                    key={o.value}
+                    checked={rateTypes.includes(o.value)}
+                    // Stays open so several can be ticked in one go.
+                    onSelect={(e) => e.preventDefault()}
+                    onCheckedChange={(on) => setRateTypes((cur) => (on ? [...cur, o.value] : cur.filter((v) => v !== o.value)))}
+                  >
+                    {o.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <DateRangeFilter inline from={range.from} to={range.to} onChange={setRange} />
             <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
               <Switch checked={hasBalance} onCheckedChange={setHasBalance} />
