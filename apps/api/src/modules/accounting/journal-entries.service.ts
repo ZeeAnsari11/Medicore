@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { JournalEntry, JournalEntryDocument } from './schemas/journal-entry.schema';
 import { AccountingPostingService } from './accounting-posting.service';
-import { CreateManualJournalEntryDto } from './dto/create-manual-journal-entry.dto';
+import { CreateManualJournalEntryDto, UpdateManualJournalEntryDto } from './dto/create-manual-journal-entry.dto';
 import { CreateOpeningBalanceDto } from './dto/create-opening-balance.dto';
 import { JournalEntrySourceType } from '@medicore/shared-types';
 import type { JournalEntry as JournalEntryType } from '@medicore/shared-types';
@@ -54,6 +54,27 @@ export class JournalEntriesService {
           createdBy: userId,
           session,
         });
+      });
+      return result!;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /** In-place edit of a General Receipt: same entry and number, new date, description and/or lines. */
+  async updateManualEntry(tenantId: string, branchId: string | null, id: string, dto: UpdateManualJournalEntryDto) {
+    const existing = await this.findOne(tenantId, id);
+    if (branchId && String(existing.branchId) !== branchId) throw new NotFoundException('Journal entry not found');
+    const session = await this.connection.startSession();
+    try {
+      let result: JournalEntryDocument | null = null;
+      await session.withTransaction(async () => {
+        result = await this.postingService.editManualEntryInPlace(
+          tenantId,
+          id,
+          { entryDate: dto.entryDate ? new Date(dto.entryDate) : undefined, description: dto.description, lines: dto.lines },
+          session,
+        );
       });
       return result!;
     } finally {

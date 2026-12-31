@@ -128,7 +128,7 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
     group: FINANCE,
     actions: [VIEW, CREATE, { key: 'void', label: 'Void' }],
   },
-  { key: 'acc_journal_entries', label: 'General Receipts', group: FINANCE, actions: [VIEW, CREATE] },
+  { key: 'acc_journal_entries', label: 'General Receipts', group: FINANCE, actions: [VIEW, CREATE, EDIT] },
   { key: 'acc_expenses', label: 'Expenses', group: FINANCE, actions: [VIEW, CREATE, EDIT] },
   // Main and sub expense categories; viewing the list itself needs only Expenses > View.
   { key: 'acc_expense_categories', label: 'Expense Categories', group: FINANCE, actions: [VIEW, CREATE, EDIT, DELETE] },
@@ -331,6 +331,7 @@ export function expandLegacyPermissions(keys: string[]): string[] {
   }
   if (has('accounting:update')) {
     out.add('acc_expenses:update');
+    out.add('acc_journal_entries:update');
     out.add('acc_loans:update');
     out.add('acc_expense_categories:update');
   }

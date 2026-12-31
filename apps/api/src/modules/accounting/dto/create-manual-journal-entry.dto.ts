@@ -61,3 +61,22 @@ export class CreateManualJournalEntryDto {
   @Type(() => CreateManualJournalEntryLineDto)
   lines: CreateManualJournalEntryLineDto[];
 }
+
+/** Only the fields sent change; `lines` (when sent) replaces both lines of the receipt. */
+export class UpdateManualJournalEntryDto {
+  @IsDateString()
+  @IsOptional()
+  entryDate?: string;
+
+  @IsString()
+  @MinLength(1)
+  @IsOptional()
+  description?: string;
+
+  @IsArray()
+  @ArrayMinSize(2)
+  @ValidateNested({ each: true })
+  @Type(() => CreateManualJournalEntryLineDto)
+  @IsOptional()
+  lines?: CreateManualJournalEntryLineDto[];
+}

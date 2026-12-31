@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronsUpDown } from 'lucide-react';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@medicore/ui';
 
@@ -23,9 +23,11 @@ interface MultiSelectProps {
   createLabel?: string;
   /** For lists that start fully ticked: the trigger reads `allLabel` while everything is ticked, and there is no Clear button. */
   allWhenFull?: boolean;
+  /** Shown before the trigger text. */
+  icon?: ReactNode;
 }
 
-export function MultiSelect({ label, options, value, onChange, allLabel, selectAll, onCreateNew, createLabel, allWhenFull }: MultiSelectProps) {
+export function MultiSelect({ label, options, value, onChange, allLabel, selectAll, onCreateNew, createLabel, allWhenFull, icon }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const shown = useMemo(() => {
@@ -52,7 +54,10 @@ export function MultiSelect({ label, options, value, onChange, allLabel, selectA
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" className="w-48 justify-between font-normal">
-          <span className="truncate">{triggerText}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {icon}
+            <span className="truncate">{triggerText}</span>
+          </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>

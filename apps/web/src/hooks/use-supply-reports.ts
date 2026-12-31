@@ -17,11 +17,13 @@ function params(q: SupplyReportQuery): string {
   if (q.orderBookerIds?.length) out.set('orderBookerIds', q.orderBookerIds.join(','));
   if (q.customerIds?.length) out.set('customerIds', q.customerIds.join(','));
   if (q.manufacturerIds?.length) out.set('manufacturerIds', q.manufacturerIds.join(','));
+  if (q.excludeWalkIn) out.set('excludeWalkIn', 'true');
   return out.toString();
 }
 
 export const supplyLedgerPath = (q: SupplyReportQuery) => `/reports/supply-ledger?${params(q)}`;
 export const supplySummaryPath = (q: SupplyReportQuery) => `/reports/supply-summary?${params(q)}`;
+export const supplyInvoicesPath = (q: SupplyReportQuery) => `/reports/supply-invoices?${params(q)}`;
 export const supplyProductSummaryPath = (q: SupplyReportQuery) => `/reports/supply-product-summary?${params(q)}`;
 
 /** Distinct customer cities and territories for the filter pickers. */

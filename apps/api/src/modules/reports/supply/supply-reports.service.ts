@@ -181,6 +181,18 @@ export class SupplyReportsService {
     return { header, cities, bookers, grand: totalsOf(bookers) };
   }
 
+  /** Ids of the invoices the filters pick, in invoice number order: what the bulk invoice print renders one by one. */
+  async invoiceIds(
+    tenantId: string,
+    branchId: string | null,
+    ownBookerId: string | null,
+    q: SupplyReportQueryDto,
+    printedBy: string,
+  ): Promise<string[]> {
+    const { invoices } = await this.collect(tenantId, branchId, ownBookerId, q, printedBy);
+    return invoices.map((i) => i.saleId);
+  }
+
   async summary(
     tenantId: string,
     branchId: string | null,
@@ -433,7 +445,8 @@ export class SupplyReportsService {
         ),
       };
     })
-      .filter((i) => !allowedManufacturers || i.lines.length > 0);
+      .filter((i) => !allowedManufacturers || i.lines.length > 0)
+      .filter((i) => !q.excludeWalkIn || (!!i.customerId && !i.walkIn));
     invoices.sort((a, b) => a.invoiceSeq - b.invoiceSeq);
 
     const areas = invoices.map((i) => i.territory).sort((a, b) => a.localeCompare(b));

@@ -18,6 +18,8 @@ export interface SupplyReportQuery {
    * Omit for every manufacturer.
    */
   manufacturerIds?: string[];
+  /** Leave walk-in sales (no customer, or the walk-in customer) out. Omit to include them. */
+  excludeWalkIn?: boolean;
 }
 
 /** `city` filter value for customers without a city, and for walk-in sales (which have no customer). */

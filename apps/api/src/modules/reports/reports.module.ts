@@ -36,6 +36,7 @@ import { TenantsModule } from '../tenants/tenants.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { RolesModule } from '../roles/roles.module';
 import { AccountingModule } from '../accounting/accounting.module';
+import { SalesModule } from '../sales/sales.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { AccountingModule } from '../accounting/accounting.module';
       { name: DiscountClaim.name, schema: DiscountClaimSchema },
     ]),
     InventoryModule,
+    SalesModule,
   ],
   providers: [ReportsService, DashboardService, SsrService, SsrExportService, SupplyReportsService, ClaimBonusService, ClaimDiscountService, ProfitBreakdownService, ProfitStatementService],
   controllers: [ReportsController, SsrController, SupplyReportsController, ClaimBonusController, ClaimDiscountController, ProfitBreakdownController, ProfitStatementController],

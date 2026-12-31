@@ -88,6 +88,13 @@ export interface CreateManualJournalEntryRequest {
   lines: CreateManualJournalEntryLineRequest[];
 }
 
+/** `PATCH /accounting/journal-entries/:id`: edits a General Receipt in place. Only the fields sent change; `lines` replaces both lines. */
+export interface UpdateManualJournalEntryRequest {
+  entryDate?: string;
+  description?: string;
+  lines?: CreateManualJournalEntryLineRequest[];
+}
+
 export interface CreateOpeningBalanceRequest {
   branchId?: string;
   entryDate?: string;

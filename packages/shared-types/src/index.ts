@@ -104,6 +104,7 @@ export type {
   JournalEntry,
   CreateManualJournalEntryLineRequest,
   CreateManualJournalEntryRequest,
+  UpdateManualJournalEntryRequest,
   CreateOpeningBalanceRequest,
   PaymentAllocation,
   Payment,

@@ -2,7 +2,7 @@
 
 import { customerLabel } from '@/lib/party-label';
 import { useMemo, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { BarChart3, Box, Building2, CalendarDays, FileText, Filter, Globe, Hash, MapPin, Printer, RotateCcw, Users } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -19,6 +19,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Switch,
 } from '@medicore/ui';
 import { MultiSelect } from '@/components/ssr/multi-select';
 import { useBranches } from '@/hooks/use-branches';
@@ -28,7 +29,7 @@ import { useCustomers } from '@/hooks/use-customers';
 import { useLocations } from '@/hooks/use-locations';
 import { usePermissions } from '@/hooks/use-permissions';
 import { CityQuickCreateDialog, TerritoryQuickCreateDialog } from '../../customers/components/location-quick-create-dialogs';
-import { SUPPLY_MAX_DAYS, supplyLedgerPath, supplyProductSummaryPath, supplySummaryPath, useSupplyFilters } from '@/hooks/use-supply-reports';
+import { SUPPLY_MAX_DAYS, supplyInvoicesPath, supplyLedgerPath, supplyProductSummaryPath, supplySummaryPath, useSupplyFilters } from '@/hooks/use-supply-reports';
 import { NO_CITY_FILTER, NO_TERRITORY_FILTER, territoriesOfCities } from '@medicore/shared-types';
 import type { SupplyReportQuery } from '@medicore/shared-types';
 
@@ -80,6 +81,7 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
   const [offManufacturers, setOffManufacturers] = useState<string[]>([]);
   const [bookerIds, setBookerIds] = useState<string[]>([]);
   const [customerIds, setCustomerIds] = useState<string[]>([]);
+  const [excludeWalkIn, setExcludeWalkIn] = useState(false);
 
   const { branches } = useBranches();
   // The sheet is for one branch: what the user picked, else the Sales page's branch, else the main branch.
@@ -170,6 +172,7 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
     territory: offCities.length > 0 || offTerritories.length > 0 ? territories : undefined,
     orderBookerIds: bookerIds,
     customerIds,
+    excludeWalkIn: excludeWalkIn || undefined,
     // Only sent when some are unticked: all ticked means every manufacturer.
     manufacturerIds: manufacturers.length === manufacturerValues.length ? undefined : manufacturers,
   };
@@ -182,23 +185,30 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
     setOffManufacturers([]);
     setBookerIds([]);
     setCustomerIds([]);
+    setExcludeWalkIn(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>Supply reports</DialogTitle>
-          <DialogDescription>Printable sheets for the supply run: invoices with their lines, and a summary to collect against.</DialogDescription>
+          <DialogDescription>Printable sheets for the supply run: the invoices themselves, their lines, and a summary to collect against.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {canPickBranch && (
             <div className="space-y-1.5">
-              <Label htmlFor="supplyBranch">Branch</Label>
+              <Label htmlFor="supplyBranch" className="flex items-center gap-2 font-semibold">
+                <Building2 className="h-4 w-4" />
+                Branch
+              </Label>
               <Select value={branchId ?? ''} onValueChange={chooseBranch}>
                 <SelectTrigger id="supplyBranch" aria-label="Branch" className="w-64">
-                  <SelectValue placeholder="Select branch" />
+                  <span className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                    <SelectValue placeholder="Select branch" />
+                  </span>
                 </SelectTrigger>
                 <SelectContent>
                   {branches.map((b) => (
@@ -212,12 +222,16 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
           )}
 
           <div className="space-y-1.5">
-            <Label>Period</Label>
+            <Label className="flex items-center gap-2 font-semibold">
+              <CalendarDays className="h-4 w-4" />
+              Period
+            </Label>
             {byInvoice && <p className="text-xs text-muted-foreground">Not applied while an invoice number range is set.</p>}
             <div className={`space-y-2 ${byInvoice ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={byInvoice}>
               <div className="flex flex-wrap items-center gap-2">
                 {PRESETS.map(([p, label]) => (
                   <Button key={p} size="sm" variant={preset === p ? 'default' : 'outline'} onClick={() => choosePreset(p)}>
+                    {preset === p && p === 'today' && <CalendarDays className="mr-2 h-4 w-4" />}
                     {label}
                   </Button>
                 ))}
@@ -254,28 +268,48 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Label className="w-full">Invoice number (optional)</Label>
+            <Label className="flex w-full items-center gap-2 font-semibold">
+              <Hash className="h-4 w-4" />
+              Invoice number (optional)
+            </Label>
             <Input className="w-32" inputMode="numeric" placeholder="From" value={invoiceFrom} onChange={(e) => setInvoiceFrom(e.target.value.replace(/\D/g, ''))} />
-            <span className="text-sm text-muted-foreground">to</span>
+            <span className="px-2 text-sm text-muted-foreground">–</span>
             <Input className="w-32" inputMode="numeric" placeholder="To" value={invoiceTo} onChange={(e) => setInvoiceTo(e.target.value.replace(/\D/g, ''))} />
           </div>
 
+          <div className="space-y-2 border-t pt-4">
+            <div className="flex items-center justify-between">
+              <Label className="flex items-center gap-2 font-semibold">
+                <Filter className="h-4 w-4" />
+                Filters
+              </Label>
+              <Button variant="ghost" size="sm" className="text-primary" onClick={clear}>
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Clear all
+              </Button>
+            </div>
           <div className="flex flex-wrap gap-2">
-            <MultiSelect label="City" allLabel="All cities" allWhenFull selectAll options={cityValues.map((v) => ({ value: v, label: cityLabel(v) }))} value={cities} onChange={(next) => setOffCities(cityValues.filter((c) => !next.includes(c)))} onCreateNew={canCreate ? () => setCityDialog(true) : undefined} createLabel="Create city" />
-            <MultiSelect label="Territory" allLabel="All territories" allWhenFull selectAll options={territoryValues.map((v) => ({ value: v, label: territoryLabel(v) }))} value={territories} onChange={(next) => setOffTerritories(territoryValues.filter((t) => !next.includes(t)))} onCreateNew={canCreate ? () => setTerritoryDialog(true) : undefined} createLabel="Create territory" />
-            {canPickBookers && <MultiSelect label="Order Booker" selectAll options={bookerOptions} value={bookerIds} onChange={setBookerIds} />}
-            <MultiSelect label="Manufacturer" allLabel="All manufacturers" allWhenFull selectAll options={filters.manufacturers.map((m) => ({ value: m.id, label: m.name }))} value={manufacturers} onChange={(next) => setOffManufacturers(manufacturerValues.filter((m) => !next.includes(m)))} />
-            <MultiSelect label="Customer" options={customerOptions} value={customerIds} onChange={setCustomerIds} />
+            <MultiSelect icon={<MapPin className="h-4 w-4 text-muted-foreground" />} label="City" allLabel="All cities" allWhenFull selectAll options={cityValues.map((v) => ({ value: v, label: cityLabel(v) }))} value={cities} onChange={(next) => setOffCities(cityValues.filter((c) => !next.includes(c)))} onCreateNew={canCreate ? () => setCityDialog(true) : undefined} createLabel="Create city" />
+            <MultiSelect icon={<Globe className="h-4 w-4 text-muted-foreground" />} label="Territory" allLabel="All territories" allWhenFull selectAll options={territoryValues.map((v) => ({ value: v, label: territoryLabel(v) }))} value={territories} onChange={(next) => setOffTerritories(territoryValues.filter((t) => !next.includes(t)))} onCreateNew={canCreate ? () => setTerritoryDialog(true) : undefined} createLabel="Create territory" />
+            {canPickBookers && <MultiSelect icon={<Users className="h-4 w-4 text-muted-foreground" />} label="Order Booker" selectAll options={bookerOptions} value={bookerIds} onChange={setBookerIds} />}
+            <MultiSelect icon={<Box className="h-4 w-4 text-muted-foreground" />} label="Manufacturer" allLabel="All manufacturers" allWhenFull selectAll options={filters.manufacturers.map((m) => ({ value: m.id, label: m.name }))} value={manufacturers} onChange={(next) => setOffManufacturers(manufacturerValues.filter((m) => !next.includes(m)))} />
+            <MultiSelect icon={<Users className="h-4 w-4 text-muted-foreground" />} label="Customer" options={customerOptions} value={customerIds} onChange={setCustomerIds} />
+            <label className="flex h-10 items-center gap-2 whitespace-nowrap px-1 text-sm">
+              <Switch checked={excludeWalkIn} onCheckedChange={setExcludeWalkIn} />
+              Exclude walk-in customers
+            </label>
+          </div>
           </div>
 
           {problem && <Alert variant="destructive">{problem}</Alert>}
         </div>
 
-        <DialogFooter className="gap-2 sm:justify-between">
-          <Button variant="ghost" onClick={clear}>
-            Clear filters
-          </Button>
-          <div className="flex flex-nowrap gap-2 [&>button]:whitespace-nowrap">
+        <DialogFooter className="gap-2 border-t pt-4 sm:justify-end">
+          <div className="flex flex-wrap justify-end gap-2 [&>button]:whitespace-nowrap">
+            <Button variant="outline" disabled={!!problem || isOpening} onClick={() => void openPdf(supplyInvoicesPath(query))}>
+              <Printer className="mr-2 h-4 w-4" />
+              Print Invoices
+            </Button>
             <Button variant="outline" disabled={!!problem || isOpening} onClick={() => void openPdf(supplyProductSummaryPath(query))}>
               <FileText className="mr-2 h-4 w-4" />
               Product Summary
@@ -285,7 +319,7 @@ export function SupplyReportsDialog({ open, onOpenChange, branchId: pageBranchId
               Supply Summary
             </Button>
             <Button disabled={!!problem || isOpening} onClick={() => void openPdf(supplyLedgerPath(query))}>
-              <FileText className="mr-2 h-4 w-4" />
+              <BarChart3 className="mr-2 h-4 w-4" />
               Supply Ledger
             </Button>
           </div>

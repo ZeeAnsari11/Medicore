@@ -1110,6 +1110,43 @@ export class AccountingPostingService {
   }
 
   /**
+   * A General Receipt edit: the receipt's own entry is rewritten in place, same entry and receipt number, so every
+   * ledger, sheet and report shows the new figures and no reversal pair appears. Refused when it was reversed or removed.
+   */
+  async editManualEntryInPlace(
+    tenantId: string,
+    journalEntryId: string,
+    change: { entryDate?: Date; description?: string; lines?: Array<{ accountId: string; debit: number; credit: number }> },
+    session: ClientSession,
+  ): Promise<JournalEntryDocument> {
+    const entry = await this.journalEntryModel
+      .findOne({
+        _id: journalEntryId,
+        tenantId: new Types.ObjectId(tenantId),
+        sourceType: JournalEntrySourceType.MANUAL,
+        status: JournalEntryStatus.POSTED,
+        deletedAt: null,
+      })
+      .session(session);
+    if (!entry) throw new ConflictException('This receipt was already reversed or removed, or is not a General Receipt');
+    if (change.lines) {
+      const totalDebit = roundMoney(change.lines.reduce((s, l) => s + l.debit, 0));
+      const totalCredit = roundMoney(change.lines.reduce((s, l) => s + l.credit, 0));
+      if (totalDebit <= 0 || Math.abs(totalDebit - totalCredit) > BALANCE_EPSILON) {
+        throw new BadRequestException(`Journal entry is not balanced: total debit ${totalDebit} does not equal total credit ${totalCredit}`);
+      }
+      entry.lines = change.lines.map((l) => ({ accountId: l.accountId, debit: l.debit, credit: l.credit })) as typeof entry.lines;
+      entry.totalDebit = totalDebit;
+      entry.totalCredit = totalCredit;
+      entry.markModified('lines');
+    }
+    if (change.entryDate) entry.entryDate = change.entryDate;
+    if (change.description) entry.description = change.description;
+    await entry.save({ session });
+    return entry;
+  }
+
+  /**
    * A loan edit: its own two-line entry (Dr Cash/Bank, Cr Loans Payable) is rewritten in place, same entry and number, so the
    * ledgers and reports show the new figures and no reversal pair appears. Refused when the entry was reversed or removed.
    */

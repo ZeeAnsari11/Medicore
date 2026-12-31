@@ -177,7 +177,7 @@ export default function JournalEntriesPage() {
         <OpenFromUrl onOpen={setOpenId} />
       </Suspense>
 
-      <JournalEntryDetailDialog entry={detailEntry} onOpenChange={(open) => !open && setDetailEntry(null)} />
+      <JournalEntryDetailDialog entry={detailEntry && (entries.find((e) => e.id === detailEntry.id) ?? detailEntry)} onOpenChange={(open) => !open && setDetailEntry(null)} />
     </PageAccessGuard>
   );
 }

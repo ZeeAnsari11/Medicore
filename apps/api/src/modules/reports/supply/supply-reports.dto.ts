@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsMongoId, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsMongoId, IsOptional, IsString, Matches } from 'class-validator';
 
 const csv = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.split(',').map((s) => s.trim()).filter(Boolean) : value;
@@ -23,4 +23,7 @@ export class SupplyReportQueryDto {
   @IsOptional() @Transform(csv) @IsMongoId({ each: true }) orderBookerIds?: string[];
   @IsOptional() @Transform(csv) @IsString({ each: true }) customerIds?: string[];
   @IsOptional() @Transform(csv) @IsMongoId({ each: true }) manufacturerIds?: string[];
+
+  /** `true` leaves walk-in sales (no customer, or the walk-in customer) out of the sheet. */
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() excludeWalkIn?: boolean;
 }

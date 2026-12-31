@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import type {
   JournalEntry,
   CreateManualJournalEntryRequest,
+  UpdateManualJournalEntryRequest,
   CreateOpeningBalanceRequest,
   JournalEntrySourceType,
 } from '@medicore/shared-types';
@@ -23,6 +24,10 @@ async function fetchJournalEntries(branchId: string | null, sourceType?: Journal
 
 async function createManualEntry(dto: CreateManualJournalEntryRequest): Promise<JournalEntry> {
   return apiFetch<JournalEntry>('/accounting/journal-entries', { method: 'POST', body: dto });
+}
+
+async function updateManualEntry({ id, ...dto }: UpdateManualJournalEntryRequest & { id: string }): Promise<JournalEntry> {
+  return apiFetch<JournalEntry>(`/accounting/journal-entries/${id}`, { method: 'PATCH', body: dto });
 }
 
 async function createOpeningBalance(dto: CreateOpeningBalanceRequest): Promise<JournalEntry> {
@@ -52,6 +57,16 @@ export function useJournalEntries(branchId: string | null, sourceType?: JournalE
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to post journal entry'),
   });
 
+  // In place: the same entry changes, so the list, the ledgers and the reports all refetch the new figures.
+  const updateMutation = useMutation({
+    mutationFn: updateManualEntry,
+    onSuccess: () => {
+      invalidate();
+      toast.success('Receipt updated');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update receipt'),
+  });
+
   const openingBalanceMutation = useMutation({
     mutationFn: createOpeningBalance,
     onSuccess: () => {
@@ -68,6 +83,8 @@ export function useJournalEntries(branchId: string | null, sourceType?: JournalE
     create: createMutation.mutateAsync,
     isCreating: createMutation.isPending,
     createError: createMutation.error,
+    update: updateMutation.mutateAsync,
+    isUpdating: updateMutation.isPending,
     createOpeningBalance: openingBalanceMutation.mutateAsync,
     isCreatingOpeningBalance: openingBalanceMutation.isPending,
     openingBalanceError: openingBalanceMutation.error,

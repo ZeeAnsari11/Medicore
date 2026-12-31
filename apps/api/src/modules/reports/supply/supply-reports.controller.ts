@@ -1,10 +1,12 @@
-import { Controller, Get, Query, Res } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthenticatedUser } from '@medicore/shared-types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { resolveBranchScope } from '../../../common/branch/branch-scope.util';
 import { resolveOwnSalesScope } from '../../../common/branch/order-booker-scope.util';
+import { PDFDocument } from 'pdf-lib';
+import { SalesService } from '../../sales/sales.service';
 import { PermissionResolverService } from '../../roles/permission-resolver.service';
 import { SupplyReportQueryDto } from './supply-reports.dto';
 import { SupplyReportsService } from './supply-reports.service';
@@ -21,6 +23,7 @@ export class SupplyReportsController {
   constructor(
     private readonly service: SupplyReportsService,
     private readonly permissionResolver: PermissionResolverService,
+    private readonly salesService: SalesService,
   ) {}
 
   private async ownBooker(user: AuthenticatedUser) {
@@ -77,5 +80,33 @@ export class SupplyReportsController {
   async productSummaryPdf(@CurrentUser() user: AuthenticatedUser, @Query() q: SupplyReportQueryDto, @Res() res: Response) {
     const report = await this.service.productSummary(user.tenantId, resolveBranchScope(user, q.branchId), await this.ownBooker(user), q, user.username);
     this.pdf(res, buildSupplyProductSummaryPdf(report, await this.service.logo(user.tenantId)), 'supply-product-summary.pdf');
+  }
+
+  /** Every invoice the filters pick, printed one after another in a single PDF (the same sale invoice as the Sales page prints). */
+  @RequirePermission('sales:read')
+  @Get('supply-invoices')
+  async invoicesPdf(@CurrentUser() user: AuthenticatedUser, @Query() q: SupplyReportQueryDto, @Res() res: Response) {
+    const scope = resolveBranchScope(user, q.branchId);
+    const ids = await this.service.invoiceIds(user.tenantId, scope, await this.ownBooker(user), q, user.username);
+    if (ids.length === 0) throw new BadRequestException('No invoices match these filters');
+    const merged = await PDFDocument.create();
+    // One at a time: each invoice is a full PDF in memory until it has been copied across.
+    for (const id of ids) {
+      const part = await PDFDocument.load(await this.toBuffer(await this.salesService.buildInvoicePdf(user.tenantId, scope, id, user.username)));
+      for (const page of await merged.copyPages(part, part.getPageIndices())) merged.addPage(page);
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="sale-invoices.pdf"');
+    res.end(Buffer.from(await merged.save()));
+  }
+
+  private toBuffer(doc: PDFKit.PDFDocument): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      doc.on('data', (c: Buffer) => chunks.push(c));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+      doc.end();
+    });
   }
 }

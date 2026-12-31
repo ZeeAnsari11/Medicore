@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { JournalEntriesService } from './journal-entries.service';
-import { CreateManualJournalEntryDto } from './dto/create-manual-journal-entry.dto';
+import { CreateManualJournalEntryDto, UpdateManualJournalEntryDto } from './dto/create-manual-journal-entry.dto';
 import { CreateOpeningBalanceDto } from './dto/create-opening-balance.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -43,6 +43,14 @@ export class JournalEntriesController {
       ...dto,
       branchId: resolveCreateBranch(user, dto.branchId),
     });
+    return this.journalEntriesService.toJournalEntryResponse(entry);
+  }
+
+  /** Edits a General Receipt in place (same entry, same number); the ledgers and reports show the new figures. */
+  @RequirePermission('acc_journal_entries:update')
+  @Patch(':id')
+  async update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateManualJournalEntryDto) {
+    const entry = await this.journalEntriesService.updateManualEntry(user.tenantId, resolveBranchScope(user), id, dto);
     return this.journalEntriesService.toJournalEntryResponse(entry);
   }
 }
