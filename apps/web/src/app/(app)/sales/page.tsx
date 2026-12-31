@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { toAfterFrom } from '@/lib/date-range';
 import { wholeAmount } from '@/lib/whole-amount';
-import { customerOption } from '@/lib/party-label';
+import { CustomerName, customerOption } from '@/lib/party-label';
 import { avatarColor } from '@/lib/avatar-color';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -192,7 +192,7 @@ export default function SalesPage() {
               <span style={{ background: avatarColor(name) }} className="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-[#1E1B4B]">
                 {name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
               </span>
-              {name}
+              <CustomerName name={name} territory={row.original.customerTerritory} />
             </span>
           );
         },

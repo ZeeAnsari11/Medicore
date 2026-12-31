@@ -122,6 +122,7 @@ export function plannedFromItem(item: {
 import { CreateSaleReturnDto } from '../accounting/dto/create-sale-return.dto';
 import { ReturnsService } from '../accounting/returns.service';
 import { moneyAmount, roundMoney, roundPrice, roundWhole, wholeAmount } from '../../common/money/whole-amount';
+import { customerLabel } from '../../common/utils/customer-label';
 
 /** A sale price is usual when it is the product's TP, or what the customer paid for it last time; anything else is unusual. */
 export const isUnusualPrice = (price: number, tp: number, lastPaid?: number) =>
@@ -1205,7 +1206,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           ...(orderBookerId ? { orderBookerId: new Types.ObjectId(orderBookerId) } : {}),
         }),
       )
-      .populate('customerId', 'name')
+      .populate('customerId', 'name territory')
       .sort({ createdAt: -1 });
     return orders.map((o) => {
       const obj = o.toObject() as any;
@@ -1213,7 +1214,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         id: obj._id.toString(),
         orderNumber: obj.orderNumber ?? '',
         placedAt: new Date(obj.createdAt).toISOString(),
-        customerName: typeof obj.customerId === 'object' ? obj.customerId?.name : undefined,
+        customerName: typeof obj.customerId === 'object' && obj.customerId ? customerLabel(obj.customerId.name, obj.customerId.territory) : undefined,
         orderBookerName: obj.orderBookerName,
         itemCount: obj.items.length,
         grandTotal: obj.grandTotal,
@@ -1369,7 +1370,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         id: obj._id.toString(),
         orderNumber: obj.orderNumber ?? '',
         placedAt: new Date(obj.createdAt).toISOString(),
-        customerName: customer?.name,
+        customerName: customer ? customerLabel(customer.name, customer.territory) : undefined,
         itemCount: obj.items.length,
         grandTotal: obj.grandTotal,
         advanceWouldCover: advanceWouldCover > 0.005 ? advanceWouldCover : undefined,

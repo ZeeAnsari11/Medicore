@@ -29,6 +29,7 @@ import { rangeOf } from '../ssr/tz';
 import { BonusClaim, BonusClaimDocument } from './bonus-claim.schema';
 import { ClaimBonusQueryDto } from './claim-bonus.dto';
 import { allocateCovered, bonusKey, groupByManufacturer, netBonus, splitBonusKey, type BonusFlow } from './claim-bonus-rollup';
+import { customerLabel } from '../../../common/utils/customer-label';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -202,13 +203,13 @@ export class ClaimBonusService {
     const [products, batches, customers, claims] = await Promise.all([
       this.productModel.find({ _id: { $in: productIds.map((p) => new Types.ObjectId(p)) }, tenantId: scope.tenantOid }).select('name packing manufacturerId tp').lean(),
       this.batchModel.find({ _id: { $in: batchIds }, tenantId: scope.tenantOid }).select('batchNumber expiryDate purchasePrice sellingPrice').lean(),
-      customerIds.length ? this.customerModel.find({ _id: { $in: customerIds }, tenantId: scope.tenantOid }).select('name').lean() : [],
+      customerIds.length ? this.customerModel.find({ _id: { $in: customerIds }, tenantId: scope.tenantOid }).select('name territory').lean() : [],
       this.claimModel.find({ tenantId: scope.tenantOid, 'items.key': { $in: [...net.keys()] } }).select('claimNumber items.key items.quantity').lean(),
     ]);
 
     const productOf = new Map(products.map((p): [string, (typeof products)[number]] => [String(p._id), p]));
     const batchOf = new Map(batches.map((b): [string, (typeof batches)[number]] => [String(b._id), b]));
-    const customerName = new Map(customers.map((c): [string, string] => [String(c._id), c.name]));
+    const customerName = new Map(customers.map((c): [string, string] => [String(c._id), customerLabel(c.name, c.territory)]));
     const claimOf = new Map<string, number>();
     const claimQtyOf = new Map<string, number>();
     for (const c of claims) {

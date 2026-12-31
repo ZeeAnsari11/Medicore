@@ -14,6 +14,7 @@ import { SalesService } from './sales.service';
 import { allocationsOf } from './bonus';
 import type { OrderBooker } from './order-bookers.service';
 import type { CreateDeliveryChallanDto, ListDeliveryChallansQueryDto } from './dto/delivery-challan.dto';
+import { customerLabel } from '../../common/utils/customer-label';
 
 /**
  * Delivery challans: goods handed to a customer before a sale is placed. The stock leaves now (same planning and
@@ -78,7 +79,7 @@ export class DeliveryChallansService extends BranchScopedRepository<DeliveryChal
         );
         createdId = created.id;
       });
-      const doc = await this.challanModel.findById(createdId).populate('customerId', 'name');
+      const doc = await this.challanModel.findById(createdId).populate('customerId', 'name territory');
       return this.toResponse(doc!);
     } finally {
       await session.endSession();
@@ -92,7 +93,7 @@ export class DeliveryChallansService extends BranchScopedRepository<DeliveryChal
     if (ownerId) filter.orderBookerId = new Types.ObjectId(ownerId);
     const search = query.search?.trim();
     if (search) filter.challanNumber = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
-    const docs = await this.challanModel.find(filter).sort({ createdAt: -1 }).limit(500).populate('customerId', 'name');
+    const docs = await this.challanModel.find(filter).sort({ createdAt: -1 }).limit(500).populate('customerId', 'name territory');
     return docs.map((d) => this.toResponse(d));
   }
 
@@ -105,7 +106,7 @@ export class DeliveryChallansService extends BranchScopedRepository<DeliveryChal
           ...(ownerId ? { orderBookerId: new Types.ObjectId(ownerId) } : {}),
         }),
       )
-      .populate('customerId', 'name');
+      .populate('customerId', 'name territory');
     if (!doc) throw new NotFoundException('Delivery challan not found');
     return this.toResponse(doc);
   }
@@ -115,7 +116,7 @@ export class DeliveryChallansService extends BranchScopedRepository<DeliveryChal
     const docs = await this.challanModel
       .find(this.withTenantAndBranch(tenantId, branchId, { customerId, status: 'OPEN', deletedAt: null }))
       .sort({ challanDate: 1, createdAt: 1 })
-      .populate('customerId', 'name');
+      .populate('customerId', 'name territory');
     return docs.map((d) => this.toResponse(d));
   }
 
@@ -179,7 +180,7 @@ export class DeliveryChallansService extends BranchScopedRepository<DeliveryChal
       branchId: obj.branchId.toString(),
       challanNumber: obj.challanNumber,
       customerId: customer ? String(customer._id) : String(obj.customerId),
-      customerName: customer?.name,
+      customerName: customer ? customerLabel(customer.name, customer.territory) : undefined,
       status: obj.status,
       items: obj.items.map((item: any) => ({
         productId: item.productId.toString(),

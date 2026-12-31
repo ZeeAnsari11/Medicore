@@ -32,6 +32,7 @@ import type {
   ReturnablePurchaseItem,
 } from '@medicore/shared-types';
 import { roundWhole } from '../../common/money/whole-amount';
+import { customerLabel } from '../../common/utils/customer-label';
 
 /** RETURN = a user-recorded return; CANCELLATION = the remainder reversed by Void/Cancel. */
 type ReturnKind = 'RETURN' | 'CANCELLATION';
@@ -956,9 +957,9 @@ export class ReturnsService {
       : [];
     const customerIds = [...new Set(sales.map((s) => s.customerId).filter((c): c is string => !!c))];
     const customers = customerIds.length
-      ? await this.customerModel.find({ tenantId: tenantOid, _id: { $in: customerIds } }).select('name').lean()
+      ? await this.customerModel.find({ tenantId: tenantOid, _id: { $in: customerIds } }).select('name territory').lean()
       : [];
-    const nameOf = new Map(customers.map((c): [string, string] => [String(c._id), c.name]));
+    const nameOf = new Map(customers.map((c): [string, string] => [String(c._id), customerLabel(c.name, c.territory)]));
     const saleOf = new Map(sales.map((s) => [String(s._id), s]));
     return returns.map((r) => {
       const sale = saleOf.get(r.saleId);

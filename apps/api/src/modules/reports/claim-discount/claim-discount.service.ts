@@ -28,6 +28,7 @@ import { rangeOf } from '../ssr/tz';
 import { DiscountClaim, DiscountClaimDocument } from './discount-claim.schema';
 import { ClaimDiscountQueryDto } from './claim-discount.dto';
 import { discountKey, groupByManufacturer, netDiscount, round2, splitDiscountKey, type DiscountFlow } from './claim-discount-rollup';
+import { customerLabel } from '../../../common/utils/customer-label';
 
 interface Scope {
   tenantOid: Types.ObjectId;
@@ -154,13 +155,13 @@ export class ClaimDiscountService {
     const [products, batches, customers, claims] = await Promise.all([
       this.productModel.find({ _id: { $in: productIds.map((p) => new Types.ObjectId(p)) }, tenantId: scope.tenantOid }).select('name packing manufacturerId').lean(),
       this.batchModel.find({ _id: { $in: batchIds }, tenantId: scope.tenantOid }).select('batchNumber expiryDate').lean(),
-      customerIds.length ? this.customerModel.find({ _id: { $in: customerIds }, tenantId: scope.tenantOid }).select('name').lean() : [],
+      customerIds.length ? this.customerModel.find({ _id: { $in: customerIds }, tenantId: scope.tenantOid }).select('name territory').lean() : [],
       this.claimModel.find({ tenantId: scope.tenantOid, 'items.key': { $in: [...net.keys()] } }).select('claimNumber items.key').lean(),
     ]);
 
     const productOf = new Map(products.map((p): [string, (typeof products)[number]] => [String(p._id), p]));
     const batchOf = new Map(batches.map((b): [string, (typeof batches)[number]] => [String(b._id), b]));
-    const customerName = new Map(customers.map((c): [string, string] => [String(c._id), c.name]));
+    const customerName = new Map(customers.map((c): [string, string] => [String(c._id), customerLabel(c.name, c.territory)]));
     const claimOf = new Map<string, number>();
     for (const c of claims) for (const item of c.items) claimOf.set(item.key, c.claimNumber);
 

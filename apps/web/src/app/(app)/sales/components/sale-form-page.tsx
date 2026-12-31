@@ -101,6 +101,9 @@ function linesFromItems(items: SaleItem[], prefix: string): SaleLine[] {
   });
 }
 
+/** The walk-in customer: flagged by the API, or (as a fallback) named like it. */
+const isWalkInCustomer = (c: Customer) => !!c.isWalkIn || c.name.trim().toLowerCase() === 'walk-in customer';
+
 /** The New Sale screen, or (with `editSale`) the same screen prefilled to edit an unpaid sale. */
 export function SaleFormPage({ editSale }: { editSale?: Sale }) {
   const router = useRouter();
@@ -252,6 +255,11 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
     else if (v === PaymentStatus.UNPAID) setValue('amountPaid', 0);
   };
   const selectedCustomer = customers.find((c) => c.id === customerId);
+  // Only an admin can sell to the walk-in customer; for anyone else it is not offered on a new sale (an existing sale keeps it).
+  const hideWalkIn = !isAdmin && !isEdit;
+  useEffect(() => {
+    if (hideWalkIn && selectedCustomer && isWalkInCustomer(selectedCustomer)) setValue('customerId', undefined);
+  }, [hideWalkIn, selectedCustomer, setValue]);
   // Sale information is open until a customer is chosen, then folds away; the header toggles it back.
   const [infoOpen, setInfoOpen] = useState(true);
   useEffect(() => {
@@ -469,7 +477,9 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
               <ComboboxWithCreate
                 value={value}
                 onChange={onChange}
-                options={customers.filter((c) => c.isActive !== false || c.id === customerId).map(customerOption)}
+                options={customers
+                  .filter((c) => (c.isActive !== false || c.id === customerId) && (!hideWalkIn || !isWalkInCustomer(c)))
+                  .map(customerOption)}
                 placeholder={branchId ? 'Select a customer' : 'Select a branch first'}
                 disabled={!branchId}
                 onCreateNew={() => setCustomerDialogOpen(true)}

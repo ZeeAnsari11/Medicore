@@ -41,6 +41,7 @@ import {
   round2,
   zeroMetrics,
 } from './ssr-rollup';
+import { customerLabel } from '../../../common/utils/customer-label';
 
 export interface SsrRow extends Derived {
   key: string;
@@ -575,9 +576,9 @@ export class SsrService {
     const retBySale = new Map(returned.map((r) => [r._id, r]));
     const customerIds = [...new Set(sold.map((s) => s.customerId).filter(Boolean))] as string[];
     const customers = customerIds.length
-      ? await this.customerModel.find({ _id: { $in: customerIds }, tenantId: ctx.tenantOid }).select('name')
+      ? await this.customerModel.find({ _id: { $in: customerIds }, tenantId: ctx.tenantOid }).select('name territory')
       : [];
-    const nameOf = new Map(customers.map((c) => [c.id as string, c.name]));
+    const nameOf = new Map(customers.map((c) => [c.id as string, customerLabel(c.name, c.territory)]));
 
     const qtyByBatch = (s: (typeof sold)[number]) => {
       const m = new Map<string, number>();

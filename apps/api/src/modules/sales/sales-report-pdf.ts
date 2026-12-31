@@ -4,6 +4,7 @@ import type { Sale, SalesSummary } from '@medicore/shared-types';
 import { fitText } from '../../common/pdf/fit-text';
 import { drawPageFooters, drawReportHeader } from '../../common/pdf/report-header';
 import { moneyAmount, roundMoney } from '../../common/money/whole-amount';
+import { customerLabel } from '../../common/utils/customer-label';
 
 export interface SalesReportSpec {
   companyName: string;
@@ -61,7 +62,7 @@ const PAGE_TABLE_WIDTH = 762;
 const COLUMNS: Column[] = [
   { key: 'invoiceNumber', header: 'Inv #', width: 44, align: 'left', value: (s) => s.invoiceNumber },
   { key: 'saleDate', header: 'Date', width: 52, align: 'left', value: (s) => day(s.saleDate) },
-  { key: 'customer', header: 'Customer', width: 76, align: 'left', wrap: true, value: (s) => s.customerName ?? 'Walk-in' },
+  { key: 'customer', header: 'Customer', width: 76, align: 'left', wrap: true, value: (s) => (s.customerName ? customerLabel(s.customerName, s.customerTerritory) : 'Walk-in') },
   { key: 'orderBooker', header: 'Order Booker', width: 66, align: 'left', wrap: true, value: (s) => s.orderBookerName ?? '' },
   { key: 'grandTotal', header: 'Gross Sale', width: 52, align: 'right', value: (s) => money(s.grandTotal) },
   { key: 'saleReturn', header: 'Sale Return', width: 56, align: 'right', value: (s) => money(s.returnedTotal ?? 0) },

@@ -39,6 +39,7 @@ import {
 import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/whole-amount';
 import { SaleStatus, dealerPriceFromCp, formatPacking } from '@medicore/shared-types';
 import type { Sale } from '@medicore/shared-types';
+import { customerLabel } from '@/lib/party-label';
 
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the SSR page. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
@@ -520,7 +521,7 @@ function OrdersPreviewDialog({
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-1">
                 <h3 className="text-sm font-semibold">{sale.orderNumber}</h3>
                 <p className="text-xs text-muted-foreground">
-                  {timeOf(sale.createdAt as unknown as string)} · {sale.customerName ?? 'Walk-in customer'}
+                  {timeOf(sale.createdAt as unknown as string)} · {sale.customerName ? customerLabel({ name: sale.customerName, territory: sale.customerTerritory }) : 'Walk-in customer'}
                 </p>
               </div>
               <OrderLinesTable items={sale.items} />
@@ -602,7 +603,7 @@ function OrderDetailDialog({
           <DialogTitle>{sale?.orderNumber ?? 'Order'}</DialogTitle>
           <DialogDescription>
             {sale
-              ? `${sale.orderBookerName} · ${sale.customerName ?? 'Walk-in customer'} · ${timeOf(sale.createdAt as unknown as string)}`
+              ? `${sale.orderBookerName} · ${sale.customerName ? customerLabel({ name: sale.customerName, territory: sale.customerTerritory }) : 'Walk-in customer'} · ${timeOf(sale.createdAt as unknown as string)}`
               : 'Loading...'}
           </DialogDescription>
         </DialogHeader>

@@ -28,8 +28,11 @@ export function InvoicePreview({ sale, onOpen }: { sale: Sale | null; onOpen: (s
         <>
           <h3 className="mt-3 font-display text-2xl font-bold">{sale.invoiceNumber || sale.orderNumber}</h3>
           <p className="mt-2 text-muted-foreground">
-            {sale.customerName ?? 'Walk-in'} · {new Date(sale.saleDate).toLocaleDateString()}
+            <span className="font-bold text-foreground">{sale.customerName ?? 'Walk-in'}</span> · {new Date(sale.saleDate).toLocaleDateString()}
           </p>
+          {sale.customerTerritory && (
+            <p className="mt-1 text-sm text-muted-foreground"><span className="font-bold text-foreground">Territory:</span> <span className="font-bold text-foreground">{sale.customerTerritory}</span></p>
+          )}
           <div className="mt-4 space-y-2.5 border-y border-dashed py-4">
             {sale.items.map((i, k) => (
               <div key={`${i.productId}-${k}`} className="flex justify-between gap-3 text-[15px]">
