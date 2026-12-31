@@ -192,7 +192,10 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     const filter = this.withTenantAndBranch(tenantId, branchId, { deletedAt: null });
     const f = filter as Record<string, unknown>;
     if (query.vendorId) f.vendorId = new Types.ObjectId(query.vendorId);
-    if (query.paymentStatus) f.paymentStatus = query.paymentStatus;
+    if (query.paymentStatus) {
+      f.paymentStatus =
+        query.paymentStatus === 'OUTSTANDING' ? { $in: [PaymentStatus.UNPAID, PaymentStatus.PARTIAL] } : query.paymentStatus;
+    }
     if (query.returnStatus) {
       f.returnStatus =
         query.returnStatus === 'ANY' ? { $in: [ReturnStatus.PARTIAL, ReturnStatus.FULL] } : query.returnStatus;

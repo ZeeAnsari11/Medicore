@@ -357,7 +357,10 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const f = filter as Record<string, unknown>;
     if (query.customerId) f.customerId = customerFilter(query.customerId);
     if (query.orderBookerId) f.orderBookerId = new Types.ObjectId(query.orderBookerId);
-    if (query.paymentStatus) f.paymentStatus = query.paymentStatus;
+    if (query.paymentStatus) {
+      f.paymentStatus =
+        query.paymentStatus === 'OUTSTANDING' ? { $in: [PaymentStatus.UNPAID, PaymentStatus.PARTIAL] } : query.paymentStatus;
+    }
     if (query.returnStatus) {
       f.returnStatus =
         query.returnStatus === 'ANY' ? { $in: [ReturnStatus.PARTIAL, ReturnStatus.FULL] } : query.returnStatus;

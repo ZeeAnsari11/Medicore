@@ -26,7 +26,7 @@ import {
   type ColumnDef,
   FilterPanel,
 } from '@medicore/ui';
-import { PaymentTabs } from '@/components/payment-tabs';
+import { OUTSTANDING, PaymentTabs } from '@/components/payment-tabs';
 import { usePurchase, usePurchasesPage } from '@/hooks/use-purchases';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
@@ -115,10 +115,9 @@ export default function PurchasesPage() {
     page: 1,
     limit: 1,
   };
-  const unpaidCount = usePurchasesPage({ ...countBase, paymentStatus: PaymentStatus.UNPAID }).total;
-  const partialCount = usePurchasesPage({ ...countBase, paymentStatus: PaymentStatus.PARTIAL }).total;
+  const outstandingCount = usePurchasesPage({ ...countBase, paymentStatus: OUTSTANDING }).total;
   const paidCount = usePurchasesPage({ ...countBase, paymentStatus: PaymentStatus.PAID }).total;
-  const statusCounts = { __all__: unpaidCount + partialCount + paidCount, UNPAID: unpaidCount, PARTIAL: partialCount, PAID: paidCount };
+  const statusCounts = { __all__: outstandingCount + paidCount, [OUTSTANDING]: outstandingCount, PAID: paidCount };
 
   const vendorOptions = useMemo(
     () => [{ value: ALL, label: 'All vendors' }, ...vendors.map((v) => ({ value: v.id, label: v.company }))],

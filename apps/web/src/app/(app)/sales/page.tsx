@@ -37,7 +37,7 @@ import { salesReportPath, useOrderBookers, useSale, useSalesPage } from '@/hooks
 import { useDocumentPdf } from '@/hooks/use-document-pdf';
 import { OpenFromUrl } from '@/components/open-from-url';
 import { useBranchFilter } from '@/hooks/use-branch-filter';
-import { PaymentTabs } from '@/components/payment-tabs';
+import { OUTSTANDING, PaymentTabs } from '@/components/payment-tabs';
 import { useCustomers } from '@/hooks/use-customers';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -136,10 +136,9 @@ export default function SalesPage() {
   const { sales, total, summary, isLoading, error } = useSalesPage({ ...filterParams, page: pageIndex + 1, limit: pageSize });
   // The count beside each payment tab, under the other filters; one invoice is fetched just to read the total.
   const countBase = { ...filterParams, paymentStatus: undefined, page: 1, limit: 1 };
-  const unpaidCount = useSalesPage({ ...countBase, paymentStatus: PaymentStatus.UNPAID }).total;
-  const partialCount = useSalesPage({ ...countBase, paymentStatus: PaymentStatus.PARTIAL }).total;
+  const outstandingCount = useSalesPage({ ...countBase, paymentStatus: OUTSTANDING }).total;
   const paidCount = useSalesPage({ ...countBase, paymentStatus: PaymentStatus.PAID }).total;
-  const statusCounts = { [ALL]: unpaidCount + partialCount + paidCount, UNPAID: unpaidCount, PARTIAL: partialCount, PAID: paidCount };
+  const statusCounts = { [ALL]: outstandingCount + paidCount, [OUTSTANDING]: outstandingCount, PAID: paidCount };
   const { openPdf, isOpening } = useDocumentPdf();
 
   const customerOptions = useMemo(

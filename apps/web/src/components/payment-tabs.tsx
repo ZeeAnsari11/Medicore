@@ -1,8 +1,11 @@
 import { PaymentStatus } from '@medicore/shared-types';
 
-/** All / Unpaid / Partial / Paid tabs with counts, shown at the left of a list's search bar. */
+/** Value for unpaid and partial together. */
+export const OUTSTANDING = 'OUTSTANDING';
+
+/** All / Outstanding (unpaid + partial) / Paid tabs with counts, shown at the left of a list's search bar. */
 export function PaymentTabs({ value, onChange, counts }: { value: string; onChange: (v: string) => void; counts: Record<string, number> }) {
-  const tabs: Array<[string, string]> = [['__all__', 'All'], [PaymentStatus.UNPAID, 'Unpaid'], [PaymentStatus.PARTIAL, 'Partial'], [PaymentStatus.PAID, 'Paid']];
+  const tabs: Array<[string, string]> = [['__all__', 'All'], [OUTSTANDING, 'Outstanding'], [PaymentStatus.PAID, 'Paid']];
   return (
     <div role="tablist" aria-label="Payment status" className="flex flex-wrap items-center gap-1">
       {tabs.map(([key, label]) => (

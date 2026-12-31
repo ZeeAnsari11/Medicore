@@ -11,9 +11,10 @@ export class ListPurchasesQueryDto {
   @IsString()
   vendorId?: string;
 
+  /** A single status, or OUTSTANDING for UNPAID and PARTIAL together. */
   @IsOptional()
-  @IsEnum(PaymentStatus)
-  paymentStatus?: PaymentStatus;
+  @IsIn([...Object.values(PaymentStatus), 'OUTSTANDING'])
+  paymentStatus?: PaymentStatus | 'OUTSTANDING';
 
   /** PARTIAL or FULL, or ANY for either. */
   @IsOptional()

@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsMongoId, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsMongoId, IsDateString, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { PaymentStatus, ReturnStatus } from '@medicore/shared-types';
 import { SALES_REPORT_COLUMN_KEYS } from '../sales-report-pdf';
 
@@ -17,9 +17,10 @@ export class ListSalesQueryDto {
   @IsMongoId()
   orderBookerId?: string;
 
+  /** A single status, or OUTSTANDING for UNPAID and PARTIAL together. */
   @IsOptional()
-  @IsEnum(PaymentStatus)
-  paymentStatus?: PaymentStatus;
+  @IsIn([...Object.values(PaymentStatus), 'OUTSTANDING'])
+  paymentStatus?: PaymentStatus | 'OUTSTANDING';
 
   /** PARTIAL or FULL, or ANY for either. */
   @IsOptional()
