@@ -638,6 +638,68 @@ export class AccountingPostingService {
     return entry.save({ session: params.session });
   }
 
+  /**
+   * Edit of a purchase that already has money recorded against it. The purchase's own entry is rewritten in place with
+   * the new total as Stock received; whatever was settled when it was created (cash, advance) is kept as it was, and
+   * the rest goes to Accounts Payable. Payments made later have their own entries against Accounts Payable and are
+   * not touched. Posts a fresh entry if none is live.
+   */
+  async editPaidPurchaseEntryInPlace(params: PostPurchaseEntryParams): Promise<JournalEntryDocument> {
+    const entry = await this.journalEntryModel
+      .findOne({
+        tenantId: new Types.ObjectId(params.tenantId),
+        sourceType: JournalEntrySourceType.PURCHASE,
+        sourceId: params.purchaseId,
+        status: JournalEntryStatus.POSTED,
+        deletedAt: null,
+      })
+      .session(params.session);
+    if (!entry) return this.postPurchaseEntry(params);
+
+    const accounts = await this.ensureDefaultAccounts(params.tenantId, params.session);
+    const inventoryId = accounts.get('INVENTORY')!.id;
+    const payableId = accounts.get('ACCOUNTS_PAYABLE')!.id;
+    const kept = (entry.lines as unknown as PostLineInput[]).filter((l) => {
+      const id = String(l.accountId);
+      return id !== String(inventoryId) && id !== String(payableId);
+    });
+    const keptCredit = roundMoney(kept.reduce((sum, l) => sum + (l.credit ?? 0), 0));
+    const total = roundMoney(params.grandTotal);
+    const payable = roundMoney(Math.max(total - keptCredit, 0));
+    const lines: PostLineInput[] = [
+      { accountId: inventoryId, debit: total, credit: 0, description: 'Stock received' },
+      ...kept.map((l) => ({
+        accountId: l.accountId,
+        debit: 0,
+        credit: l.credit,
+        partyType: l.partyType,
+        partyId: l.partyId,
+        description: l.description,
+      })),
+    ];
+    if (payable > 0) {
+      lines.push({
+        accountId: payableId,
+        debit: 0,
+        credit: payable,
+        partyType: PartyType.VENDOR,
+        partyId: params.vendorId,
+        description: 'Purchase on account',
+      });
+    }
+    const debit = roundMoney(lines.reduce((sum, l) => sum + l.debit, 0));
+    const credit = roundMoney(lines.reduce((sum, l) => sum + l.credit, 0));
+    if (Math.abs(debit - credit) > 0.01) {
+      throw new ConflictException('The purchase entry cannot be rebalanced for the new total');
+    }
+    entry.set('lines', lines);
+    entry.totalDebit = debit;
+    entry.totalCredit = credit;
+    entry.entryDate = params.purchaseDate;
+    entry.markModified('lines');
+    return entry.save({ session: params.session });
+  }
+
   private async buildPurchaseLines(params: PostPurchaseEntryParams): Promise<PostLineInput[]> {
     const accounts = await this.ensureDefaultAccounts(params.tenantId, params.session);
     const { apPortion, advancePortion, cashPortion } = splitPurchaseSettlement(

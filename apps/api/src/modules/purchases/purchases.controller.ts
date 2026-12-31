@@ -81,7 +81,7 @@ export class PurchasesController {
   ) {
     const scope = resolveBranchScope(user, branchId);
     const purchase = await this.purchasesService.findOne(user.tenantId, scope, id);
-    return this.purchasesService.toPurchaseDetailResponse(purchase);
+    return this.purchasesService.toPurchaseDetailResponse(purchase, isAdminUser(user));
   }
 
   @RequirePermission('purchases:read')
@@ -129,8 +129,8 @@ export class PurchasesController {
     @Query('branchId') branchId?: string,
   ) {
     const scope = resolveBranchScope(user, branchId);
-    const purchase = await this.purchasesService.updatePurchase(user.tenantId, scope, user.userId, id, dto);
-    // An edit only succeeds on an unpaid purchase, and the result is unpaid too, so it stays editable.
+    const purchase = await this.purchasesService.updatePurchase(user.tenantId, scope, user.userId, id, dto, isAdminUser(user));
+    // An edit only succeeds on an editable purchase (unpaid, or an admin editing a paid one), so it stays editable.
     return { ...purchase, isEditable: true };
   }
 

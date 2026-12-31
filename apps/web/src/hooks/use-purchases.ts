@@ -50,6 +50,9 @@ export interface PurchaseListParams {
   dateFrom?: string;
   dateTo?: string;
   search?: string;
+  product?: string;
+  /** Fetch only the total (tab counts). */
+  countOnly?: boolean;
   page: number;
   limit: number;
 }
@@ -64,6 +67,8 @@ async function fetchPurchasesPage(p: PurchaseListParams): Promise<PaginatedPurch
   if (p.dateFrom) params.set('dateFrom', p.dateFrom);
   if (p.dateTo) params.set('dateTo', p.dateTo);
   if (p.search) params.set('search', p.search);
+  if (p.product) params.set('product', p.product);
+  if (p.countOnly) params.set('countOnly', 'true');
   return apiFetch<PaginatedPurchases>(`/purchases?${params}`);
 }
 

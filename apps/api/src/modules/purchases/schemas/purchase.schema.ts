@@ -153,3 +153,5 @@ PurchaseSchema.index({ tenantId: 1, branchId: 1, purchaseDate: -1 });
 // "All branches" views and reports filter by date only.
 PurchaseSchema.index({ tenantId: 1, purchaseDate: -1 });
 PurchaseSchema.index({ tenantId: 1, 'items.batchId': 1 });
+// The list's product search finds purchases by the products on their lines.
+PurchaseSchema.index({ tenantId: 1, 'items.productId': 1 });

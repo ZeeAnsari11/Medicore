@@ -17,6 +17,11 @@ export interface Branch extends TenantOwnedEntity {
    */
   vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM';
   /**
+   * Configurations > "Make paid PO editable": when on, an admin can edit a purchase in place even after money was recorded against it
+   * (paid or partly paid). Payments stay as they are and the status follows the new total. Off by default (absent from older servers).
+   */
+  allowPaidPurchaseEdit?: boolean;
+  /**
    * Configurations > "Sale rate": HIGHEST_TP (default) sells every unit of a product at the highest TP among its batches still in stock;
    * BATCH_WISE sells each batch at its own TP, with its own CP and DP (a sale line per batch).
    */

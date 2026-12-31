@@ -19,6 +19,7 @@ import { UpdateBranchExpiryConfigDto } from './dto/update-branch-expiry-config.d
 import { UpdateBranchInvoiceNotesDto } from './dto/update-branch-invoice-notes.dto';
 import { UploadBranchStampDto } from './dto/upload-branch-stamp.dto';
 import { UpdateBranchPaymentModeDto } from './dto/update-branch-payment-mode.dto';
+import { UpdateBranchPaidPurchaseEditDto } from './dto/update-branch-paid-purchase-edit.dto';
 import { UpdateBranchSaleRateDto } from './dto/update-branch-sale-rate.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -84,6 +85,17 @@ export class BranchesController {
     @Body() dto: UpdateBranchPaymentModeDto,
   ) {
     const branch = await this.branchesService.setVendorPaymentMode(user.tenantId, id, dto.mode);
+    return this.branchesService.toBranchResponse(branch);
+  }
+
+  @RequirePermission('configurations:update')
+  @Patch(':id/paid-purchase-edit')
+  async setPaidPurchaseEdit(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateBranchPaidPurchaseEditDto,
+  ) {
+    const branch = await this.branchesService.setPaidPurchaseEdit(user.tenantId, id, dto.enabled);
     return this.branchesService.toBranchResponse(branch);
   }
 

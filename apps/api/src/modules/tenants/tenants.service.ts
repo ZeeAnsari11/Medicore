@@ -1,9 +1,10 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
 import { Tenant, TenantDocument } from './schemas/tenant.schema';
 import { TenantStatus } from '@medicore/shared-types';
 import { CacheService } from '../../common/cache/cache.service';
+import { PLATFORM_COLLECTIONS, tenantCollections } from '../backup/backup.service';
 import type { Tenant as TenantType } from '@medicore/shared-types';
 
 @Injectable()
@@ -12,6 +13,7 @@ export class TenantsService {
     @InjectModel(Tenant.name)
     private readonly tenantModel: Model<TenantDocument>,
     private readonly cache: CacheService,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
 
   async create(name: string): Promise<TenantDocument> {
@@ -72,6 +74,32 @@ export class TenantsService {
     const saved = await tenant.save();
     await this.cache.del(`tenant:${id}:status`);
     return saved;
+  }
+
+  /**
+   * Hard delete: removes the tenant and every document that belongs to it (all branches, users, invoices, ledgers, the
+   * platform's own subscriptions/licences/support log for it). Not recoverable; take a backup first if the data matters.
+   * The tenant is suspended first so nobody can keep working while the data goes, and its own record is removed last,
+   * so a run that fails part-way can simply be repeated. Any tenant can be deleted, the platform's own included (that
+   * removes the platform admin too; the next API start re-creates it from PLATFORM_ADMIN_USERNAME / _PASSWORD).
+   */
+  async hardDelete(id: string): Promise<Record<string, number>> {
+    const tenant = await this.tenantModel.findById(id);
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found');
+    }
+    const tid = new Types.ObjectId(id);
+    await this.connection.collection('tenants').updateOne({ _id: tid }, { $set: { status: TenantStatus.SUSPENDED } });
+    await this.cache.del(`tenant:${id}:status`);
+
+    const deleted: Record<string, number> = {};
+    for (const name of [...tenantCollections(this.connection), ...PLATFORM_COLLECTIONS]) {
+      const result = await this.connection.collection(name).deleteMany({ tenantId: tid });
+      deleted[name] = result.deletedCount;
+    }
+    await this.connection.collection('tenants').deleteOne({ _id: tid });
+    await this.cache.del(`tenant:${id}:status`);
+    return deleted;
   }
 
   async update(id: string, name: string) {

@@ -79,6 +79,8 @@ export default function PurchasesPage() {
   const [dateTo, setDateTo] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [productInput, setProductInput] = useState('');
+  const [product, setProduct] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
 
@@ -87,10 +89,15 @@ export default function PurchasesPage() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
+  useEffect(() => {
+    const t = setTimeout(() => setProduct(productInput.trim()), 300);
+    return () => clearTimeout(t);
+  }, [productInput]);
+
   // Any filter change goes back to the first page.
   useEffect(() => {
     setPageIndex(0);
-  }, [selectedBranchId, vendorId, paymentStatus, returnStatus, status, dateFrom, dateTo, search, pageSize]);
+  }, [selectedBranchId, vendorId, paymentStatus, returnStatus, status, dateFrom, dateTo, search, product, pageSize]);
 
   const { purchases, total, summary, isLoading, error } = usePurchasesPage({
     branchId: selectedBranchId,
@@ -101,6 +108,7 @@ export default function PurchasesPage() {
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
     search: search || undefined,
+    product: product || undefined,
     page: pageIndex + 1,
     limit: pageSize,
   });
@@ -112,6 +120,8 @@ export default function PurchasesPage() {
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
     search: search || undefined,
+    product: product || undefined,
+    countOnly: true,
     page: 1,
     limit: 1,
   };
@@ -124,7 +134,7 @@ export default function PurchasesPage() {
     [vendors],
   );
 
-  const hasFilters = vendorId !== ALL || paymentStatus !== ALL || returnStatus !== ALL || status !== ALL || !!dateFrom || !!dateTo || !!search;
+  const hasFilters = vendorId !== ALL || paymentStatus !== ALL || returnStatus !== ALL || status !== ALL || !!dateFrom || !!dateTo || !!search || !!product;
   const clearFilters = () => {
     setVendorId(ALL);
     setPaymentStatus(ALL);
@@ -133,6 +143,7 @@ export default function PurchasesPage() {
     setDateFrom('');
     setDateTo('');
     setSearchInput('');
+    setProductInput('');
   };
 
 
@@ -249,6 +260,7 @@ export default function PurchasesPage() {
             `Payment: ${paymentStatus === ALL ? 'All' : paymentStatus}`,
             `Status: ${status === ALL ? 'All' : status}`,
             ...(search ? [`Search: ${search}`] : []),
+            ...(product ? [`Product: ${product}`] : []),
           ]}
           totalColumns={['Total', 'Purchase Return', 'Paid', 'Balance']}
           rows={[]}
@@ -262,6 +274,7 @@ export default function PurchasesPage() {
             if (dateFrom) q.set('dateFrom', dateFrom);
             if (dateTo) q.set('dateTo', dateTo);
             if (search) q.set('search', search);
+            if (product) q.set('product', product);
             const all = await apiFetch<Purchase[]>(`/purchases?${q}`);
             return all.map((p) => ({
               'PO #': p.purchaseNumber,
@@ -415,7 +428,17 @@ export default function PurchasesPage() {
           data={purchases}
           searchPlaceholder="Search by PO #"
           searchClassName="max-md:!basis-full md:w-60 md:max-w-60"
-          leading={<PaymentTabs value={paymentStatus} onChange={setPaymentStatus} counts={statusCounts} />}
+          leading={
+            <>
+              <PaymentTabs value={paymentStatus} onChange={setPaymentStatus} counts={statusCounts} />
+              <Input
+                placeholder="Search by product"
+                value={productInput}
+                onChange={(e) => setProductInput(e.target.value)}
+                className="max-md:!basis-full md:w-60 md:max-w-60"
+              />
+            </>
+          }
           emptyMessage="No purchases match the current filters."
           search={{ value: searchInput, onChange: setSearchInput }}
           hideClearFilters

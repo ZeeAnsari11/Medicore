@@ -114,6 +114,13 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
     return branch.save();
   }
 
+  async setPaidPurchaseEdit(tenantId: string, id: string, enabled: boolean) {
+    const branch = await this.findById(tenantId, id);
+    if (!branch) throw new NotFoundException('Branch not found');
+    branch.allowPaidPurchaseEdit = enabled;
+    return branch.save();
+  }
+
   async setSaleRateMode(tenantId: string, id: string, mode: 'HIGHEST_TP' | 'BATCH_WISE') {
     const branch = await this.findById(tenantId, id);
     if (!branch) throw new NotFoundException('Branch not found');
@@ -197,6 +204,7 @@ export class BranchesService extends TenantScopedRepository<BranchDocument> {
       showPreviousBalance: obj.showPreviousBalance ?? true,
       showInvoiceRemarks: obj.showInvoiceRemarks ?? true,
       vendorPaymentMode: obj.vendorPaymentMode ?? 'INVOICE_WISE',
+      allowPaidPurchaseEdit: obj.allowPaidPurchaseEdit ?? false,
       invoiceNotes: obj.invoiceNotes,
       invoiceRemarks: obj.invoiceRemarks,
       invoiceNotes2: obj.invoiceNotes2,

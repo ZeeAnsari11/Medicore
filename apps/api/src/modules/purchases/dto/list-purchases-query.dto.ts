@@ -41,6 +41,17 @@ export class ListPurchasesQueryDto {
   @MaxLength(50)
   search?: string;
 
+  /** Matches the name or generic name of a product on the purchase's lines. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  product?: string;
+
+  /** 'true' returns just the total (no rows, no summary): the cheap query behind the tab counts. */
+  @IsOptional()
+  @IsIn(['true'])
+  countOnly?: 'true';
+
   /** Omit page to get the unpaginated array (used by dropdowns on other pages). */
   @IsOptional()
   @Type(() => Number)

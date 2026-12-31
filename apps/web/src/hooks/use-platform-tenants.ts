@@ -48,6 +48,10 @@ async function reactivateTenant(id: string): Promise<Tenant> {
   return apiFetch<Tenant>(`/platform/tenants/${id}/reactivate`, { method: 'PATCH' });
 }
 
+async function deleteTenant(id: string): Promise<void> {
+  await apiFetch(`/platform/tenants/${id}`, { method: 'DELETE' });
+}
+
 async function impersonateTenant(id: string): Promise<AuthResponse> {
   return apiFetch<AuthResponse>(`/platform/tenants/${id}/impersonate`, { method: 'POST' });
 }
@@ -103,6 +107,17 @@ export function usePlatformTenants() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteTenant,
+    onSuccess: (_data, id) => {
+      queryClient.setQueryData(PLATFORM_TENANTS_QUERY_KEY, (old: Tenant[] | undefined) => (old ? old.filter((t) => t.id !== id) : old));
+      toast.success('Tenant and its data deleted');
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error && error.message ? error.message : 'Failed to delete tenant');
+    },
+  });
+
   const impersonateMutation = useMutation({
     mutationFn: impersonateTenant,
     onError: (error) => {
@@ -123,6 +138,8 @@ export function usePlatformTenants() {
     setStatus: (id: string, status: TenantStatus) => setStatusMutation.mutateAsync({ id, status }),
     reactivate: (id: string) => setStatusMutation.mutateAsync({ id }),
     isSettingStatus: setStatusMutation.isPending,
+    remove: deleteMutation.mutateAsync,
+    isRemoving: deleteMutation.isPending,
     impersonate: impersonateMutation.mutateAsync,
   };
 }

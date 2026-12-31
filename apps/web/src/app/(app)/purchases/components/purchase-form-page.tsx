@@ -643,7 +643,11 @@ export function PurchaseFormPage({ editPurchase }: { editPurchase?: Purchase }) 
 
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
           {isEdit ? (
-            <p className="text-sm text-muted-foreground">Unpaid purchase: payment is recorded separately after saving.</p>
+            <p className="text-sm text-muted-foreground">
+              {(editPurchase?.amountPaid ?? 0) > 0
+                ? `Payment of ${wholeAmount(editPurchase!.amountPaid)} is already recorded and stays as it is; the payment status follows the new total.`
+                : 'Unpaid purchase: payment is recorded separately after saving.'}
+            </p>
           ) : (
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">

@@ -154,8 +154,10 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     super(purchaseModel);
   }
 
+  private readonly productSearchCache = new Map<string, { ids: Types.ObjectId[]; expires: number }>();
+
   async listForTenant(tenantId: string, branchId: string | null, query: ListPurchasesQueryDto = {}) {
-    const filter = this.buildListFilter(tenantId, branchId, query);
+    const filter = await this.buildListFilter(tenantId, branchId, query);
     return this.purchaseModel
       .find(filter)
       .populate('vendorId', 'company')
@@ -165,7 +167,11 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
   async listPageForTenant(tenantId: string, branchId: string | null, query: ListPurchasesQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
-    const filter = this.buildListFilter(tenantId, branchId, query);
+    const filter = await this.buildListFilter(tenantId, branchId, query);
+    if (query.countOnly) {
+      const total = await this.purchaseModel.countDocuments(filter);
+      return { items: [], total, page, limit, summary: { billed: 0, paid: 0, outstanding: 0, returned: 0 } };
+    }
     const [items, total, totals] = await Promise.all([
       this.purchaseModel
         .find(filter)
@@ -188,7 +194,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     return { items, total, page, limit, summary: { billed: r2(billed), paid: r2(paid), outstanding: r2(billed - returned - paid), returned: r2(returned) } };
   }
 
-  private buildListFilter(tenantId: string, branchId: string | null, query: ListPurchasesQueryDto) {
+  private async buildListFilter(tenantId: string, branchId: string | null, query: ListPurchasesQueryDto) {
     const filter = this.withTenantAndBranch(tenantId, branchId, { deletedAt: null });
     const f = filter as Record<string, unknown>;
     if (query.vendorId) f.vendorId = new Types.ObjectId(query.vendorId);
@@ -212,7 +218,28 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     }
     const search = query.search?.trim();
     if (search) f.purchaseNumber = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    const product = query.product?.trim();
+    if (product) f['items.productId'] = { $in: await this.productIdsMatching(tenantId, product) };
     return filter;
+  }
+
+  /**
+   * Ids of the products whose name or generic name contains `term`. One screen fires several list requests for the same
+   * term (page, tab counts, prefetch), and the unanchored regex scans the tenant's products, so the answer is kept briefly.
+   */
+  private async productIdsMatching(tenantId: string, term: string): Promise<Types.ObjectId[]> {
+    const key = `${tenantId}:${term.toLowerCase()}`;
+    const hit = this.productSearchCache.get(key);
+    if (hit && hit.expires > Date.now()) return hit.ids;
+    const rx = { $regex: term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    const matches = await this.productModel
+      .find({ tenantId: new Types.ObjectId(tenantId), $or: [{ name: rx }, { genericName: rx }] })
+      .select('_id')
+      .lean();
+    const ids = matches.map((p) => p._id as Types.ObjectId);
+    if (this.productSearchCache.size > 200) this.productSearchCache.clear();
+    this.productSearchCache.set(key, { ids, expires: Date.now() + 15_000 });
+    return ids;
   }
 
   async getLastPrices(
@@ -696,6 +723,10 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
    * disappears is fully reversed (409 if any of it was sold), and a new line is received like on create.
    * Expiry/vendor changes are refused on a partly sold batch. "Sold" is oldQty - batch.quantity, the same
    * approximation cancelPurchase relies on, since a batch number may be shared by several purchases.
+   *
+   * With the branch's "Make paid PO editable" on, an admin can also edit a purchase that has money recorded against
+   * it, in place: payments are left alone, the status follows the new total (the total cannot drop below what is
+   * already paid), and the vendor cannot change. Returns and cancellation still lock the purchase.
    */
   async updatePurchase(
     tenantId: string,
@@ -703,6 +734,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     userId: string,
     id: string,
     dto: UpdatePurchaseDto,
+    isAdmin = false,
   ): Promise<PurchaseType> {
     const session = await this.connection.startSession();
     try {
@@ -722,7 +754,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
 
         // Take the invoice's write lock before checking, so a concurrent payment cannot slip through.
         await this.purchaseModel.updateOne({ _id: purchase._id }, { $inc: { editVersion: 1 } }, { session });
-        await this.invoiceLock.assertEditable(
+        const lockState = await this.invoiceLock.editState(
           tenantId,
           purchase.id,
           {
@@ -733,10 +765,17 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           },
           session,
         );
+        const paidEdit = !lockState.isEditable && lockState.lockReason === 'Payment recorded' && isAdmin && branch.allowPaidPurchaseEdit === true;
+        if (!lockState.isEditable && !paidEdit) {
+          throw new ConflictException(`Invoice is locked: ${lockState.lockReason}. Only returns and further payments are allowed.`);
+        }
 
         const before = this.auditSnapshot(purchase);
         const vendorId = dto.vendorId ?? purchase.vendorId.toString();
         const vendorChanged = vendorId !== purchase.vendorId.toString();
+        if (paidEdit && vendorChanged) {
+          throw new BadRequestException('The vendor of a purchase that has payments recorded cannot be changed');
+        }
 
         const vendor = await this.vendorModel
           .findOne({
@@ -965,9 +1004,19 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         purchase.discountTotal = discountTotal;
         purchase.taxTotal = taxTotal;
         purchase.grandTotal = grandTotal;
-        // Only unpaid purchases are editable, so nothing has been paid against the new total either.
-        purchase.amountPaid = 0;
-        purchase.paymentStatus = PaymentStatus.UNPAID;
+        if (paidEdit) {
+          // Payments stay as recorded; the status follows the new total.
+          if (grandTotal + 0.005 < purchase.amountPaid) {
+            throw new ConflictException(
+              `The new total (${grandTotal}) is below the ${purchase.amountPaid} already paid; void the extra payment first`,
+            );
+          }
+          purchase.paymentStatus = purchase.amountPaid >= grandTotal - 0.005 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
+        } else {
+          // Only unpaid purchases are editable here, so nothing has been paid against the new total either.
+          purchase.amountPaid = 0;
+          purchase.paymentStatus = PaymentStatus.UNPAID;
+        }
         if (dto.vendorInvoiceNumber !== undefined) purchase.vendorInvoiceNumber = dto.vendorInvoiceNumber;
         if (dto.purchaseDate) purchase.purchaseDate = new Date(dto.purchaseDate);
         purchase.rateBasis = editRateBasis;
@@ -976,7 +1025,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         await purchase.save({ session });
 
         // The purchase's own ledger entry is rewritten in place (same JE, new lines/totals); no reversal row.
-        await this.postingService.editPurchaseEntryInPlace({
+        const entryParams = {
           tenantId,
           branchId: purchaseBranchId,
           purchaseId: purchase.id,
@@ -986,7 +1035,9 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
           amountPaid: 0,
           createdBy: userId,
           session,
-        });
+        };
+        if (paidEdit) await this.postingService.editPaidPurchaseEntryInPlace(entryParams);
+        else await this.postingService.editPurchaseEntryInPlace(entryParams);
 
         await this.invoiceAudit.log(
           {
@@ -1026,6 +1077,8 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
         discountTotal: purchase.discountTotal,
         taxTotal: purchase.taxTotal,
         grandTotal: purchase.grandTotal,
+        amountPaid: purchase.amountPaid,
+        paymentStatus: purchase.paymentStatus,
       }),
     );
   }
@@ -1038,13 +1091,19 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
   }
 
   /** Detail response: the list shape plus isEditable/lockReason (needs a Payment lookup). */
-  async toPurchaseDetailResponse(purchase: PurchaseDocument): Promise<PurchaseType> {
-    const state = await this.invoiceLock.editState(purchase.tenantId.toString(), purchase.id, {
+  async toPurchaseDetailResponse(purchase: PurchaseDocument, isAdmin = false): Promise<PurchaseType> {
+    const lockState = await this.invoiceLock.editState(purchase.tenantId.toString(), purchase.id, {
       amountPaid: purchase.amountPaid,
       returnedTotal: purchase.returnedTotal,
       returnStatus: purchase.returnStatus,
       cancelled: purchase.status === PurchaseStatus.CANCELLED || !!purchase.deletedAt,
     });
+    // "Make paid PO editable": an admin may edit past a recorded payment (never past returns or a cancellation).
+    let state: { isEditable: boolean; lockReason?: string } = lockState;
+    if (!lockState.isEditable && lockState.lockReason === 'Payment recorded' && isAdmin) {
+      const branch = await this.branchModel.findById(purchase.branchId).select('allowPaidPurchaseEdit').lean();
+      if (branch?.allowPaidPurchaseEdit) state = { isEditable: true };
+    }
     const response = this.toPurchaseResponse(purchase);
     // How much of each line's batch is already gone, so the edit screen can warn before a batch change.
     const batchIds = [...new Set(purchase.items.map((i) => String(i.batchId)).filter((id) => id !== 'undefined'))];

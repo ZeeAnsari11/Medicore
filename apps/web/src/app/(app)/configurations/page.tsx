@@ -109,6 +109,18 @@ export default function ConfigurationsPage() {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
   });
 
+  // Make paid PO editable: off by default; lets an admin edit a purchase in place after payments were recorded.
+  const paidEditEnabled = branch?.allowPaidPurchaseEdit ?? false;
+  const paidEdit = useMutation({
+    mutationFn: (enabled: boolean) =>
+      apiFetch(`/branches/${branchId}/paid-purchase-edit`, { method: 'PATCH', body: { enabled } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: BRANCHES_QUERY_KEY });
+      toast.success('Saved');
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to save'),
+  });
+
   // Expiring in X days: on by default with 30 days, per branch.
   const expiryEnabled = branch?.expiryAlertEnabled ?? true;
   const savedDays = branch?.expiryAlertDays ?? 30;
@@ -213,6 +225,26 @@ export default function ConfigurationsPage() {
               <SelectItem value="LUMP_SUM">Lump sum</SelectItem>
             </SelectContent>
           </Select>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4 lg:max-w-2xl">
+        <CardContent className="flex items-center justify-between gap-6 pt-4 sm:pt-6">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Make paid PO editable</p>
+            <p className="text-sm text-muted-foreground">
+              When on, an admin can edit a purchase order in place even after it is marked paid or partly paid. Payments already
+              recorded stay as they are and the payment status follows the new total (which cannot go below what is already paid).
+              The vendor cannot be changed, and a purchase with returns or a cancelled one stays locked. Other users still cannot edit
+              it. Applies to the selected branch.
+            </p>
+          </div>
+          <Switch
+            aria-label="Make paid PO editable"
+            checked={paidEditEnabled}
+            disabled={!canEdit || !branchId || paidEdit.isPending}
+            onCheckedChange={(on) => paidEdit.mutate(on)}
+          />
         </CardContent>
       </Card>
 

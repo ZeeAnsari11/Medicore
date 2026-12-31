@@ -42,6 +42,10 @@ export class Branch {
   @Prop({ enum: ['INVOICE_WISE', 'LUMP_SUM'], default: 'INVOICE_WISE' })
   vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM';
 
+  /** Configurations > "Make paid PO editable" (see the shared Branch type). Absent = off. */
+  @Prop({ default: false })
+  allowPaidPurchaseEdit?: boolean;
+
   /** Configurations > "Sale rate" (see the shared Branch type). Absent = HIGHEST_TP. */
   @Prop({ enum: ['HIGHEST_TP', 'BATCH_WISE'], default: 'HIGHEST_TP' })
   saleRateMode?: 'HIGHEST_TP' | 'BATCH_WISE';

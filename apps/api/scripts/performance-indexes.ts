@@ -14,6 +14,7 @@ const MONGO_URI = process.env.MONGO_URI ?? 'mongodb://127.0.0.1:27017/medicore_d
 const INDEXES: Array<{ collection: string; key: Record<string, 1 | -1> }> = [
   { collection: 'sales', key: { tenantId: 1, saleDate: -1 } },
   { collection: 'purchases', key: { tenantId: 1, purchaseDate: -1 } },
+  { collection: 'purchases', key: { tenantId: 1, 'items.productId': 1 } },
   { collection: 'journal_entries', key: { tenantId: 1, entryDate: -1 } },
   { collection: 'payments', key: { tenantId: 1, paymentDate: -1 } },
   { collection: 'stock_movements', key: { tenantId: 1, createdAt: -1 } },

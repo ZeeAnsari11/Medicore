@@ -35,7 +35,7 @@ import {
 } from './sale-line-utils';
 import { useBranches } from '@/hooks/use-branches';
 import { moneyAmount, priceAmount, roundPrice } from '@/lib/whole-amount';
-import { dealerPriceFromCp, formatPacking } from '@medicore/shared-types';
+import { ProductStatus, dealerPriceFromCp, formatPacking } from '@medicore/shared-types';
 
 export interface EntryDraft {
   productId: string;
@@ -125,8 +125,8 @@ export function SaleEntryRow({
   const stockOf = useMemo(() => new Map((counts ?? []).map((r) => [r.productId, r.quantity])), [counts]);
   const stockKnown = !stockLoading && !stockError && counts !== undefined;
   const productOptions = useMemo(
-    () => products.map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName, badge: stockKnown ? Math.max(stockOf.get(p.id) ?? 0, 0) : undefined })),
-    [products, stockOf, stockKnown],
+    () => products.filter((p) => p.status !== ProductStatus.DISCONTINUED || p.id === draft.productId).map((p) => ({ value: p.id, label: p.name, detail: p.packing, hint: p.genericName, badge: stockKnown ? Math.max(stockOf.get(p.id) ?? 0, 0) : undefined })),
+    [products, stockOf, stockKnown, draft.productId],
   );
   const { has, isAdmin } = usePermissions();
   const canViewPrices = has('sales:view_prices');

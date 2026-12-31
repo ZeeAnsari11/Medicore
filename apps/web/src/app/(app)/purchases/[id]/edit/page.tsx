@@ -6,7 +6,7 @@ import { toast } from '@medicore/ui';
 import { usePurchase } from '@/hooks/use-purchases';
 import { PurchaseFormPage } from '../../components/purchase-form-page';
 
-/** Edit an unpaid purchase. A locked or missing purchase goes back to the list with the reason. */
+/** Edit a purchase (a paid one only when an admin may, per the branch's "Make paid PO editable"). A locked or missing purchase goes back to the list with the reason. */
 export default function EditPurchasePage() {
   const router = useRouter();
   const { id } = useParams<{ id: string }>();

@@ -69,6 +69,8 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       await this.assertBarcodeAvailable(tenantId, dto.branchId, dto.barcode);
     }
 
+    await this.assertNameAvailable(tenantId, dto.branchId, dto.name);
+
     const tp = dto.tp ?? 0;
     const cp = dto.cp ?? 0;
     this.assertPriceRules({ tp, cp, rp: dto.rp });
@@ -138,6 +140,10 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
       await this.assertReferencesInTenant(tenantId, branchId, dto.manufacturerId);
     }
 
+    if (dto.name !== undefined && dto.name.trim().toLowerCase() !== product.name.trim().toLowerCase()) {
+      await this.assertNameAvailable(tenantId, branchId, dto.name, id);
+    }
+
     if (dto.name !== undefined) product.name = dto.name;
     if (dto.genericName !== undefined) product.genericName = dto.genericName;
     if (dto.manufacturerId !== undefined)
@@ -166,6 +172,21 @@ export class ProductsService extends TenantScopedRepository<ProductDocument> {
 
     product.status = status;
     return product.save();
+  }
+
+  /** One product per name in a branch, whatever the letter case, manufacturer, vendor or category. */
+  private async assertNameAvailable(tenantId: string, branchId: string, name: string, excludeId?: string) {
+    const trimmed = name.trim();
+    const existing = await this.productModel.findOne({
+      tenantId: new Types.ObjectId(tenantId),
+      branchId: new Types.ObjectId(branchId),
+      name: { $regex: `^${escapeRegex(trimmed)}$`, $options: 'i' },
+      ...(excludeId ? { _id: { $ne: new Types.ObjectId(excludeId) } } : {}),
+    });
+
+    if (existing) {
+      throw new ConflictException(`A product named "${existing.name}" already exists`);
+    }
   }
 
   private async assertBarcodeAvailable(tenantId: string, branchId: string, barcode: string, excludeId?: string) {

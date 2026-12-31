@@ -8,7 +8,7 @@ import { Zip, ZipDeflate } from 'fflate';
 export const BACKUP_FORMAT_VERSION = 1;
 
 /** Tenant-linked collections that belong to the platform (billing, licences, support log), not to the customer's data. */
-const PLATFORM_COLLECTIONS = new Set(['subscriptions', 'branch_licenses', 'impersonation_logs']);
+export const PLATFORM_COLLECTIONS = new Set(['subscriptions', 'branch_licenses', 'impersonation_logs']);
 
 const { EJSON } = mongo.BSON;
 

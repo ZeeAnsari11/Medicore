@@ -1,5 +1,5 @@
 import { CrossTenant } from '../../../common/decorators/cross-tenant.decorator';
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Param } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Post, Param } from '@nestjs/common';
 import { AuthService } from '../../auth/auth.service';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { TenantsService } from '../../tenants/tenants.service';
@@ -95,6 +95,14 @@ export class PlatformTenantsController {
   async reactivate(@Param('id') id: string) {
     const tenant = await this.tenantsService.reactivate(id);
     return this.tenantsService.toTenantResponse(tenant);
+  }
+
+  /** Permanently removes the tenant and all of its data (see TenantsService.hardDelete). */
+  @Roles(SystemRole.SUPER_ADMIN)
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    const deleted = await this.tenantsService.hardDelete(id);
+    return { deleted };
   }
 
   @Roles(SystemRole.SUPER_ADMIN)
