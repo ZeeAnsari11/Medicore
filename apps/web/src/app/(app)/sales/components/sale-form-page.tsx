@@ -691,9 +691,10 @@ export function SaleFormPage({ editSale }: { editSale?: Sale }) {
         </section>
         <div className="space-y-1.5">
           <div className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-sm)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+            <div className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
               <h2 className="text-[15px] font-semibold">Items</h2>
-              <div id="sale-product-search" className="w-full sm:w-[24rem]" />
+              {/* Next to the title (not at the far right), so the wide product list opens inside this card instead of over the Summary. */}
+              <div id="sale-product-search" className="w-full min-w-0 sm:max-w-[34rem] sm:flex-1" />
             </div>
             <SaleEntryRow
               key={`${editing?.groupId ?? 'new'}-${resetToken}`}
