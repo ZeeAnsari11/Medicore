@@ -15,6 +15,10 @@ export interface SaleItem {
   unitPrice: number;
   /** Sold at neither the product's TP (at the time) nor the customer's last price: the invoice highlights it. Absent on older sales. */
   priceFlagged?: boolean;
+  /** A booked order line the stock could not cover (pending orders only): nothing was deducted for it; the admin deletes it before confirming. */
+  outOfStock?: boolean;
+  /** On an out-of-stock line of a pending order: how many units could be sold now, so the admin can lower the quantity to that. */
+  availableQuantity?: number;
   /** A pending order only: the price this customer last paid for the product (absent for a walk-in or a first sale); the review shows the rate above or below it. */
   lastPrice?: number;
   discountPercent?: number;
@@ -230,6 +234,8 @@ export interface PendingOrderRow {
   /** The Order Booker who placed it (Pending Orders list). */
   orderBookerName?: string;
   itemCount: number;
+  /** Lines the stock could not cover when an offline booking synced (absent when none): the admin deletes them before confirming. */
+  outOfStockCount?: number;
   grandTotal: number;
   /** What confirming would pay from the customer's advance (absent when none); the invoice is created already paid. */
   advanceWouldCover?: number;

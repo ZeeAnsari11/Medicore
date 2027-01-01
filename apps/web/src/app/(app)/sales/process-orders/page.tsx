@@ -32,7 +32,9 @@ import {
   usePendingOrderSummary,
   usePendingOrders,
   usePendingOrdersPreview,
+  useFixOrderQuantity,
   useProcessOrders,
+  useRemoveOrderItems,
   useSale,
   useUpdateOrderPrices,
 } from '@/hooks/use-sales';
@@ -63,8 +65,14 @@ const TONE_INPUT = {
 function OrderLinesTable({
   items,
   edit,
+  remove,
+  fixQty,
 }: {
   items: Sale['items'];
+  /** Out-of-stock lines (an offline booking whose stock ran out) get a checkbox so they can be deleted. */
+  remove?: { checked: Set<number>; onToggle: (index: number) => void };
+  /** An out-of-stock line shows what is left and lets the admin lower the quantity to it. */
+  fixQty?: { busy: boolean; onSave: (index: number, quantity: number) => void };
   edit?: { values: Record<number, string>; onChange: (index: number, value: string) => void; errors?: Record<number, string> };
 }) {
   const showBonus = items.some((i) => (i.bonusQuantity ?? 0) > 0);
@@ -77,6 +85,7 @@ function OrderLinesTable({
     <Table className="[&_th]:h-8 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1 [&_td]:text-xs [&_th]:text-xs">
       <TableHeader>
         <TableRow>
+          {remove && <TableHead className="w-8" />}
           <TableHead>SR#</TableHead>
           <TableHead>Item</TableHead>
           {showDescription && <TableHead>Description</TableHead>}
@@ -95,6 +104,16 @@ function OrderLinesTable({
       <TableBody>
         {items.map((item, i) => (
           <TableRow key={`${item.productId}-${i}`} className={highlightClass(item)}>
+            {remove && (
+              <TableCell>
+                <Checkbox
+                  className="size-4 border-2 border-red-600 bg-white data-[state=checked]:bg-red-600 data-[state=checked]:text-white"
+                  aria-label={`Select ${item.productName}`}
+                  checked={remove.checked.has(i)}
+                  onCheckedChange={() => remove.onToggle(i)}
+                />
+              </TableCell>
+            )}
             <TableCell className="text-muted-foreground">{i + 1}</TableCell>
             <TableCell className="font-medium">{item.productName}</TableCell>
             {showDescription && <TableCell className="text-muted-foreground">{item.productDescription ?? ''}</TableCell>}
@@ -103,7 +122,13 @@ function OrderLinesTable({
               {item.batchAllocations.map((a) => a.batchNumber).join(', ')}
             </TableCell>
             <TableCell className="whitespace-nowrap">{expiryOf(item)}</TableCell>
-            <TableCell className="text-right">{item.quantity}</TableCell>
+            <TableCell className="text-right">
+              {item.outOfStock && fixQty ? (
+                <QtyFixer item={item} busy={fixQty.busy} onSave={(q) => fixQty.onSave(i, q)} />
+              ) : (
+                item.quantity
+              )}
+            </TableCell>
             {showBonus && <TableCell className="text-right">{item.bonusQuantity || '—'}</TableCell>}
             <TableCell className="text-right">
               {edit ? (
@@ -153,9 +178,40 @@ function OrderLinesTable({
   );
 }
 
+/** Out-of-stock line: the booked quantity, how many are left, and a box (starting at what is left) to lower it to. */
+function QtyFixer({ item, busy, onSave }: { item: Sale['items'][number]; busy: boolean; onSave: (quantity: number) => void }) {
+  const left = item.availableQuantity ?? 0;
+  const [qty, setQty] = useState(String(Math.min(left, item.quantity) || ''));
+  return (
+    <div className="flex flex-col items-end gap-1 font-normal">
+      <span>
+        Booked {item.quantity} · <b>{left} in stock</b>
+      </span>
+      {left > 0 && (
+        <span className="flex items-center gap-1">
+          <Input
+            type="number"
+            min={1}
+            max={Math.min(left, item.quantity)}
+            aria-label={`Quantity for ${item.productName}`}
+            className="h-7 w-16 bg-white text-right text-xs text-foreground"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+          />
+          <Button size="sm" className="h-7 px-2 text-xs" disabled={busy || !Number(qty) || Number(qty) > Math.min(left, item.quantity)} onClick={() => onSave(Number(qty))}>
+            Set qty
+          </Button>
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** A line with a discount, a bonus or an unusual price (not the TP, not the customer's last price) is highlighted and bold. */
-const highlightClass = (item: { discountPercent?: number; bonusQuantity?: number; priceFlagged?: boolean }) =>
-  (item.discountPercent ?? 0) > 0 || (item.bonusQuantity ?? 0) > 0 || item.priceFlagged
+const highlightClass = (item: { discountPercent?: number; bonusQuantity?: number; priceFlagged?: boolean; outOfStock?: boolean }) =>
+  item.outOfStock
+    ? 'bg-red-100 font-semibold text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300'
+    : (item.discountPercent ?? 0) > 0 || (item.bonusQuantity ?? 0) > 0 || item.priceFlagged
     ? 'bg-amber-100/70 font-semibold hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/20'
     : undefined;
 
@@ -558,6 +614,11 @@ function OrderDetailDialog({
 }) {
   const { sale } = useSale(id, branchId);
   const { updatePrices, isUpdating } = useUpdateOrderPrices(branchId);
+  const { removeItems, isRemoving } = useRemoveOrderItems(branchId);
+  const { fixQuantity, isFixing } = useFixOrderQuantity(branchId);
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
+  const [confirmReject, setConfirmReject] = useState(false);
+  useEffect(() => setTicked(new Set()), [id, sale?.items.length]);
   // Rates typed in the boxes (by line); an untouched line keeps its price.
   const [typed, setTyped] = useState<Record<number, string>>({});
   useEffect(() => setTyped({}), [id, sale?.grandTotal]);
@@ -596,6 +657,19 @@ function OrderDetailDialog({
       // The mutation already toasted the reason (for example a price below the minimum); the boxes keep what was typed.
     }
   };
+  const outOfStock = sale?.items.filter((i) => i.outOfStock).length ?? 0;
+  const deleteTicked = async () => {
+    if (!id || ticked.size === 0) return;
+    try {
+      const all = ticked.size >= (sale?.items.length ?? Infinity);
+      await removeItems({ id, indexes: [...ticked] });
+      setTicked(new Set());
+      setConfirmReject(false);
+      if (all) onClose();
+    } catch {
+      // The mutation already toasted the reason.
+    }
+  };
   return (
     <Dialog open={id !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl">
@@ -609,7 +683,24 @@ function OrderDetailDialog({
         </DialogHeader>
         {sale && (
           <div className="space-y-3">
-            <OrderLinesTable items={sale.items} edit={pending ? { values: typed, errors, onChange: (i, v) => setTyped((p) => ({ ...p, [i]: v })) } : undefined} />
+            {pending && outOfStock > 0 && (
+              <Alert variant="destructive">
+                {outOfStock} item(s) in red are no longer in stock and need attention. {isAdmin ? 'Lower the quantity to what is in stock (Set qty), or tick them and press Delete items. The order cannot be confirmed until then.' : 'An admin must delete them before the order can be confirmed.'}
+              </Alert>
+            )}
+            <OrderLinesTable
+              items={sale.items}
+              fixQty={pending && isAdmin ? { busy: isFixing, onSave: (index, quantity) => id && void fixQuantity({ id, index, quantity }).catch(() => undefined) } : undefined}
+              remove={pending && isAdmin ? { checked: ticked, onToggle: (i) => setTicked((p) => { const n = new Set(p); if (!n.delete(i)) n.add(i); return n; }) } : undefined}
+              edit={pending ? { values: typed, errors, onChange: (i, v) => setTyped((p) => ({ ...p, [i]: v })) } : undefined}
+            />
+            {pending && isAdmin && ticked.size > 0 && (
+              <div className="flex justify-end">
+                <Button size="sm" variant="destructive" disabled={isRemoving} onClick={() => (ticked.size >= sale.items.length ? setConfirmReject(true) : deleteTicked())}>
+                  {isRemoving ? 'Deleting...' : ticked.size >= sale.items.length ? `Delete items (${ticked.size}) and reject order` : `Delete items (${ticked.size})`}
+                </Button>
+              </div>
+            )}
             {pending && (
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">
@@ -646,6 +737,20 @@ function OrderDetailDialog({
           </div>
         )}
       </DialogContent>
+      <Dialog open={confirmReject} onOpenChange={(open) => !open && !isRemoving && setConfirmReject(false)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject this order?</DialogTitle>
+            <DialogDescription>
+              Every item on {sale?.orderNumber} is being deleted, so the order will be rejected and removed. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={isRemoving} onClick={() => setConfirmReject(false)}>Cancel</Button>
+            <Button variant="destructive" disabled={isRemoving} onClick={deleteTicked}>{isRemoving ? 'Rejecting...' : 'Yes, reject order'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

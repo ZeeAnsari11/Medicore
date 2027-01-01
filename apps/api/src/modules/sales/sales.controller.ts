@@ -6,6 +6,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   NotFoundException,
@@ -23,6 +24,8 @@ import { CashReceiptsService } from './cash-receipts.service';
 import { CreateCashReceiptDto } from './dto/create-cash-receipt.dto';
 import { UpdateSaleDto } from './dto/update-sale.dto';
 import { UpdateOrderPricesDto } from './dto/update-order-prices.dto';
+import { RemoveOrderItemsDto } from './dto/remove-order-items.dto';
+import { FixOrderQuantityDto } from './dto/fix-order-quantity.dto';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { UpdateCashTransactionDto } from './dto/update-cash-transaction.dto';
 import { ListCashTransactionsQueryDto } from './dto/list-cash-transactions-query.dto';
@@ -319,6 +322,27 @@ export class SalesController {
     return { processed };
   }
 
+  /** Admin only: lowers an out-of-stock line's quantity to what the stock can cover, which clears the flag. */
+  @RequirePermission('process_orders:read')
+  @Post('orders/:id/fix-quantity')
+  @HttpCode(HttpStatus.OK)
+  async fixOrderQuantity(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: FixOrderQuantityDto) {
+    if (!isAdminUser(user)) throw new ForbiddenException('Only an admin can change the quantity of an order item');
+    const scope = resolveBranchScope(user, dto.branchId);
+    return this.salesService.fixOutOfStockQuantity(user.tenantId, scope, user.userId, id, dto.index, dto.quantity, true);
+  }
+
+  /** Admin only: deletes chosen lines (by position) from a pending order, e.g. the out-of-stock ones; stock goes back and the totals follow. */
+  @RequirePermission('process_orders:read')
+  @Post('orders/:id/remove-items')
+  @HttpCode(HttpStatus.OK)
+  async removeOrderItems(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: RemoveOrderItemsDto) {
+    if (!isAdminUser(user)) throw new ForbiddenException('Only an admin can delete items from an order');
+    const scope = resolveBranchScope(user, dto.branchId);
+    // Deleting every line rejects the order: nothing is left to return.
+    return (await this.salesService.removePendingOrderItems(user.tenantId, scope, user.userId, id, dto.indexes)) ?? { rejected: true };
+  }
+
   /** Lowers (or raises) the unit prices of a pending order before it is confirmed; the floor is DP, or CP for an admin. */
   @RequirePermission('process_orders:read')
   @Patch('orders/:id/prices')
@@ -346,6 +370,7 @@ export class SalesController {
     @Param('id') id: string,
     @Body() dto: UpdateSaleDto,
     @Query('branchId') branchId?: string,
+    @Headers('x-queued-offline') queuedOffline?: string,
   ) {
     if (
       dto.items.some((i) => (i.discountPercent ?? 0) > 0) &&
@@ -358,7 +383,7 @@ export class SalesController {
     if (!canEditSaleOf(user, current.orderBookerId?.toString())) {
       throw new ForbiddenException('Only the Order Booker or an admin can edit this order');
     }
-    return this.salesService.updatePendingOrder(user.tenantId, scope, user.userId, id, dto, isAdminUser(user));
+    return this.salesService.updatePendingOrder(user.tenantId, scope, user.userId, id, dto, isAdminUser(user), queuedOffline === '1');
   }
 
   @RequirePermission('sales:read')
@@ -406,7 +431,7 @@ export class SalesController {
 
   @RequirePermission('sales:create')
   @Post()
-  async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateSaleDto) {
+  async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateSaleDto, @Headers('x-queued-offline') queuedOffline?: string) {
     if (
       dto.items.some((i) => (i.discountPercent ?? 0) > 0) &&
       !(await this.permissionResolver.has(user, 'sales:discount'))
@@ -424,7 +449,8 @@ export class SalesController {
     // A new sale waits as a pending order until someone with process_orders:read confirms it,
     // unless the person placing it has skip_process_order:read: then it is an invoice at once.
     const skipProcessing = await this.permissionResolver.has(user, 'skip_process_order:read');
-    return this.salesService.createSale(user.tenantId, scope, user.userId, dto, orderBooker, !skipProcessing, isAdminUser(user));
+    // The phone sends X-Queued-Offline only when it replays an order it booked offline: that one is taken even if the stock ran out meanwhile.
+    return this.salesService.createSale(user.tenantId, scope, user.userId, dto, orderBooker, !skipProcessing, isAdminUser(user), queuedOffline === '1');
   }
 
   @RequirePermission('sales:edit_return')

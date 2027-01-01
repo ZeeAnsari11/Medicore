@@ -44,6 +44,10 @@ export class SaleItem {
   @Prop()
   priceFlagged?: boolean;
 
+  /** A booked order line the stock could not cover: no batches, nothing deducted; the admin deletes it before confirming. */
+  @Prop()
+  outOfStock?: boolean;
+
   @Prop({ min: 0, max: 100 })
   discountPercent?: number;
 

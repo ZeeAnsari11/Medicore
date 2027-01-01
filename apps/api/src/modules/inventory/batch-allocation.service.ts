@@ -29,7 +29,7 @@ export interface AllocationResult {
   allocations: AllocationLine[];
 }
 
-function startOfToday(): Date {
+export function startOfToday(): Date {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
   return d;
@@ -42,6 +42,9 @@ function startOfToday(): Date {
  * update, since a snapshot read alone doesn't prevent a concurrent sale
  * from racing for the same batch between planning and writing.
  */
+/** Not enough stock for a line (as opposed to a malformed request): an order booker's order is still taken, with the line marked out of stock. */
+export class InsufficientStockException extends BadRequestException {}
+
 @Injectable()
 export class BatchAllocationService {
   constructor(@InjectModel(Batch.name) private readonly batchModel: Model<BatchDocument>) {}
@@ -80,7 +83,7 @@ export class BatchAllocationService {
           );
         }
         if (batch.quantity < manual.quantity) {
-          throw new BadRequestException(
+          throw new InsufficientStockException(
             `Batch "${batch.batchNumber}" for ${label} only has ${batch.quantity} available, requested ${manual.quantity}`,
           );
         }
@@ -128,7 +131,7 @@ export class BatchAllocationService {
 
     if (remaining > 0) {
       const available = params.quantity - remaining;
-      throw new BadRequestException(
+      throw new InsufficientStockException(
         `Insufficient stock for ${label}: requested ${params.quantity}, only ${available} available across all batches at this branch`,
       );
     }

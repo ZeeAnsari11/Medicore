@@ -20,7 +20,7 @@ import { Customer, CustomerDocument } from '../customers/schemas/customer.schema
 import { Branch, BranchDocument } from '../branches/schemas/branch.schema';
 import { BranchScopedRepository } from '../../common/database/branch-scoped.repository';
 import { SequenceService } from '../../common/sequence/sequence.service';
-import { BatchAllocationService, type AllocationLine } from '../inventory/batch-allocation.service';
+import { BatchAllocationService, InsufficientStockException, startOfToday, type AllocationLine } from '../inventory/batch-allocation.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { UpdateSaleDto } from './dto/update-sale.dto';
 import { InvoiceLockService } from '../../common/invoices/invoice-lock.service';
@@ -80,6 +80,8 @@ export interface PlannedLine {
   bonusAllocations: AllocationLine[];
   /** Came from a delivery challan: its stock is already out, so nothing is taken for it. */
   fromChallan?: boolean;
+  /** A booked order line the stock could not cover: kept on the order with no batches, for the admin to review and delete. */
+  outOfStock?: boolean;
 }
 
 /** A stored line (of a delivery challan or an invoice) as a planned line: same prices and batches, no stock to take. */
@@ -418,6 +420,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     items: CreateSaleDto['items'],
     session: ClientSession,
     isAdmin = false,
+    /** Only for an order booked offline and synced later (its booker saw stock that was gone by then): a line the stock cannot cover is kept, marked out of stock, instead of refusing the whole order. Online bookings always stay strict. */
+    allowShort = false,
   ): Promise<PlannedLine[]> {
     const planned: PlannedLine[] = [];
     const errors: string[] = [];
@@ -446,6 +450,8 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         let allocationMode: PlannedLine['allocationMode'] = 'FEFO';
         let allocations: AllocationLine[] = [];
         let bonusAllocations: AllocationLine[] = [];
+        let outOfStock = false;
+        try {
         if (bonusQuantity > 0 && !item.manualAllocations?.length && !item.bonusManualAllocations?.length) {
           // Paid and free units come from the same FEFO run, so they cannot both claim the same stock.
           const all = await this.batchAllocationService.allocate({ ...forProduct, quantity: item.quantity + bonusQuantity });
@@ -469,6 +475,13 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
             if (item.quantity === 0) allocationMode = free.allocationMode;
             bonusAllocations = free.allocations;
           }
+        }
+        } catch (shortage) {
+          if (!allowShort || !(shortage instanceof InsufficientStockException)) throw shortage;
+          outOfStock = true;
+          allocationMode = 'FEFO';
+          allocations = [];
+          bonusAllocations = [];
         }
 
         // Sales are made at the branch's sale rate unless the caller overrides it: the highest TP among the product's batches in
@@ -523,6 +536,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           allocations,
           bonusQuantity,
           bonusAllocations,
+          ...(outOfStock ? { outOfStock: true } : {}),
         });
       } catch (err) {
         errors.push(err instanceof Error ? err.message : String(err));
@@ -553,6 +567,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       bonusQuantity: l.bonusQuantity,
       bonusAllocations: l.bonusAllocations.map(copy),
       ...(l.fromChallan ? { fromChallan: true } : {}),
+      ...(l.outOfStock ? { outOfStock: true } : {}),
     };
   }
 
@@ -709,6 +724,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     orderBooker: OrderBooker,
     pending = false,
     isAdmin = false,
+    queuedOffline = false,
   ): Promise<SaleType> {
     // A replay of an already-applied request returns the earlier sale without waiting in the queue.
     const replay = await this.findReplay(tenantId, dto.clientOpId);
@@ -716,7 +732,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     const t = phaseTrace('sale-queue');
     return this.saleLock.run(`${tenantId}:${branchId}`, () => {
       t.mark('waited');
-      return this.createSaleLocked(tenantId, branchId, userId, dto, orderBooker, pending, isAdmin).finally(() => t.done());
+      return this.createSaleLocked(tenantId, branchId, userId, dto, orderBooker, pending, isAdmin, queuedOffline).finally(() => t.done());
     });
   }
 
@@ -728,6 +744,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     orderBooker: OrderBooker,
     pending = false,
     isAdmin = false,
+    queuedOffline = false,
   ): Promise<SaleType> {
     // A replay of an already-applied request (offline PWA) returns the sale that request created.
     const replay = await this.findReplay(tenantId, dto.clientOpId);
@@ -767,7 +784,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         const challanLines = challans.flatMap((c) => c.items.map((item) => ({ ...plannedFromItem(item as never), fromChallan: true })));
         if (dto.items.length + challanLines.length === 0) throw new BadRequestException('Add at least one item');
         tr.mark('branch+customer');
-        const newLines = await this.planItems(tenantId, branchId, dto.items, session, isAdmin);
+        const newLines = await this.planItems(tenantId, branchId, dto.items, session, isAdmin, pending && queuedOffline);
         tr.mark('plan');
         const newFlags = await this.priceFlags(tenantId, branchId, dto.customerId, newLines);
         tr.mark('priceFlags');
@@ -1103,6 +1120,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
     id: string,
     dto: UpdateSaleDto,
     isAdmin = false,
+    queuedOffline = false,
   ): Promise<SaleType> {
     const session = await this.connection.startSession();
     try {
@@ -1162,7 +1180,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           }
         }
 
-        const newLines = await this.planItems(tenantId, saleBranchId, dto.items, session, isAdmin);
+        const newLines = await this.planItems(tenantId, saleBranchId, dto.items, session, isAdmin, queuedOffline);
         const newFlags = await this.priceFlags(tenantId, saleBranchId, customerId, newLines, sale.id);
         await this.applyPlan(tenantId, saleBranchId, userId, newLines, session, sale.id);
         const planned = [...keptLines, ...newLines];
@@ -1217,6 +1235,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         customerName: typeof obj.customerId === 'object' && obj.customerId ? customerLabel(obj.customerId.name, obj.customerId.territory) : undefined,
         orderBookerName: obj.orderBookerName,
         itemCount: obj.items.length,
+        outOfStockCount: obj.items.filter((i: any) => i.outOfStock).length || undefined,
         grandTotal: obj.grandTotal,
       };
     });
@@ -1372,6 +1391,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         placedAt: new Date(obj.createdAt).toISOString(),
         customerName: customer ? customerLabel(customer.name, customer.territory) : undefined,
         itemCount: obj.items.length,
+        outOfStockCount: obj.items.filter((i: any) => i.outOfStock).length || undefined,
         grandTotal: obj.grandTotal,
         advanceWouldCover: advanceWouldCover > 0.005 ? advanceWouldCover : undefined,
         customerAdvance: customerAdvance !== undefined && customerAdvance > 0.005 ? customerAdvance : undefined,
@@ -1418,6 +1438,159 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
       throw new ConflictException('Some of the selected orders are no longer pending — refresh and try again');
     }
     return orders;
+  }
+
+  /** Works the subtotal, discount, tax and total out again from the order's lines; what was collected at booking stays, but never more than the new total. */
+  private retotalPendingOrder(sale: SaleDocument) {
+    let subtotal = 0;
+    let discountTotal = 0;
+    let taxTotal = 0;
+    for (const item of sale.items) {
+      const lineSubtotal = roundMoney(item.quantity * item.unitPrice);
+      const lineDiscount = roundMoney(lineSubtotal * ((item.discountPercent ?? 0) / 100));
+      const lineTax = roundMoney((lineSubtotal - lineDiscount) * ((item.taxPercent ?? 0) / 100));
+      item.lineTotal = lineSubtotal - lineDiscount + lineTax;
+      subtotal += lineSubtotal;
+      discountTotal += lineDiscount;
+      taxTotal += lineTax;
+    }
+    sale.subtotal = subtotal;
+    sale.discountTotal = discountTotal;
+    sale.taxTotal = taxTotal;
+    sale.grandTotal = roundWhole(subtotal - discountTotal + taxTotal);
+    const payment = resolvePayment(sale.grandTotal, undefined, Math.min(sale.amountPaid ?? 0, sale.grandTotal), sale.grandTotal);
+    sale.amountPaid = payment.amountPaid;
+    sale.paymentStatus = payment.paymentStatus;
+  }
+
+  /** Units of each product that could be sold today at a branch (expired and empty batches left out). */
+  private async availableStock(tenantId: string, branchId: string, productIds: string[]): Promise<Map<string, number>> {
+    const rows = await this.batchModel.aggregate<{ _id: Types.ObjectId; qty: number }>([
+      {
+        $match: {
+          tenantId: new Types.ObjectId(tenantId),
+          branchId: new Types.ObjectId(branchId),
+          productId: { $in: productIds.map((p) => new Types.ObjectId(p)) },
+          deletedAt: null,
+          quantity: { $gt: 0 },
+          expiryDate: { $gte: startOfToday() },
+        },
+      },
+      { $group: { _id: '$productId', qty: { $sum: '$quantity' } } },
+    ]);
+    return new Map(rows.map((r) => [String(r._id), r.qty]));
+  }
+
+  /**
+   * An out-of-stock line of a pending order whose stock has only partly run out: the admin lowers its quantity to what is
+   * left. The line is planned and takes its stock (strictly), the red goes, and the totals follow.
+   */
+  async fixOutOfStockQuantity(
+    tenantId: string,
+    branchId: string | null,
+    userId: string,
+    id: string,
+    index: number,
+    quantity: number,
+    isAdmin: boolean,
+  ): Promise<SaleType> {
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const [sale] = await this.loadPendingOrders(tenantId, branchId, [id], session);
+        const item = sale.items[index];
+        if (!item?.outOfStock) throw new BadRequestException('This item is not marked out of stock');
+        if (quantity < 1 || quantity > item.quantity) {
+          throw new BadRequestException(`Enter a quantity from 1 to ${item.quantity}`);
+        }
+        await this.saleModel.updateOne({ _id: sale._id }, { $inc: { editVersion: 1 } }, { session });
+        const [line] = await this.planItems(
+          tenantId,
+          sale.branchId.toString(),
+          [{ productId: item.productId.toString(), quantity, unitPrice: item.unitPrice, discountPercent: item.discountPercent, taxPercent: item.taxPercent }] as CreateSaleDto['items'],
+          session,
+          isAdmin,
+        );
+        await this.applyPlan(tenantId, sale.branchId.toString(), userId, [line], session, sale.id);
+        sale.items[index] = this.storedItem(line, item.priceFlagged) as (typeof sale.items)[number];
+        sale.markModified('items');
+        this.retotalPendingOrder(sale);
+        await sale.save({ session });
+      });
+      return this.toSaleDetailResponse(await this.findOne(tenantId, branchId, id, null, true));
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /** Lines a booked order could not take stock for (nothing is deducted for them); they must be deleted before the order is confirmed. */
+  private assertNoOutOfStockLines(orders: SaleDocument[]) {
+    for (const o of orders) {
+      const lines = o.items.filter((i) => i.outOfStock);
+      if (lines.length) {
+        throw new ConflictException(
+          `Order ${o.orderNumber} has ${lines.length} out-of-stock item(s) (${lines.map((i) => i.productName).join(', ')}). Delete them from the order first.`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Deletes the chosen lines (by position) from a pending order: their stock, if any was taken, goes back, and the totals are
+   * worked out again on the lines that remain. Deleting every line rejects the order (null is returned).
+   */
+  async removePendingOrderItems(
+    tenantId: string,
+    branchId: string | null,
+    userId: string,
+    id: string,
+    indexes: number[],
+  ): Promise<SaleType | null> {
+    const current = await this.findOne(tenantId, branchId, id, null, true);
+    if (current.status === SaleStatus.PENDING && new Set(indexes).size >= current.items.length && indexes.every((i) => current.items[i])) {
+      await this.rejectOrders(tenantId, branchId, userId, [id]);
+      return null;
+    }
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const [sale] = await this.loadPendingOrders(tenantId, branchId, [id], session);
+        const drop = new Set(indexes);
+        if ([...drop].some((i) => !sale.items[i])) throw new BadRequestException('Order line not found');
+        await this.saleModel.updateOne({ _id: sale._id }, { $inc: { editVersion: 1 } }, { session });
+
+        for (const [i, item] of sale.items.entries()) {
+          if (!drop.has(i) || item.fromChallan) continue;
+          for (const allocation of allocationsOf(item)) {
+            await this.batchModel.updateOne({ _id: allocation.batchId }, { $inc: { quantity: allocation.quantity } }, { session });
+            await this.stockMovementModel.create(
+              [
+                {
+                  tenantId: sale.tenantId,
+                  branchId: sale.branchId,
+                  productId: item.productId,
+                  batchId: allocation.batchId,
+                  type: StockMovementType.ADJUSTMENT_ADD,
+                  quantity: allocation.quantity,
+                  reason: `Order ${sale.orderNumber}: item deleted`,
+                  referenceType: 'SALE',
+                  referenceId: sale._id,
+                  performedBy: new Types.ObjectId(userId),
+                },
+              ],
+              { session },
+            );
+          }
+        }
+
+        sale.items = sale.items.filter((_, i) => !drop.has(i)) as typeof sale.items;
+        this.retotalPendingOrder(sale);
+        await sale.save({ session });
+      });
+      return this.toSaleDetailResponse(await this.findOne(tenantId, branchId, id, null, true));
+    } finally {
+      await session.endSession();
+    }
   }
 
   /**
@@ -1518,6 +1691,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
           await this.loadPendingOrders(tenantId, branchId, saleIds, session),
           (o) => (o as unknown as { createdAt: Date }).createdAt,
         );
+        this.assertNoOutOfStockLines(orders);
         processed = 0;
         for (const sale of orders) {
           const saleBranchId = sale.branchId.toString();
@@ -2209,8 +2383,12 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
   /** Detail response: the list shape plus isEditable/lockReason (needs a Payment lookup). */
   async toSaleDetailResponse(sale: SaleDocument): Promise<SaleType> {
     if (sale.status === SaleStatus.PENDING) {
+      const short = sale.items.filter((i) => i.outOfStock).map((i) => i.productId.toString());
+      const left = short.length ? await this.availableStock(sale.tenantId.toString(), sale.branchId.toString(), short) : null;
+      const base = await this.withLastPrices(await this.withProductInfo(this.toSaleResponse(sale)), sale);
       return {
-        ...(await this.withLastPrices(await this.withProductInfo(this.toSaleResponse(sale)), sale)),
+        ...base,
+        items: left ? base.items.map((i) => (i.outOfStock ? { ...i, availableQuantity: left.get(i.productId) ?? 0 } : i)) : base.items,
         isEditable: false,
         lockReason: 'Pending order',
       };
@@ -2288,6 +2466,7 @@ export class SalesService extends BranchScopedRepository<SaleDocument> {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         priceFlagged: item.priceFlagged,
+        ...(item.outOfStock ? { outOfStock: true } : {}),
         discountPercent: item.discountPercent,
         taxPercent: item.taxPercent,
         lineTotal: item.lineTotal,

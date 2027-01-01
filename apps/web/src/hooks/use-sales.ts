@@ -406,6 +406,38 @@ export function useUpdateOrderPrices(branchId: string | null) {
   return { updatePrices: mutation.mutateAsync, isUpdating: mutation.isPending };
 }
 
+/** Lower an out-of-stock line's quantity to what the stock can cover (admin); the line then takes its stock and stops being red. */
+export function useFixOrderQuantity(branchId: string | null) {
+  const queryClient = useTenantQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ id, index, quantity }: { id: string; index: number; quantity: number }) =>
+      apiFetch<Sale>(`/sales/orders/${id}/fix-quantity`, { method: 'POST', body: { index, quantity, ...(branchId ? { branchId } : {}) } }),
+    onSuccess: () => toast.success('Quantity updated'),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to update quantity'),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: SALES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+  return { fixQuantity: mutation.mutateAsync, isFixing: mutation.isPending };
+}
+
+/** Delete chosen lines (by position) from a pending order, e.g. the out-of-stock ones; the server re-totals what is left. */
+export function useRemoveOrderItems(branchId: string | null) {
+  const queryClient = useTenantQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ id, indexes }: { id: string; indexes: number[] }) =>
+      apiFetch<Sale>(`/sales/orders/${id}/remove-items`, { method: 'POST', body: { indexes, ...(branchId ? { branchId } : {}) } }),
+    onSuccess: () => toast.success('Items deleted'),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Failed to delete items'),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: SALES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+  return { removeItems: mutation.mutateAsync, isRemoving: mutation.isPending };
+}
+
 export function useProcessOrders(branchId: string | null) {
   const queryClient = useTenantQueryClient();
   const rawClient = useQueryClient();
