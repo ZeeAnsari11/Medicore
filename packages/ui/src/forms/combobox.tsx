@@ -44,6 +44,10 @@ export interface ComboboxWithCreateProps {
   className?: string;
   /** Applied to the trigger button — lets callers target it for imperative focus (e.g. after appending a new row). */
   id?: string;
+  /** Element ids (e.g. the Rate field): while open, the list is as wide as from the trigger's left edge to the right edge of the rightmost of these that exist. */
+  widenToIds?: string[];
+  /** A CSS width (e.g. "46rem") the list is at least as wide as, for long names and generic names. Still capped to the screen. */
+  contentMinWidth?: string;
   /** Forwarded to the popover content; call preventDefault to keep focus from returning to the trigger. */
   onCloseAutoFocus?: (event: Event) => void;
 }
@@ -69,9 +73,18 @@ export function ComboboxWithCreate({
   disabled,
   className,
   id,
+  widenToIds,
+  contentMinWidth,
   onCloseAutoFocus,
 }: ComboboxWithCreateProps) {
   const [open, setOpen] = React.useState(false);
+  const [wideWidth, setWideWidth] = React.useState<number | undefined>();
+  React.useLayoutEffect(() => {
+    if (!open || !widenToIds?.length || !id) return setWideWidth(undefined);
+    const left = document.getElementById(id)?.getBoundingClientRect().left;
+    const right = Math.max(0, ...widenToIds.map((t) => document.getElementById(t)?.getBoundingClientRect().right ?? 0));
+    setWideWidth(left !== undefined && right > left ? right - left : undefined);
+  }, [open, widenToIds, id]);
   const [search, setSearch] = React.useState('');
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [byHint, setByHint] = React.useState(false);
@@ -142,6 +155,7 @@ export function ComboboxWithCreate({
       </PopoverTrigger>
       <PopoverContent
         className="w-[max(var(--radix-popover-trigger-width),28rem)] max-w-[calc(100vw-2rem)] p-0"
+        style={wideWidth ? { width: wideWidth } : contentMinWidth ? { width: `max(var(--radix-popover-trigger-width), ${contentMinWidth})` } : undefined}
         align="start"
         onCloseAutoFocus={onCloseAutoFocus}
       >
@@ -213,7 +227,7 @@ export function ComboboxWithCreate({
               )}
             >
               <Check className={cn('mt-0.5 size-4 shrink-0', option.value === value ? 'opacity-100' : 'opacity-0')} />
-              <span className={cn('min-w-0 flex-1 break-words', option.place ? 'font-medium' : 'truncate')}>
+              <span className={cn('min-w-0 flex-1 break-words', option.place ? 'font-medium' : '')}>
                 {option.label}
                 {option.detail && <span className="ml-2 text-xs font-bold text-muted-foreground">{option.detail}</span>}
               </span>
@@ -230,7 +244,7 @@ export function ComboboxWithCreate({
                 </span>
               )}
               {option.place && <PlaceChip className="ml-2 max-w-[45%] shrink-0 self-start">{option.place}</PlaceChip>}
-              {option.hint && <span className="ml-2 max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{option.hint}</span>}
+              {option.hint && <span className="ml-2 max-w-[45%] shrink-0 break-words text-right text-xs text-muted-foreground">{option.hint}</span>}
             </button>
           ))}
           {onCreateNew && (
@@ -244,7 +258,7 @@ export function ComboboxWithCreate({
               type="button"
               onClick={handleCreate}
               onMouseMove={() => activeIndex !== filtered.length && setActiveIndex(filtered.length)}
-              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-primary outline-none data-[active=true]:bg-accent"
+              className="sticky -bottom-1 z-10 flex w-full items-center gap-2 rounded-sm border-t border-border bg-popover px-2 py-2 text-left text-sm text-primary outline-none data-[active=true]:bg-accent"
             >
               <Plus className="size-4" />
               {createLabel(search)}

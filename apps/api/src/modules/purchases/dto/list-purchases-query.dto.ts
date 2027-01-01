@@ -41,7 +41,7 @@ export class ListPurchasesQueryDto {
   @MaxLength(50)
   search?: string;
 
-  /** Matches the name or generic name of a product on the purchase's lines. */
+  /** Matches the name of a product on the purchase's lines. */
   @IsOptional()
   @IsString()
   @MaxLength(100)

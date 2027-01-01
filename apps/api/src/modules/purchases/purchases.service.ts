@@ -224,7 +224,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
   }
 
   /**
-   * Ids of the products whose name or generic name contains `term`. One screen fires several list requests for the same
+   * Ids of the products whose name contains `term` (the generic name is not searched: "ace" would match every Paracetamol product). One screen fires several list requests for the same
    * term (page, tab counts, prefetch), and the unanchored regex scans the tenant's products, so the answer is kept briefly.
    */
   private async productIdsMatching(tenantId: string, term: string): Promise<Types.ObjectId[]> {
@@ -233,7 +233,7 @@ export class PurchasesService extends BranchScopedRepository<PurchaseDocument> {
     if (hit && hit.expires > Date.now()) return hit.ids;
     const rx = { $regex: term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     const matches = await this.productModel
-      .find({ tenantId: new Types.ObjectId(tenantId), $or: [{ name: rx }, { genericName: rx }] })
+      .find({ tenantId: new Types.ObjectId(tenantId), name: rx })
       .select('_id')
       .lean();
     const ids = matches.map((p) => p._id as Types.ObjectId);

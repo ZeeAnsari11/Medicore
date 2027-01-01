@@ -58,6 +58,9 @@ const IDS = {
   taxPercent: 'purchase-entry-tax',
 } as const;
 
+/** The product list opens as wide as the row up to the Rate field, so long names and generic names show in full. */
+const RATE_IDS = [IDS.purchasePrice, IDS.costRate];
+
 const focusId = (id: string) => document.getElementById(id)?.focus();
 
 let lineSeq = 0;
@@ -239,6 +242,7 @@ export function PurchaseEntryRow({
           <Label className="text-xs text-muted-foreground">Product</Label>
           <ComboboxWithCreate
             id={IDS.product}
+            widenToIds={RATE_IDS}
             value={draft.productId}
             onChange={handleProduct}
             onCloseAutoFocus={(e) => {

@@ -309,6 +309,7 @@ export function SaleEntryRow({
                     }}
                     options={productOptions}
                     hintSearchLabel="Search by generic name"
+            contentMinWidth="46rem"
                     placeholder="Search product by name, barcode or generic"
                     onCreateNew={() => setProductDialogOpen(true)}
                     createLabel={() => 'Create new product'}
@@ -363,6 +364,7 @@ export function SaleEntryRow({
             }}
             options={productOptions}
             hintSearchLabel="Search by generic name"
+            contentMinWidth="46rem"
             placeholder="Search product"
             onCreateNew={() => setProductDialogOpen(true)}
             createLabel={() => 'Create new product'}
